@@ -621,6 +621,45 @@ a {
   font-size: 0.78rem;
 }
 
+.web-evidence-dialog {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-raised);
+}
+
+.web-evidence-dialog summary {
+  cursor: pointer;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.web-evidence-dialog form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.web-evidence-dialog form label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
+}
+
+.web-evidence-dialog form input,
+.web-evidence-dialog form select {
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: #fffdf8;
+  font: inherit;
+}
+
 .data-update-panel {
   margin-top: var(--space-5);
   padding: var(--space-5);

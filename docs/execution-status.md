@@ -22,7 +22,7 @@
 | 16 | 建立 FastAPI 安全外壳和统一错误协议 | PASS | `47b4a2a` | 19 API tests; unified errors; URL/DNS guard; redaction |
 | 17 | 建立 PostgreSQL 公共索引和迁移 | BLOCKED_EXTERNAL | `47feaad` | 4 schema tests; offline SQL compiles; live PostgreSQL skipped |
 | 18 | 导入语料、生成向量和实现混合检索 | BLOCKED_EXTERNAL | `19732ad` | 7 focused ranker/API tests; live pgvector unavailable |
-| 19 | 实现 BYOK 联网证据搜索 | PENDING | - | - |
+| 19 | 实现 BYOK 联网证据搜索 | PASS | pending evidence commit | 6 focused evidence/provider tests; fake search only |
 | 20 | 实现按需相似度和重复检查 | PENDING | - | - |
 | 21 | 实现安全 BYOK 模型客户端 | PENDING | - | K3 |
 | 22 | 实现创作简报解析和三条立意路线 | PENDING | - | - |

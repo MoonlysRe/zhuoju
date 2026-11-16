@@ -5,7 +5,10 @@ import {
   updateLineText,
   checkPoem,
   initializeMeterRhymeBooks,
+  markAdaptation,
+  markExactQuote,
   type CreationBrief,
+  type EvidenceItem,
   type Form,
   type PoemProject,
   type RhymeBook
@@ -19,6 +22,10 @@ import {
 } from "../features/editor/PoemGrid";
 import { WorkspaceLayout } from "../features/editor/WorkspaceLayout";
 import { FormChangeDialog } from "../features/editor/FormChangeDialog";
+import {
+  SimilarityDialog,
+  type SimilarityMatch
+} from "../features/editor/SimilarityDialog";
 import {
   WorkspaceAiPanel,
   type AiAdoptionRequest
@@ -50,6 +57,11 @@ export function WorkspacePage() {
     lineIndex: number;
     charIndex: number;
   } | null>(null);
+  const [similarityMatches, setSimilarityMatches] = useState<SimilarityMatch[]>([]);
+  const [similarityStatus, setSimilarityStatus] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
+  const [similarityMessage, setSimilarityMessage] = useState<string | null>(null);
   const meterReport = useMemo(() => (project ? checkPoem(project) : null), [project]);
 
   useEffect(() => {
@@ -214,6 +226,137 @@ export function WorkspacePage() {
     }
   }
 
+  async function checkSimilarity(): Promise<void> {
+    if (!project) {
+      return;
+    }
+
+    const lineIndex =
+      selectedCharacter?.lineIndex ??
+      project.lines.findIndex((line) => line.text.trim().length > 0);
+    const line = project.lines[lineIndex];
+    if (!line?.text.trim()) {
+      setSimilarityStatus("error");
+      setSimilarityMessage("先写入一句诗，再检查相似古句。");
+      return;
+    }
+
+    setSimilarityStatus("loading");
+    setSimilarityMessage(null);
+    try {
+      const response = await fetch("/v1/similarity", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          text: line.text,
+          limit: 8
+        })
+      });
+      if (!response.ok) {
+        throw new Error(`相似古句检查失败（${response.status}）。`);
+      }
+      const payload = (await response.json()) as {
+        data: {
+          matches: SimilarityMatch[];
+        };
+      };
+      if (!Array.isArray(payload.data?.matches)) {
+        throw new Error("相似古句结果格式不正确。");
+      }
+      setSimilarityMatches(payload.data.matches);
+      setSimilarityStatus("ready");
+      setSimilarityMessage(
+        payload.data.matches.length > 0
+          ? "检查已完成。请逐条选择处理方式，正文不会自动变化。"
+          : "检查已完成，没有发现需要处理的相似句。"
+      );
+    } catch (error) {
+      setSimilarityMatches([]);
+      setSimilarityStatus("error");
+      setSimilarityMessage(
+        error instanceof Error ? error.message : "相似古句检查暂时不可用。"
+      );
+    }
+  }
+
+  function dismissSimilarity(match: SimilarityMatch, message: string): void {
+    setSimilarityMatches((current) =>
+      current.filter(
+        (item) =>
+          item.source.id !== match.source.id || item.level !== match.level
+      )
+    );
+    setSimilarityMessage(message);
+  }
+
+  async function markSimilaritySource(
+    match: SimilarityMatch,
+    mode: "quote" | "adaptation"
+  ): Promise<void> {
+    if (!project) {
+      return;
+    }
+
+    const lineIndex =
+      selectedCharacter?.lineIndex ??
+      project.lines.findIndex((line) => line.text.trim().length > 0);
+    const line = project.lines[lineIndex];
+    if (!line) {
+      return;
+    }
+
+    const exactMatch =
+      match.level === "exact" && line.text === match.source.lineText;
+    const effectiveMode = mode === "quote" && !exactMatch ? "adaptation" : mode;
+    const source: EvidenceItem = {
+      id: match.source.id,
+      originalText: match.source.lineText,
+      sourceName: match.source.sourceName,
+      sourceUrl: match.source.sourceUrl ?? undefined,
+      sourceTier: "secondary",
+      retrievedAt: new Date().toISOString(),
+      isAiSummary: false,
+      explanation: `${match.source.dynasty}${match.source.author}《${match.source.title}》`
+    };
+
+    try {
+      const markedLine =
+        effectiveMode === "quote"
+          ? markExactQuote(line, { start: 0, end: line.text.length }, source.id)
+          : markAdaptation(
+              line,
+              { start: 0, end: line.text.length },
+              source.id,
+              match.source.lineText
+            );
+      const nextLines = [...project.lines];
+      nextLines[lineIndex] = markedLine;
+      const updated: PoemProject = {
+        ...project,
+        lines: nextLines,
+        sourcesUsed: project.sourcesUsed.some((item) => item.id === source.id)
+          ? project.sourcesUsed
+          : [...project.sourcesUsed, source],
+        updatedAt: new Date().toISOString()
+      };
+      setProject(updated);
+      await repository.saveProject(updated);
+      dismissSimilarity(
+        match,
+        effectiveMode === "quote"
+          ? "已标为明示集句，来源写入当前句。"
+          : "已标为化用，原句与当前句均已保留。"
+      );
+    } catch (error) {
+      setSimilarityStatus("error");
+      setSimilarityMessage(
+        error instanceof Error ? error.message : "来源标记未能保存。"
+      );
+    }
+  }
+
   return (
     <section className="page-stack workspace-page" aria-labelledby="workspace-title">
       <p className="eyebrow">桌面创作工作台</p>
@@ -292,6 +435,18 @@ export function WorkspacePage() {
                   预览改韵
                 </button>
               </div>
+              <div className="similarity-check">
+                <button
+                  className="secondary-action button-reset"
+                  disabled={similarityStatus === "loading"}
+                  onClick={() => void checkSimilarity()}
+                  type="button"
+                >
+                  相似古句检查
+                </button>
+                <p>只在点击后检查当前聚焦句，正文不会自动替换。</p>
+              </div>
+              {similarityMessage ? <p role="status">{similarityMessage}</p> : null}
 
               {project.form ? (
                 <PoemGrid
@@ -308,6 +463,27 @@ export function WorkspacePage() {
                   <p>回到创作简报确认诗体后，即可进入按字位录入的诗句网格。</p>
                 </div>
               )}
+              {similarityStatus === "ready" ? (
+                <SimilarityDialog
+                  matches={similarityMatches}
+                  currentText={
+                    project.lines[
+                      selectedCharacter?.lineIndex ??
+                        project.lines.findIndex((line) => line.text.trim().length > 0)
+                    ]?.text
+                  }
+                  onKeepOriginal={(match) =>
+                    dismissSimilarity(match, "已保留当前表达，来源标记未改变。")
+                  }
+                  onMarkQuote={(match) => void markSimilaritySource(match, "quote")}
+                  onMarkAdaptation={(match) =>
+                    void markSimilaritySource(match, "adaptation")
+                  }
+                  onContinueEditing={(match) =>
+                    dismissSimilarity(match, "已关闭这条结果，可以继续修改正文。")
+                  }
+                />
+              ) : null}
             </div>
 
             <WorkspaceAiPanel

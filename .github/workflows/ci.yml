@@ -70,6 +70,6 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm --filter @zhuoju/web exec playwright install --with-deps chromium
       - name: End-to-end tests
-        run: pnpm --filter @zhuoju/web exec playwright test
+        run: pnpm exec playwright test --config playwright.config.ts
       - name: Governance verification
         run: pnpm verify

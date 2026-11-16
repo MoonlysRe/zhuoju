@@ -5,6 +5,14 @@ interface LineSourceInspectorProps {
   lineIndex: number;
 }
 
+const originLabels = {
+  user: "用户原创",
+  exact_quote: "明示集句",
+  adaptation: "化用",
+  ai: "AI 草稿",
+  ai_edited: "AI 后改写"
+} as const;
+
 export function LineSourceInspector({ project, lineIndex }: LineSourceInspectorProps) {
   const line = project.lines[lineIndex];
   if (!line) {
@@ -23,7 +31,7 @@ export function LineSourceInspector({ project, lineIndex }: LineSourceInspectorP
               : undefined;
             return (
               <li key={`${span.start}-${span.end}-${index}`}>
-                {span.start + 1}–{span.end} 字：{span.origin}
+                {span.start + 1}–{span.end} 字：{originLabels[span.origin]}
                 {source ? ` · ${SOURCE_TIER_LABELS[source.sourceTier]} · ${source.sourceName}` : ""}
               </li>
             );

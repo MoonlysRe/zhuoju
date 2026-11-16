@@ -101,8 +101,15 @@ export function HomeComposer() {
       });
 
       if (form) {
+        const layout = FORM_LAYOUTS[form];
         const draftLines = splitDraft(rawInput);
-        if (draftLines.length === FORM_LAYOUTS[form].lineCount) {
+        const canCarryStarterLines =
+          draftLines.length > 0 &&
+          draftLines.length <= layout.lineCount &&
+          draftLines.every(
+            (line) => Array.from(line).length <= layout.charactersPerLine
+          );
+        if (canCarryStarterLines) {
           const importedLines = project.lines.map((line, index) =>
             updateLineText(line, draftLines[index] ?? "")
           );

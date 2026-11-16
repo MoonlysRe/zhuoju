@@ -439,6 +439,19 @@ a {
   font: inherit;
 }
 
+.similarity-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.similarity-check p {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.82rem;
+}
+
 .dialog-backdrop {
   position: fixed;
   z-index: 30;

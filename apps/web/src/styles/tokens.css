@@ -1,0 +1,33 @@
+:root {
+  color-scheme: light;
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  --font-sans: "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  --color-paper: #f7f1e5;
+  --color-paper-raised: #fffaf0;
+  --color-ink: #201d19;
+  --color-ink-muted: #625b50;
+  --color-line: #d8ccba;
+  --color-accent: #8c3f2f;
+  --color-accent-strong: #6f2d20;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fff1c7;
+  --color-focus: #1f5fa9;
+  --color-error: #8e231d;
+  --source-primary-bg: #e7f0df;
+  --source-secondary-bg: #e8edf4;
+  --source-web-bg: #fff1c7;
+  --source-ai-bg: #f7dfdc;
+  --source-primary-text: #315226;
+  --source-secondary-text: #324a68;
+  --source-web-text: #694300;
+  --source-ai-text: #74251d;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius-sm: 0.35rem;
+  --radius-md: 0.75rem;
+  --shadow-panel: 0 16px 40px rgb(75 54 31 / 10%);
+}

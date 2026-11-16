@@ -342,6 +342,105 @@ a {
   margin: 0;
 }
 
+.poem-grid-panel {
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-raised);
+}
+
+.poem-grid-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.poem-grid-heading h2 {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+}
+
+.poem-grid-heading > p {
+  max-width: 22rem;
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  text-align: right;
+}
+
+.poem-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.poem-line {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.line-number {
+  padding-top: 0.9rem;
+  color: var(--color-ink-muted);
+  font-family: var(--font-serif);
+  font-size: 0.82rem;
+}
+
+.line-input-stack {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.line-input {
+  width: 100%;
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: #fffdf8;
+  color: var(--color-ink);
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  letter-spacing: 0.16em;
+}
+
+.character-slots {
+  display: grid;
+  grid-template-columns: repeat(var(--slot-count), minmax(1.4rem, 1fr));
+  gap: var(--space-1);
+  max-width: 34rem;
+}
+
+.character-slot {
+  display: grid;
+  min-height: 1.65rem;
+  place-items: center;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink-muted);
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+}
+
+.line-notice,
+.grid-notice {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: 0.82rem;
+}
+
+.grid-notice {
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
 .primary-action {
   background: var(--color-accent);
   color: var(--color-paper-raised);

@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import type { CreationBrief, PoemProject } from "@zhuoju/poetry-core";
 
 import { BriefEditor } from "../features/brief/BriefEditor";
+import { PoemGrid, type LineTextChange } from "../features/editor/PoemGrid";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
 
 export function WorkspacePage() {
@@ -68,6 +69,25 @@ export function WorkspacePage() {
     }
   }
 
+  function updateLines(changes: LineTextChange[]): void {
+    setProject((current) => {
+      if (!current) {
+        return current;
+      }
+
+      const changesById = new Map(changes.map((change) => [change.lineId, change.text]));
+      return {
+        ...current,
+        lines: current.lines.map((line) => {
+          const text = changesById.get(line.id);
+          return text === undefined ? line : { ...line, text };
+        }),
+        updatedAt: new Date().toISOString()
+      };
+    });
+    setSaveMessage(null);
+  }
+
   return (
     <section className="page-stack" aria-labelledby="workspace-title">
       <p className="eyebrow">桌面创作工作台</p>
@@ -101,9 +121,14 @@ export function WorkspacePage() {
             {saveMessage ? <p role="status">{saveMessage}</p> : null}
           </aside>
 
-          <div className="editor-placeholder" aria-label="诗句编辑区">
-            <p>诗句网格将在后续任务接入。</p>
-          </div>
+          {project.form ? (
+            <PoemGrid project={project} onLinesChange={updateLines} />
+          ) : (
+            <div className="editor-placeholder" aria-label="诗句编辑区">
+              <h2>尚未选择诗体</h2>
+              <p>回到创作简报确认诗体后，即可进入按字位录入的诗句网格。</p>
+            </div>
+          )}
         </div>
       ) : (
         <div className="editor-placeholder" aria-label="诗句编辑区">

@@ -14,7 +14,7 @@
 | 8 | 实现结构化诗句网格和中文 IME | PASS | `7d11337` | PoemGrid 5 tests; working-tree integration; build |
 | 9 | 实现四级锁定、字符区间和集句转化用 | PASS | `2f847ef` | 5 Core provenance tests; 4 lock/badge tests; workspace integration |
 | 10 | 实现整稿导入、诗体映射、改体和改韵 | PASS | `d872990` | 9 focused tests; form/rhyme snapshot previews; workspace controls |
-| 11 | 接入格律、韵书和逐字面板 | PASS | pending meter commit | 10 Core meter tests; browser subentry; `docs/self-acceptance/K1-local-core.md` |
+| 11 | 接入格律、韵书和逐字面板 | PASS | `dd46ceb` | 10 Core meter tests; browser subentry; `docs/self-acceptance/K1-local-core.md` |
 | 12 | 构建固定语料、首批典故库和离线核心包 | PENDING | - | - |
 | 13 | 实现离线 Web Worker 搜索和资料库 | PENDING | - | - |
 | 14 | 实现 PWA 和数据包手动更新 | PENDING | - | - |

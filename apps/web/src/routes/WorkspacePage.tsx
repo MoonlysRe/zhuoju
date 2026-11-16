@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import {
   updateLineText,
   checkPoem,
+  initializeMeterRhymeBooks,
   type CreationBrief,
   type Form,
   type PoemProject,
@@ -153,9 +154,12 @@ export function WorkspacePage() {
     setChangePreview(changeForm(project, formTarget));
   }
 
-  function previewRhymeBookChange(): void {
+  async function previewRhymeBookChange(): Promise<void> {
     if (!project) {
       return;
+    }
+    if (rhymeTarget === "tongyun") {
+      await initializeMeterRhymeBooks();
     }
     setChangePreview(previewRhymeChange(project, rhymeTarget));
   }
@@ -253,7 +257,7 @@ export function WorkspacePage() {
                 <button
                   className="secondary-action button-reset"
                   disabled={!project.form || rhymeTarget === project.form.rhymeBook}
-                  onClick={previewRhymeBookChange}
+                  onClick={() => void previewRhymeBookChange()}
                   type="button"
                 >
                   预览改韵

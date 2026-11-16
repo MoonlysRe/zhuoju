@@ -18,7 +18,7 @@
 | 12 | 构建固定语料、首批典故库和离线核心包 | BLOCKED_EXTERNAL | `fbc3753` | 0 formal allusions; strict verifier exits 1; no manifest |
 | 13 | 实现离线 Web Worker 搜索和资料库 | PASS | `8f6ed2d` | 6 focused tests; worker build; empty-pack state visible |
 | 14 | 实现 PWA 和数据包手动更新 | PASS | `7d27889` | 2 pack tests; offline Playwright E2E; formal pack unavailable |
-| 15 | 实现文本、JSON、关键快照和损坏恢复 | PENDING | - | K2 |
+| 15 | 实现文本、JSON、关键快照和损坏恢复 | PASS | pending export commit | 4 export tests; offline TXT/JSON download E2E |
 | 16 | 建立 FastAPI 安全外壳和统一错误协议 | PENDING | - | - |
 | 17 | 建立 PostgreSQL 公共索引和迁移 | PENDING | - | - |
 | 18 | 导入语料、生成向量和实现混合检索 | PENDING | - | - |
@@ -40,7 +40,7 @@
 | 节点 | 状态 | 报告 |
 | --- | --- | --- |
 | K1 本地创作核心 | PASS | `docs/self-acceptance/K1-local-core.md` |
-| K2 离线闭环 | PENDING | `docs/self-acceptance/K2-offline.md` |
+| K2 离线闭环 | BLOCKED_EXTERNAL | `docs/self-acceptance/K2-offline.md` |
 | K3 检索与证据 | PENDING | `docs/self-acceptance/K3-retrieval.md` |
 | K4 AI 协作 | PENDING | `docs/self-acceptance/K4-ai.md` |
 | K5 发布 | PENDING | `docs/self-acceptance/K5-release.md` |

@@ -1,4 +1,5 @@
 import { DataUpdatePanel } from "../features/settings/DataUpdatePanel";
+import { BackupPanel } from "../features/settings/BackupPanel";
 
 export function SettingsPage() {
   return (
@@ -11,6 +12,7 @@ export function SettingsPage() {
         <p>没有 Key 或网络时，编辑、格律与本地资料仍可使用。</p>
       </div>
       <DataUpdatePanel />
+      <BackupPanel />
     </section>
   );
 }

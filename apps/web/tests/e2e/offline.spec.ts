@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 const lines = [
   "秋色满江天欲暮",
@@ -44,6 +45,26 @@ test("installs the shell, reloads offline, edits, searches, and checks meter", a
 
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "离线数据更新" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "导出文本" })).toBeVisible();
+
+  const textDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出文本" }).click();
+  const textDownload = await textDownloadPromise;
+  const textPath = await textDownload.path();
+  expect(textPath).not.toBeNull();
+  expect(await readFile(textPath!, "utf8")).toContain(lines[0]);
+
+  const jsonDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出 JSON" }).click();
+  const jsonDownload = await jsonDownloadPromise;
+  const jsonPath = await jsonDownload.path();
+  expect(jsonPath).not.toBeNull();
+  const exportedProject = JSON.parse(await readFile(jsonPath!, "utf8")) as {
+    lines: Array<{ text: string }>;
+    dataVersion: string;
+  };
+  expect(exportedProject.lines[0]?.text).toBe(lines[0]);
+  expect(exportedProject.dataVersion).toBe("none");
 
   await page.goto(projectUrl);
   await expect(page.getByRole("heading", { name: "格律与韵书" })).toBeVisible();

@@ -9,7 +9,7 @@
 | 3 | 实现领域类型、Zod Schema 和形式定义 | PASS | `88b26f1` | `poetry-core` 26 tests; `pnpm typecheck`; `pnpm build` |
 | 4 | 实现 IndexedDB 项目仓库和本地恢复 | PASS | `2fc1b30` | `projectRepository` 6 tests; upgrade-retention test |
 | 5 | 实现项目命令、撤销重做和关键快照 | PASS | `81201fd` | `projectStore` 8 tests; `snapshots` 1 test |
-| 6 | 实现应用壳、路由、设计 token 和只读降级 | PASS | pending shell commit | route/error tests; 2 screenshots; console errors 0 |
+| 6 | 实现应用壳、路由、设计 token 和只读降级 | PASS | `1fee220` | route/error tests; 2 screenshots; console errors 0 |
 | 7 | 实现熟练度选择、统一入口和可编辑创作简报 | PENDING | - | - |
 | 8 | 实现结构化诗句网格和中文 IME | PENDING | - | - |
 | 9 | 实现四级锁定、字符区间和集句转化用 | PENDING | - | - |

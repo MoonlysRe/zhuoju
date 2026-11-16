@@ -1,5 +1,9 @@
 import {
   FORM_LAYOUTS,
+  mergeAdjacentLocks,
+  normalizeLocks,
+  updateLineText,
+  validateNoLockedMutation,
   type AiGenerationRecord,
   type Form,
   type FormConfig,
@@ -73,42 +77,6 @@ function rangesOverlap(
   return left.start < right.end && right.start < left.end;
 }
 
-function changedRangesIntersectLocks(previous: string, next: string, locks: LockTarget[]): boolean {
-  const maximum = Math.max(previous.length, next.length);
-
-  for (let index = 0; index < maximum; index += 1) {
-    if ((previous[index] ?? "") === (next[index] ?? "")) {
-      continue;
-    }
-
-    const changed = { start: index, end: index + 1 };
-    if (locks.some((lock) => rangesOverlap(lock, changed))) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function transitionSpan(span: LineSpan, previousText: string): LineSpan {
-  if (span.origin === "exact_quote") {
-    return {
-      ...span,
-      origin: "adaptation",
-      originalText: previousText
-    };
-  }
-
-  if (span.origin === "ai") {
-    return {
-      ...span,
-      origin: "ai_edited"
-    };
-  }
-
-  return { ...span };
-}
-
 function lineStateCommand(
   label: string,
   lineId: string,
@@ -132,29 +100,19 @@ export function replaceLine(
   nextText: string
 ): EditorCommand {
   const currentLine = cloneLine(findLine(project, lineId));
-  if (changedRangesIntersectLocks(currentLine.text, nextText, currentLine.locks)) {
-    throw new EditorCommandError(
-      "LOCKED_CONTENT",
-      "Unlock the selected text before editing it manually."
-    );
+  let nextLine: PoemLine;
+  try {
+    nextLine = updateLineText(currentLine, nextText);
+  } catch (error) {
+    if (error instanceof Error && error.name === "ProvenanceError") {
+      const code =
+        "code" in error && error.code === "LOCKED_CONTENT"
+          ? "LOCKED_CONTENT"
+          : "UNSUPPORTED_SPAN_EDIT";
+      throw new EditorCommandError(code, error.message);
+    }
+    throw error;
   }
-
-  if (currentLine.spans.length > 0 && currentLine.text.length !== nextText.length) {
-    throw new EditorCommandError(
-      "UNSUPPORTED_SPAN_EDIT",
-      "Changing the length of a line with tracked provenance requires the provenance editor."
-    );
-  }
-
-  const spans =
-    currentLine.text === nextText
-      ? currentLine.spans
-      : currentLine.spans.map((span) => transitionSpan(span, currentLine.text));
-  const nextLine = {
-    ...currentLine,
-    text: nextText,
-    spans
-  };
 
   return lineStateCommand(`Replace line ${lineId}`, lineId, currentLine, nextLine);
 }
@@ -167,9 +125,12 @@ export function setLocks(
   const currentLine = cloneLine(findLine(project, lineId));
   const nextLine = {
     ...currentLine,
-    locks: locks
-      .map((lock) => ({ ...lock }))
-      .sort((left, right) => left.start - right.start || left.end - right.end)
+    locks: mergeAdjacentLocks(
+      normalizeLocks(
+        locks.map((lock) => ({ ...lock })),
+        currentLine.text.length
+      )
+    )
   };
 
   return lineStateCommand(`Set locks for ${lineId}`, lineId, currentLine, nextLine);
@@ -258,11 +219,13 @@ export function adoptAiLine(
     throw new EditorCommandError("INVALID_RANGE", "AI adoption range is invalid.");
   }
 
-  if (changedRangesIntersectLocks(currentLine.text, record.adoptedText, currentLine.locks)) {
-    throw new EditorCommandError(
-      "LOCKED_CONTENT",
-      "AI output cannot change a locked character."
-    );
+  try {
+    validateNoLockedMutation(currentLine, record.adoptedText);
+  } catch (error) {
+    if (error instanceof Error && error.name === "ProvenanceError") {
+      throw new EditorCommandError("LOCKED_CONTENT", error.message);
+    }
+    throw error;
   }
 
   const spans = currentLine.spans

@@ -6,7 +6,8 @@ import {
   type CSSProperties,
   type ClipboardEvent,
   type CompositionEvent,
-  type KeyboardEvent
+  type KeyboardEvent,
+  type SyntheticEvent
 } from "react";
 
 import type { PoemLine } from "@zhuoju/poetry-core";
@@ -24,11 +25,20 @@ interface LineEditorProps {
   onChange: (value: string) => void;
   onPasteLines: (startIndex: number, lines: string[]) => void;
   onKeyDown: (index: number, event: KeyboardEvent<HTMLInputElement>) => void;
+  onSelectionChange: (index: number, range: { start: number; end: number }) => void;
 }
 
 export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
   function LineEditor(
-    { line, index, charactersPerLine, onChange, onPasteLines, onKeyDown },
+    {
+      line,
+      index,
+      charactersPerLine,
+      onChange,
+      onPasteLines,
+      onKeyDown,
+      onSelectionChange
+    },
     forwardedRef
   ) {
     const [compositionDraft, setCompositionDraft] = useState<string | null>(null);
@@ -85,6 +95,16 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
       onPasteLines(index, splitPastedLines(pasted));
     }
 
+    function reportSelection(
+      event: SyntheticEvent<HTMLInputElement>
+    ): void {
+      const input = event.currentTarget;
+      onSelectionChange(index, {
+        start: input.selectionStart ?? 0,
+        end: input.selectionEnd ?? 0
+      });
+    }
+
     return (
       <div className="poem-line">
         <span className="line-number" aria-hidden="true">
@@ -98,8 +118,10 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
             onChange={handleChange}
             onCompositionEnd={handleCompositionEnd}
             onCompositionStart={handleCompositionStart}
+            onFocus={reportSelection}
             onKeyDown={(event) => onKeyDown(index, event)}
             onPaste={handlePaste}
+            onSelect={reportSelection}
             spellCheck={false}
             value={displayValue}
           />

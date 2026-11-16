@@ -1,10 +1,18 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import type { CreationBrief, PoemProject } from "@zhuoju/poetry-core";
+import {
+  updateLineText,
+  type CreationBrief,
+  type PoemProject
+} from "@zhuoju/poetry-core";
 
 import { BriefEditor } from "../features/brief/BriefEditor";
-import { PoemGrid, type LineTextChange } from "../features/editor/PoemGrid";
+import {
+  PoemGrid,
+  type LineLockChange,
+  type LineTextChange
+} from "../features/editor/PoemGrid";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
 
 export function WorkspacePage() {
@@ -70,20 +78,43 @@ export function WorkspacePage() {
   }
 
   function updateLines(changes: LineTextChange[]): void {
-    setProject((current) => {
-      if (!current) {
-        return current;
-      }
+    if (!project) {
+      return;
+    }
 
-      const changesById = new Map(changes.map((change) => [change.lineId, change.text]));
-      return {
-        ...current,
-        lines: current.lines.map((line) => {
-          const text = changesById.get(line.id);
-          return text === undefined ? line : { ...line, text };
-        }),
+    try {
+      const nextLines = [...project.lines];
+      for (const change of changes) {
+        const index = nextLines.findIndex((line) => line.id === change.lineId);
+        const line = nextLines[index];
+        if (index >= 0 && line) {
+          nextLines[index] = updateLineText(line, change.text);
+        }
+      }
+      setProject({
+        ...project,
+        lines: nextLines,
         updatedAt: new Date().toISOString()
-      };
+      });
+      setSaveMessage(null);
+    } catch (error) {
+      setSaveMessage(error instanceof Error ? error.message : "这句内容无法修改。");
+    }
+  }
+
+  function updateLocks(changes: LineLockChange[]): void {
+    if (!project) {
+      return;
+    }
+
+    const locksById = new Map(changes.map((change) => [change.lineId, change.locks]));
+    setProject({
+      ...project,
+      lines: project.lines.map((line) => {
+        const locks = locksById.get(line.id);
+        return locks ? { ...line, locks } : line;
+      }),
+      updatedAt: new Date().toISOString()
     });
     setSaveMessage(null);
   }
@@ -122,7 +153,11 @@ export function WorkspacePage() {
           </aside>
 
           {project.form ? (
-            <PoemGrid project={project} onLinesChange={updateLines} />
+            <PoemGrid
+              project={project}
+              onLinesChange={updateLines}
+              onLockChanges={updateLocks}
+            />
           ) : (
             <div className="editor-placeholder" aria-label="诗句编辑区">
               <h2>尚未选择诗体</h2>

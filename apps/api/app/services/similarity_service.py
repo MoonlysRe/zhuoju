@@ -34,8 +34,8 @@ def classify_similarity(
 
     if len(left) == len(right):
         differences = sum(a != b for a, b in zip(left, right, strict=True))
-        if differences == 1:
-            return "one_char", 1 - 1 / len(left)
+        if 1 <= differences <= 2:
+            return "one_char", 1 - differences / len(left)
 
     ratio = SequenceMatcher(a=left, b=right).ratio()
     if ratio >= 0.7:

@@ -1,30 +1,39 @@
 # 琢句
 
-面向中国古典诗词创作者与学习者的本地优先创作工作台。
+面向中国古典诗词创作者与学习者的本地优先创作工作台。人负责判断和取舍，系统负责结构化编辑、确定性检查、材料整理与可追溯记录。
 
-当前状态：V1 实施中。产品规格见 `docs/product-plan.md`，执行计划见 `docs/execution-plan.md`。
+当前版本为 `0.1.0` 发布候选。浏览器和自动化验收已通过，但正式典故语料、离线数据包、PostgreSQL 集成、线上部署和真实用户测试仍未完成，因此发布结论为 `BLOCKED_EXTERNAL`。完整证据见 `docs/self-acceptance/K5-release.md`。
 
-## 目标
+## 能力
 
-- 五绝、七绝、五律、七律的结构化创作。
-- 平水韵、中华新韵、中华通韵检查。
-- 典故、意象和诗句检索，保留出处与可信状态。
-- 字、词、句、联锁定和关键版本快照。
-- 用户自带 Key 的 AI 候选、三份独立初稿和整体鉴赏。
-- 无网络时仍可编辑、检索核心内容和检查格律。
-- 文本、JSON 和带来源声明的 PNG 导出。
+- 五绝、七绝、五律、七律的结构化按句编辑。
+- 平水韵、中华新韵、中华通韵的确定性格律检查。
+- 字、词、句、联四级锁定，以及最近编辑、关键快照和本地恢复。
+- 原创、明示集句、化用、AI 草稿和 AI 后改写的来源追踪。
+- 整稿导入、改体和改韵预览；确认后才应用变更。
+- 本地 Web Worker 材料搜索、证据卡和用户自带 Key 的网页证据搜索。
+- 用户按钮触发的局部候选、三份独立初稿、六维鉴赏和按需相似古句检查。
+- TXT、JSON 与带固定来源声明的 PNG 诗笺导出。
+- PWA 离线壳、版本化数据包的哈希校验和手动启用。
 
-## 非目标
+## 产品边界
 
-首版不做账号、云草稿、社区、收藏、移动端编辑、词曲、付费和公开作品页。
+- 小于 960px 为只读，移动端不提供编辑。
+- AI 不自动落字，不修改锁定内容，不提供一键完成整首诗的主动作。
+- 不提供“100% 原创认证”“权威典故”或综合“诗力分”。
+- 首版无账号、云草稿、社区、收藏和公开作品页。
+- 格律与出处提示不阻止保存或导出。
 
 ## 环境
 
 - Node.js 22
-- pnpm 12.4.2
+- pnpm `12.4.2`
 - Python 3.13
+- 桌面版 Chrome（本地 Playwright 可使用本机 Chrome）
 
 ## 安装
+
+在仓库根目录执行：
 
 ```powershell
 pnpm install
@@ -32,36 +41,101 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".\apps\api[dev]"
 ```
 
+macOS/Linux 将最后一行的 Python 路径换为 `.venv/bin/python`。
+
 ## 运行
+
+启动 Web 开发服务器：
 
 ```powershell
 pnpm dev:web
+```
+
+另开终端启动 API：
+
+```powershell
 .\.venv\Scripts\python -m uvicorn app.main:app --app-dir apps\api --reload
 ```
 
-## 验证
+前端生产预览与全量 Playwright：
+
+```powershell
+pnpm build
+pnpm test:e2e
+```
+
+## BYOK
+
+模型和搜索使用用户自带 Key：
+
+- Key 只存在当前组件或单次请求内存，不进入 IndexedDB、localStorage、URL、日志或服务器持久化层。
+- 自定义模型或搜索地址必须是 HTTPS，服务端会拒绝私网、回环、链路本地和云 metadata 地址。
+- 请求只在用户点击具体动作后发送。失败不会修改诗稿。
+- 三份初稿和局部候选都在独立区域展示，用户逐句采用。
+
+## 数据构建
+
+正式数据遵循 `data/sources.lock.json` 中的固定 commit 和许可。多数归档的 SHA-256 仍为 `null`，下载脚本会拒绝在没有明确哈希时下载。
+
+数据恢复顺序：
+
+```powershell
+.\.venv\Scripts\python scripts\fetch_sources.py --download
+.\.venv\Scripts\python scripts\build_corpus.py
+.\.venv\Scripts\python scripts\verify_allusions.py --strict
+.\.venv\Scripts\python scripts\build_offline_pack.py --version <version>
+.\.venv\Scripts\python scripts\build_offline_pack.py --check
+```
+
+不得用 AI 联想、无许可仓库、占位卡片或伪造哈希填充正式库。当前状态和恢复门槛见 `docs/data-provenance.md`。
+
+## 测试与验收
+
+常用命令：
 
 ```powershell
 pnpm lint
 pnpm typecheck
-pnpm test
+pnpm test -- --run
 pnpm build
 .\.venv\Scripts\python -m ruff check apps/api scripts
 .\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q
-pnpm --filter @zhuoju/web exec playwright test
-pnpm verify
+pnpm test:e2e
+.\.venv\Scripts\python scripts\verify_acceptance.py
 ```
 
-## 隐私
+`pnpm verify` 会按顺序运行上述静态检查、单元测试、构建、Python 测试、浏览器验收和发布证据检查。
 
-诗稿仅保存在浏览器 IndexedDB。模型与搜索 Key 只驻留当前请求/组件内存。匿名事件只能包含固定字段，详见 `docs/privacy.md`。
+`verify_acceptance.py` 默认验证“声明的结论是否与证据一致”。当前允许并期望的结论是 `BLOCKED_EXTERNAL`；如需强制要求完全可发布，使用：
+
+```powershell
+.\.venv\Scripts\python scripts\verify_acceptance.py --require-accepted
+```
+
+## 隐私与安全
+
+诗稿默认只保存在浏览器 IndexedDB。服务端不持久化草稿、提示、搜索查询、模型输出或 Key。匿名事件仅允许固定字段，并受 Do Not Track 和 Global Privacy Control 控制。详见 `docs/privacy.md`。
 
 ## 已知限制
 
-- 正式 300 条典故与离线数据包仍被来源核验阻塞。
-- PostgreSQL/pgvector 集成测试需要 `TEST_DATABASE_URL`。
-- 腾讯云实际部署需要账号凭据，当前未上线。
+- 正式典故为 0/300，离线 manifest 和数据包未生成。
+- `TEST_DATABASE_URL` 缺失，3 个 PostgreSQL/pgvector/pg_trgm 集成测试跳过。
+- 腾讯云凭据和托管环境缺失，线上 smoke test 未执行。
+- 真实用户测试 7/10 目标未执行，AI 不代填。
+- 主 Web bundle 仍有大于 500kB 的构建警告，未作为本轮发布阻塞。
+
+完整说明见 `docs/known-limitations.md`。
+
+## 文档
+
+- 产品规格：`docs/product-plan.md`
+- 执行计划：`docs/execution-plan.md`
+- 执行台账：`docs/execution-status.md`
+- 测试报告：`docs/test-report.md`
+- 发布说明：`docs/release-notes.md`
+- 部署说明：`docs/deployment.md`
+- 来源与许可：`docs/data-provenance.md`、`THIRD_PARTY_NOTICES.md`
 
 ## 许可
 
-代码使用 MIT 许可证。诗词、韵表和第三方工具的许可分别记录在 `THIRD_PARTY_NOTICES.md` 和 `data/licenses/`。
+项目代码使用 MIT 许可证。诗词、韵表、模型与第三方工具的固定 commit、用途和许可记录在 `THIRD_PARTY_NOTICES.md` 与 `data/sources.lock.json`；已复制到仓库的许可证位于 `data/licenses/`。

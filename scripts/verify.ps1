@@ -58,6 +58,21 @@ function Invoke-GitCheck {
     }
 }
 
+function Invoke-VerificationCommand {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath,
+        [Parameter(Mandatory = $true)]
+        [string]$Description,
+        [string[]]$Arguments = @()
+    )
+
+    & $FilePath @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Description failed with exit code $LASTEXITCODE."
+    }
+}
+
 Push-Location $repoRoot
 try {
     foreach ($relativePath in $requiredFiles) {
@@ -109,7 +124,32 @@ try {
     Invoke-GitCheck -Arguments @("diff", "--check") -Description "Working-tree whitespace check"
     Invoke-GitCheck -Arguments @("diff", "--cached", "--check") -Description "Staged whitespace check"
 
-    Write-Host "Governance verification passed."
+    $pythonPath = Join-Path $repoRoot ".venv\Scripts\python.exe"
+    if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
+        $pythonPath = Join-Path $repoRoot ".venv/bin/python"
+    }
+    if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
+        throw "Project Python environment is missing: expected .venv."
+    }
+
+    Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("lint") -Description "Lint"
+    Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("typecheck") -Description "Typecheck"
+    Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("test", "--", "--run") -Description "JavaScript tests"
+    Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("build") -Description "Build"
+    Invoke-VerificationCommand -FilePath $pythonPath -Arguments @(
+        "-m", "ruff", "check", "apps/api", "scripts"
+    ) -Description "Python lint"
+    Invoke-VerificationCommand -FilePath $pythonPath -Arguments @(
+        "-m", "pytest", "apps/api/tests", "scripts/tests", "-q"
+    ) -Description "Python tests"
+    Invoke-VerificationCommand -FilePath "pnpm" -Arguments @(
+        "exec", "playwright", "test", "--config", "playwright.config.ts"
+    ) -Description "Browser acceptance tests"
+    Invoke-VerificationCommand -FilePath $pythonPath -Arguments @(
+        "scripts/verify_acceptance.py"
+    ) -Description "Acceptance evidence"
+
+    Write-Host "Full verification passed."
 }
 finally {
     Pop-Location

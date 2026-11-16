@@ -33,7 +33,7 @@
 | 27 | 实现匿名事件和隐私控制 | BLOCKED_EXTERNAL | `de79d4a` | 3 API tests; 2 telemetry tests; DB persistence unverified |
 | 28 | 完成 CI、Docker 和腾讯云部署配置 | BLOCKED_EXTERNAL | `fb41a18` | 3 config tests; live Tencent deployment unavailable |
 | 29 | 完成全量 E2E、可访问性和性能验收 | PASS | `58ee552` | 14 Playwright tests; Axe 0 critical/serious; local search P95 10.27ms |
-| 30 | 最终 AI 自验收和交付 | PENDING | - | K5 |
+| 30 | 最终 AI 自验收和交付 | BLOCKED_EXTERNAL | `757fb42` | K5; formal corpus/manifest/database/deploy/user test blocked |
 
 ## K1–K5
 
@@ -43,4 +43,4 @@
 | K2 离线闭环 | BLOCKED_EXTERNAL | `docs/self-acceptance/K2-offline.md` |
 | K3 检索与证据 | BLOCKED_EXTERNAL | `docs/self-acceptance/K3-retrieval.md` |
 | K4 AI 协作 | PASS | `docs/self-acceptance/K4-ai.md` |
-| K5 发布 | PENDING | `docs/self-acceptance/K5-release.md` |
+| K5 发布 | BLOCKED_EXTERNAL | `docs/self-acceptance/K5-release.md` |

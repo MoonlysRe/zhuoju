@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+
+import { PoemProjectSchema } from "../src/schema.js";
+import type { PoemProject } from "../src/types.js";
+
+function makeProject(): PoemProject {
+  return {
+    schemaVersion: 1,
+    id: "project-1",
+    title: "秋日测试",
+    status: "scratch",
+    skillLevel: "beginner",
+    brief: {
+      rawInputs: ["写一首秋日晚归"],
+      theme: "秋日",
+      mustInclude: [],
+      forbidden: [],
+      notes: ""
+    },
+    form: {
+      type: "qijue",
+      rhymeBook: "pingshui",
+      firstLineRhymes: true
+    },
+    lines: Array.from({ length: 4 }, (_, index) => ({
+      id: `line-${index + 1}`,
+      text: "",
+      locks: [],
+      spans: [],
+      tonePattern: Array<"ping" | "ze" | "free">(7).fill("free"),
+      rhymeMark: index === 1 || index === 3
+    })),
+    sourcesUsed: [],
+    snapshots: [],
+    adoptedAiRecords: [],
+    dataVersion: "2026.11.17",
+    coreVersion: "1.0.0",
+    createdAt: "2026-11-17T00:00:00Z",
+    updatedAt: "2026-11-17T00:00:00Z"
+  };
+}
+
+describe("PoemProjectSchema", () => {
+  it("accepts a strict valid project", () => {
+    expect(PoemProjectSchema.safeParse(makeProject()).success).toBe(true);
+  });
+
+  it("rejects an unknown schema version", () => {
+    const project = { ...makeProject(), schemaVersion: 2 };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects missing required fields", () => {
+    const project = makeProject();
+    Reflect.deleteProperty(project, "brief");
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects undeclared fields", () => {
+    const project = { ...makeProject(), unexpected: true };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects a span outside the line text", () => {
+    const project = makeProject();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      text: "一二三四五六七",
+      spans: [{ start: 0, end: 8, origin: "user" }]
+    };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects overlapping spans", () => {
+    const project = makeProject();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      text: "一二三四五六七",
+      spans: [
+        { start: 0, end: 3, origin: "user" },
+        { start: 2, end: 5, origin: "user" }
+      ]
+    };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects an out-of-bounds lock", () => {
+    const project = makeProject();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      text: "一二三",
+      locks: [{ start: 2, end: 4, level: "word" }]
+    };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("requires sourceId for exact quotes and adaptations", () => {
+    const project = makeProject();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      text: "一二三四五六七",
+      spans: [{ start: 0, end: 7, origin: "exact_quote" }]
+    };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("requires aiRecordId for AI-origin spans", () => {
+    const project = makeProject();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      text: "一二三四五六七",
+      spans: [{ start: 0, end: 7, origin: "ai" }]
+    };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("requires span references to exist in the project", () => {
+    const project = makeProject();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      text: "一二三四五六七",
+      spans: [{ start: 0, end: 7, origin: "exact_quote", sourceId: "missing-source" }]
+    };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects form line-count mismatches", () => {
+    const project = makeProject();
+    project.lines = project.lines.slice(0, 3);
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects tone placeholder counts that do not match the form", () => {
+    const project = makeProject();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      tonePattern: ["free"]
+    };
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("rejects non-http evidence URLs", () => {
+    const project = makeProject();
+    project.sourcesUsed = [
+      {
+        id: "source-1",
+        originalText: "原文",
+        sourceName: "不可执行来源",
+        sourceUrl: "javascript:alert(1)",
+        sourceTier: "primary",
+        isAiSummary: false
+      }
+    ];
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+
+  it("requires adopted AI records to target an existing line", () => {
+    const project = makeProject();
+    project.adoptedAiRecords = [
+      {
+        id: "ai-1",
+        provider: "fake",
+        model: "fake-model",
+        promptSnapshot: "test prompt",
+        generatedAt: "2026-11-17T00:00:00Z",
+        adoptedText: "一二三四五六七",
+        adoptedLineId: "missing-line",
+        adoptedRange: { start: 0, end: 7, origin: "ai", aiRecordId: "ai-1" }
+      }
+    ];
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(false);
+  });
+});

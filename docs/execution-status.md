@@ -1,0 +1,46 @@
+# 琢句 V1 执行状态
+
+状态值：`PENDING`、`IN_PROGRESS`、`PASS`、`BLOCKED_EXTERNAL`。
+
+| Task | 名称 | 状态 | Commit | 证据 |
+| --- | --- | --- | --- | --- |
+| 1 | 初始化独立仓库和项目治理 | PASS | pending first baseline commit | `scripts/verify.ps1`; `pnpm verify` |
+| 2 | 建立 Web、Core、API 三工程骨架 | PENDING | - | - |
+| 3 | 实现领域类型、Zod Schema 和形式定义 | PENDING | - | - |
+| 4 | 实现 IndexedDB 项目仓库和本地恢复 | PENDING | - | - |
+| 5 | 实现项目命令、撤销重做和关键快照 | PENDING | - | - |
+| 6 | 实现应用壳、路由、设计 token 和只读降级 | PENDING | - | - |
+| 7 | 实现熟练度选择、统一入口和可编辑创作简报 | PENDING | - | - |
+| 8 | 实现结构化诗句网格和中文 IME | PENDING | - | - |
+| 9 | 实现四级锁定、字符区间和集句转化用 | PENDING | - | - |
+| 10 | 实现整稿导入、诗体映射、改体和改韵 | PENDING | - | - |
+| 11 | 接入格律、韵书和逐字面板 | PENDING | - | K1 |
+| 12 | 构建固定语料、首批典故库和离线核心包 | PENDING | - | - |
+| 13 | 实现离线 Web Worker 搜索和资料库 | PENDING | - | - |
+| 14 | 实现 PWA 和数据包手动更新 | PENDING | - | - |
+| 15 | 实现文本、JSON、关键快照和损坏恢复 | PENDING | - | K2 |
+| 16 | 建立 FastAPI 安全外壳和统一错误协议 | PENDING | - | - |
+| 17 | 建立 PostgreSQL 公共索引和迁移 | PENDING | - | - |
+| 18 | 导入语料、生成向量和实现混合检索 | PENDING | - | - |
+| 19 | 实现 BYOK 联网证据搜索 | PENDING | - | - |
+| 20 | 实现按需相似度和重复检查 | PENDING | - | - |
+| 21 | 实现安全 BYOK 模型客户端 | PENDING | - | K3 |
+| 22 | 实现创作简报解析和三条立意路线 | PENDING | - | - |
+| 23 | 实现局部候选和严格前端复验 | PENDING | - | - |
+| 24 | 实现三份独立初稿、逐句采用和整体鉴赏 | PENDING | - | - |
+| 25 | 整合 AI 侧栏、会话偏好和完整工作台 | PENDING | - | K4 |
+| 26 | 实现 PNG 诗笺和完整来源声明 | PENDING | - | - |
+| 27 | 实现匿名事件和隐私控制 | PENDING | - | - |
+| 28 | 完成 CI、Docker 和腾讯云部署配置 | PENDING | - | - |
+| 29 | 完成全量 E2E、可访问性和性能验收 | PENDING | - | - |
+| 30 | 最终 AI 自验收和交付 | PENDING | - | K5 |
+
+## K1–K5
+
+| 节点 | 状态 | 报告 |
+| --- | --- | --- |
+| K1 本地创作核心 | PENDING | `docs/self-acceptance/K1-local-core.md` |
+| K2 离线闭环 | PENDING | `docs/self-acceptance/K2-offline.md` |
+| K3 检索与证据 | PENDING | `docs/self-acceptance/K3-retrieval.md` |
+| K4 AI 协作 | PENDING | `docs/self-acceptance/K4-ai.md` |
+| K5 发布 | PENDING | `docs/self-acceptance/K5-release.md` |

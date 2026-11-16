@@ -1,0 +1,15 @@
+{
+  "name": "zhuoju",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "scripts": {
+    "dev:web": "pnpm --filter @zhuoju/web dev",
+    "build": "pnpm --filter @zhuoju/poetry-core build && pnpm --filter @zhuoju/web build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "verify": "powershell -ExecutionPolicy Bypass -File scripts/verify.ps1"
+  }
+}

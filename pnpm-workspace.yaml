@@ -1,0 +1,4 @@
+packages:
+  - "apps/web"
+  - "packages/*"
+  - "vendor/cn-poetry-meter-check"

@@ -5,7 +5,7 @@
 | Task | 名称 | 状态 | Commit | 证据 |
 | --- | --- | --- | --- | --- |
 | 1 | 初始化独立仓库和项目治理 | PASS | `1a21374` | `scripts/verify.ps1`; `pnpm verify` |
-| 2 | 建立 Web、Core、API 三工程骨架 | PASS | pending scaffold commit | `pnpm build`; `pnpm test`; API health test |
+| 2 | 建立 Web、Core、API 三工程骨架 | PASS | `1918440` | `pnpm build`; `pnpm test`; API health test |
 | 3 | 实现领域类型、Zod Schema 和形式定义 | PENDING | - | - |
 | 4 | 实现 IndexedDB 项目仓库和本地恢复 | PENDING | - | - |
 | 5 | 实现项目命令、撤销重做和关键快照 | PENDING | - | - |

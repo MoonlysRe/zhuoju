@@ -1,4 +1,8 @@
 node_modules/
+.pnpm-store/
+.pip-cache/
+.playwright/
+.tmp/
 .venv/
 __pycache__/
 *.py[cod]

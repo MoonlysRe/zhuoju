@@ -17,7 +17,7 @@
 | 11 | 接入格律、韵书和逐字面板 | PASS | `0c4a8b6` | 10 Core meter tests; browser subentry; `docs/self-acceptance/K1-local-core.md` |
 | 12 | 构建固定语料、首批典故库和离线核心包 | BLOCKED_EXTERNAL | `fbc3753` | 0 formal allusions; strict verifier exits 1; no manifest |
 | 13 | 实现离线 Web Worker 搜索和资料库 | PASS | `8f6ed2d` | 6 focused tests; worker build; empty-pack state visible |
-| 14 | 实现 PWA 和数据包手动更新 | PASS | pending pwa commit | 2 pack tests; offline Playwright E2E; formal pack unavailable |
+| 14 | 实现 PWA 和数据包手动更新 | PASS | `7d27889` | 2 pack tests; offline Playwright E2E; formal pack unavailable |
 | 15 | 实现文本、JSON、关键快照和损坏恢复 | PENDING | - | K2 |
 | 16 | 建立 FastAPI 安全外壳和统一错误协议 | PENDING | - | - |
 | 17 | 建立 PostgreSQL 公共索引和迁移 | PENDING | - | - |

@@ -1,14 +1,135 @@
-from fastapi import FastAPI
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.api.v1.router import router as v1_router
+from app.config import load_settings
+from app.schemas.common import ApiError, ApiErrorDetail
+
+logger = logging.getLogger("zhuoju.api")
 
 
 class HealthResponse(BaseModel):
     status: str
 
 
-app = FastAPI(title="Zhuoju API", version="0.1.0")
+def create_app() -> FastAPI:
+    settings = load_settings()
+    app = FastAPI(title="Zhuoju API", version="0.1.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.allowed_origins),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Request-ID", "Authorization"],
+    )
+
+    @app.middleware("http")
+    async def request_context(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[object]],
+    ) -> object:
+        request_id = str(uuid.uuid4())
+        request.state.request_id = request_id
+        started = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            json.dumps(
+                {
+                    "requestId": request_id,
+                    "route": request.url.path,
+                    "status": response.status_code,
+                    "durationMs": duration_ms,
+                },
+                separators=(",", ":"),
+            )
+        )
+        return response
+
+    def request_id(request: Request) -> str:
+        return getattr(request.state, "request_id", str(uuid.uuid4()))
+
+    def error_response(
+        request: Request,
+        *,
+        status_code: int,
+        code: str,
+        message: str,
+        details: object | None = None,
+    ) -> JSONResponse:
+        body = ApiError(
+            error=ApiErrorDetail(
+                code=code,
+                message=message,
+                requestId=request_id(request),
+                details=details,
+            )
+        )
+        return JSONResponse(status_code=status_code, content=body.model_dump())
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, error: StarletteHTTPException) -> JSONResponse:
+        code = "NOT_FOUND" if error.status_code == 404 else f"HTTP_{error.status_code}"
+        message = "接口不存在。" if error.status_code == 404 else "请求未完成。"
+        return error_response(
+            request,
+            status_code=error.status_code,
+            code=code,
+            message=message,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(
+        request: Request,
+        error: RequestValidationError,
+    ) -> JSONResponse:
+        return error_response(
+            request,
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message="请求字段不符合约定。",
+            details=[
+                {
+                    "path": ".".join(str(item) for item in issue["loc"]),
+                    "message": issue["msg"],
+                }
+                for issue in error.errors()
+            ],
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_error(request: Request, error: Exception) -> JSONResponse:
+        logger.error(
+            "request_failed requestId=%s errorType=%s",
+            request_id(request),
+            type(error).__name__,
+        )
+        return error_response(
+            request,
+            status_code=500,
+            code="INTERNAL_ERROR",
+            message="服务暂时不可用。",
+        )
+
+    @app.get("/health", response_model=HealthResponse)
+    def health() -> HealthResponse:
+        return HealthResponse(status="ok")
+
+    app.include_router(v1_router)
+    return app
 
 
-@app.get("/health", response_model=HealthResponse)
-def health() -> HealthResponse:
-    return HealthResponse(status="ok")
+app = create_app()

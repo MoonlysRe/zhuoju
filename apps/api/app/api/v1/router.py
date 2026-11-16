@@ -1,0 +1,16 @@
+from fastapi import APIRouter
+
+from app.schemas.common import ApiSuccess
+
+router = APIRouter(prefix="/v1")
+
+
+@router.get("/data/manifest", response_model=ApiSuccess[dict[str, object]])
+def data_manifest() -> ApiSuccess[dict[str, object]]:
+    return ApiSuccess(
+        data={
+            "available": False,
+            "status": "BLOCKED_EXTERNAL",
+            "reason": "Formal corpus and 300 verified allusion records are not available.",
+        }
+    )

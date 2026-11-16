@@ -19,7 +19,7 @@
 | 13 | 实现离线 Web Worker 搜索和资料库 | PASS | `8f6ed2d` | 6 focused tests; worker build; empty-pack state visible |
 | 14 | 实现 PWA 和数据包手动更新 | PASS | `7d27889` | 2 pack tests; offline Playwright E2E; formal pack unavailable |
 | 15 | 实现文本、JSON、关键快照和损坏恢复 | PASS | `f5a8753` | 4 export tests; offline TXT/JSON download E2E |
-| 16 | 建立 FastAPI 安全外壳和统一错误协议 | PENDING | - | - |
+| 16 | 建立 FastAPI 安全外壳和统一错误协议 | PASS | pending api commit | 19 API tests; unified errors; URL/DNS guard; redaction |
 | 17 | 建立 PostgreSQL 公共索引和迁移 | PENDING | - | - |
 | 18 | 导入语料、生成向量和实现混合检索 | PENDING | - | - |
 | 19 | 实现 BYOK 联网证据搜索 | PENDING | - | - |

@@ -28,7 +28,7 @@
 | 22 | 实现创作简报解析和三条立意路线 | PASS | `b0a1a6a` | 3 API schema/service tests; 2 route UI tests |
 | 23 | 实现局部候选和严格前端复验 | PASS | `f44f50d` | 2 schema tests; 4 local/UI tests |
 | 24 | 实现三份独立初稿、逐句采用和整体鉴赏 | PASS | `b93793e` | 5 backend tests; 1 compare UI test; lock validation |
-| 25 | 整合 AI 侧栏、会话偏好和完整工作台 | PASS | pending AI integration commit | 6 focused tests; K4; 2 E2E |
+| 25 | 整合 AI 侧栏、会话偏好和完整工作台 | PASS | `4040c59` | 6 focused tests; K4; 2 E2E |
 | 26 | 实现 PNG 诗笺和完整来源声明 | PENDING | - | - |
 | 27 | 实现匿名事件和隐私控制 | PENDING | - | - |
 | 28 | 完成 CI、Docker 和腾讯云部署配置 | PENDING | - | - |

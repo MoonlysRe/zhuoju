@@ -9,6 +9,7 @@ This file records code and data dependencies. Individual license texts will be c
 | charlesix59/chinese_word_rhyme | `ff0e9c13fb037c43e0eaa5dc929c0fe4fa2ffb18` | MIT | Rhyme data |
 | MonoKelvin/cn-poetry-meter-check | `75683f3f356d4319543c788fc4cac02ebbab5fb8` | MIT | Meter engine |
 | BAAI/bge-small-zh-v1.5 | `7999e1d3359715c523056ef9478215996d62a620` | MIT | Embeddings |
+| html-to-image | npm `1.11.13` | MIT | Client-side PNG poem-card rendering |
 
 `rococostudio/Allusion_detection` has no repository license and must not be copied into a distributable build.
 

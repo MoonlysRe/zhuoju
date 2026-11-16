@@ -32,6 +32,7 @@ import {
   type ChangePreview
 } from "../features/editor/formChange";
 import { MeterPanel } from "../features/meter/MeterPanel";
+import { ExportDialog } from "../features/export/ExportDialog";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
 
 export function WorkspacePage() {
@@ -327,6 +328,9 @@ export function WorkspacePage() {
               }
             />
           ) : null}
+          <div className="workspace-export-actions">
+            <ExportDialog project={project} />
+          </div>
         </>
       ) : (
         <div className="editor-placeholder" aria-label="诗句编辑区">

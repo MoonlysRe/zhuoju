@@ -9,6 +9,15 @@ export {
   updateLineText,
   validateNoLockedMutation
 } from "./provenance.js";
+export {
+  checkPoem,
+  initializeMeterRhymeBooks,
+  type ConstraintReport,
+  type MeterCharacter,
+  type MeterIssue,
+  type MeterIssueCategory,
+  type MeterTone
+} from "./meter.js";
 export { PoemProjectSchema } from "./schema.js";
 export { POETRY_CORE_VERSION } from "./version.js";
 export * from "./types.js";

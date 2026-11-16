@@ -5,8 +5,9 @@
   "type": "module",
   "packageManager": "pnpm@12.4.2",
   "scripts": {
+    "postinstall": "pnpm --filter cn-poetry-meter-check build",
     "dev:web": "pnpm --filter @zhuoju/web dev",
-    "build": "pnpm --filter @zhuoju/poetry-core build && pnpm --filter @zhuoju/web build",
+    "build": "pnpm --filter cn-poetry-meter-check build && pnpm --filter @zhuoju/poetry-core build && pnpm --filter @zhuoju/web build",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

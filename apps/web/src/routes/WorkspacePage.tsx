@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import {
   updateLineText,
+  checkPoem,
   type CreationBrief,
   type Form,
   type PoemProject,
@@ -23,6 +24,7 @@ import {
   previewRhymeChange,
   type ChangePreview
 } from "../features/editor/formChange";
+import { MeterPanel } from "../features/meter/MeterPanel";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
 
 export function WorkspacePage() {
@@ -36,6 +38,11 @@ export function WorkspacePage() {
   const [formTarget, setFormTarget] = useState<Form>("qijue");
   const [rhymeTarget, setRhymeTarget] = useState<RhymeBook>("pingshui");
   const [changePreview, setChangePreview] = useState<ChangePreview | null>(null);
+  const [selectedCharacter, setSelectedCharacter] = useState<{
+    lineIndex: number;
+    charIndex: number;
+  } | null>(null);
+  const meterReport = useMemo(() => (project ? checkPoem(project) : null), [project]);
 
   useEffect(() => {
     let active = true;
@@ -187,87 +194,103 @@ export function WorkspacePage() {
       ) : null}
 
       {project ? (
-        <div className="workspace-layout">
-          <aside className="brief-panel" aria-label="创作简报">
-            <h2>创作简报</h2>
-            <BriefEditor
-              brief={project.brief}
-              form={project.form?.type ?? null}
-              onChange={updateBrief}
-            />
-            <div className="composer-actions">
-              <button
-                className="secondary-action button-reset"
-                onClick={() => void saveBrief()}
-                type="button"
-              >
-                保存简报
-              </button>
-            </div>
-            {saveMessage ? <p role="status">{saveMessage}</p> : null}
-          </aside>
-
-          <div className="editor-column">
-            <div className="transform-toolbar">
-              <label>
-                目标诗体
-                <select
-                  value={formTarget}
-                  onChange={(event) => setFormTarget(event.target.value as Form)}
-                >
-                  <option value="wujue">五绝</option>
-                  <option value="qijue">七绝</option>
-                  <option value="wulv">五律</option>
-                  <option value="qilv">七律</option>
-                </select>
-              </label>
-              <button
-                className="secondary-action button-reset"
-                disabled={!project.form || formTarget === project.form.type}
-                onClick={previewFormChange}
-                type="button"
-              >
-                预览改体
-              </button>
-              <label>
-                目标韵书
-                <select
-                  value={rhymeTarget}
-                  onChange={(event) =>
-                    setRhymeTarget(event.target.value as RhymeBook)
-                  }
-                >
-                  <option value="pingshui">平水韵</option>
-                  <option value="xinyun">中华新韵</option>
-                  <option value="tongyun">中华通韵</option>
-                </select>
-              </label>
-              <button
-                className="secondary-action button-reset"
-                disabled={
-                  !project.form || rhymeTarget === project.form.rhymeBook
-                }
-                onClick={previewRhymeBookChange}
-                type="button"
-              >
-                预览改韵
-              </button>
-            </div>
-
-            {project.form ? (
-              <PoemGrid
-                project={project}
-                onLinesChange={updateLines}
-                onLockChanges={updateLocks}
+        <>
+          <div className="workspace-layout">
+            <aside className="brief-panel" aria-label="创作简报">
+              <h2>创作简报</h2>
+              <BriefEditor
+                brief={project.brief}
+                form={project.form?.type ?? null}
+                onChange={updateBrief}
               />
-            ) : (
-              <div className="editor-placeholder" aria-label="诗句编辑区">
-                <h2>尚未选择诗体</h2>
-                <p>回到创作简报确认诗体后，即可进入按字位录入的诗句网格。</p>
+              <div className="composer-actions">
+                <button
+                  className="secondary-action button-reset"
+                  onClick={() => void saveBrief()}
+                  type="button"
+                >
+                  保存简报
+                </button>
               </div>
-            )}
+              {saveMessage ? <p role="status">{saveMessage}</p> : null}
+            </aside>
+
+            <div className="editor-column">
+              <div className="transform-toolbar">
+                <label>
+                  目标诗体
+                  <select
+                    value={formTarget}
+                    onChange={(event) => setFormTarget(event.target.value as Form)}
+                  >
+                    <option value="wujue">五绝</option>
+                    <option value="qijue">七绝</option>
+                    <option value="wulv">五律</option>
+                    <option value="qilv">七律</option>
+                  </select>
+                </label>
+                <button
+                  className="secondary-action button-reset"
+                  disabled={!project.form || formTarget === project.form.type}
+                  onClick={previewFormChange}
+                  type="button"
+                >
+                  预览改体
+                </button>
+                <label>
+                  目标韵书
+                  <select
+                    value={rhymeTarget}
+                    onChange={(event) =>
+                      setRhymeTarget(event.target.value as RhymeBook)
+                    }
+                  >
+                    <option value="pingshui">平水韵</option>
+                    <option value="xinyun">中华新韵</option>
+                    <option value="tongyun">中华通韵</option>
+                  </select>
+                </label>
+                <button
+                  className="secondary-action button-reset"
+                  disabled={!project.form || rhymeTarget === project.form.rhymeBook}
+                  onClick={previewRhymeBookChange}
+                  type="button"
+                >
+                  预览改韵
+                </button>
+              </div>
+
+              {project.form ? (
+                <PoemGrid
+                  project={project}
+                  onCharacterFocus={(lineIndex, charIndex) =>
+                    setSelectedCharacter({ lineIndex, charIndex })
+                  }
+                  onLinesChange={updateLines}
+                  onLockChanges={updateLocks}
+                />
+              ) : (
+                <div className="editor-placeholder" aria-label="诗句编辑区">
+                  <h2>尚未选择诗体</h2>
+                  <p>回到创作简报确认诗体后，即可进入按字位录入的诗句网格。</p>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+
+          {meterReport ? (
+            <MeterPanel
+              report={meterReport}
+              selectedCharacter={
+                selectedCharacter
+                  ? meterReport.characters[selectedCharacter.lineIndex]?.[
+                      selectedCharacter.charIndex
+                    ]
+                  : undefined
+              }
+            />
+          ) : null}
+        </>
       ) : (
         <div className="editor-placeholder" aria-label="诗句编辑区">
           <p>诗句网格将在草稿读取完成后显示。</p>

@@ -11,3 +11,5 @@ This file records code and data dependencies. Individual license texts will be c
 | BAAI/bge-small-zh-v1.5 | `7999e1d3359715c523056ef9478215996d62a620` | MIT | Embeddings |
 
 `rococostudio/Allusion_detection` has no repository license and must not be copied into a distributable build.
+
+`cn-poetry-meter-check` includes one Zhuoju-owned interoperability patch at the pinned commit: a `browser` entry that exposes only deterministic base meter checks and rhyme-table registration, preventing optional AI/filesystem/jieba modules from entering the PWA bundle.

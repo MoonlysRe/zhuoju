@@ -29,9 +29,15 @@ interface PoemGridProps {
   project: PoemProject;
   onLinesChange: (changes: LineTextChange[]) => void;
   onLockChanges?: (changes: LineLockChange[]) => void;
+  onCharacterFocus?: (lineIndex: number, charIndex: number) => void;
 }
 
-export function PoemGrid({ project, onLinesChange, onLockChanges }: PoemGridProps) {
+export function PoemGrid({
+  project,
+  onLinesChange,
+  onLockChanges,
+  onCharacterFocus
+}: PoemGridProps) {
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [activeLineIndex, setActiveLineIndex] = useState(0);
@@ -186,6 +192,7 @@ export function PoemGrid({ project, onLinesChange, onLockChanges }: PoemGridProp
               onSelectionChange={(lineIndex, range) => {
                 setActiveLineIndex(lineIndex);
                 setSelection(range);
+                onCharacterFocus?.(lineIndex, range.start);
               }}
             />
             {line.spans.length > 0 ? (

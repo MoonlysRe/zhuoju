@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/v1-zhuoju]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_DB: zhuoju_test
+          POSTGRES_USER: zhuoju
+          POSTGRES_PASSWORD: zhuoju_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U zhuoju -d zhuoju_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://zhuoju:zhuoju_test_password@127.0.0.1:5432/zhuoju_test
+      DATABASE_URL: postgresql+psycopg://zhuoju:zhuoju_test_password@127.0.0.1:5432/zhuoju_test
+      ZHUOJU_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: apps/api/pyproject.toml
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e "./apps/api[dev]"
+      - name: Enable PostgreSQL extensions
+        run: |
+          PGPASSWORD=zhuoju_test_password psql \
+            -h 127.0.0.1 -U zhuoju -d zhuoju_test \
+            -c "CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS vector;"
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: JavaScript tests
+        run: pnpm test -- --run
+      - name: Python lint
+        run: .venv/bin/python -m ruff check apps/api scripts
+      - name: Python tests
+        run: .venv/bin/python -m pytest apps/api/tests scripts/tests -q
+      - name: Build
+        run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm --filter @zhuoju/web exec playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: pnpm --filter @zhuoju/web exec playwright test
+      - name: Governance verification
+        run: pnpm verify

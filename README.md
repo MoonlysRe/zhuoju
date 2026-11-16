@@ -18,13 +18,49 @@
 
 首版不做账号、云草稿、社区、收藏、移动端编辑、词曲、付费和公开作品页。
 
-## 运行
+## 环境
 
-完整的初始化与开发命令将在对应任务完成后补充。当前先执行：
+- Node.js 22
+- pnpm 12.4.2
+- Python 3.13
+
+## 安装
 
 ```powershell
+pnpm install
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -e ".\apps\api[dev]"
+```
+
+## 运行
+
+```powershell
+pnpm dev:web
+.\.venv\Scripts\python -m uvicorn app.main:app --app-dir apps\api --reload
+```
+
+## 验证
+
+```powershell
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+.\.venv\Scripts\python -m ruff check apps/api scripts
+.\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q
+pnpm --filter @zhuoju/web exec playwright test
 pnpm verify
 ```
+
+## 隐私
+
+诗稿仅保存在浏览器 IndexedDB。模型与搜索 Key 只驻留当前请求/组件内存。匿名事件只能包含固定字段，详见 `docs/privacy.md`。
+
+## 已知限制
+
+- 正式 300 条典故与离线数据包仍被来源核验阻塞。
+- PostgreSQL/pgvector 集成测试需要 `TEST_DATABASE_URL`。
+- 腾讯云实际部署需要账号凭据，当前未上线。
 
 ## 许可
 

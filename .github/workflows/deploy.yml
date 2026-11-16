@@ -1,0 +1,42 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require Tencent deployment secrets
+        env:
+          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+          TENCENTCLOUD_ENV_ID: ${{ secrets.TENCENTCLOUD_ENV_ID }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          test -n "$TENCENTCLOUD_SECRET_ID"
+          test -n "$TENCENTCLOUD_SECRET_KEY"
+          test -n "$TENCENTCLOUD_ENV_ID"
+          test -n "$DATABASE_URL"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhuoju-web-build
+          path: apps/web/dist
+      - name: Account-specific deployment boundary
+        run: |
+          echo "Credentials validated and web artifact built."
+          echo "Attach the organization's approved Tencent hosting adapter before live deployment."

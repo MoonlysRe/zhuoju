@@ -31,7 +31,7 @@
 | 25 | 整合 AI 侧栏、会话偏好和完整工作台 | PASS | `4040c59` | 6 focused tests; K4; 2 E2E |
 | 26 | 实现 PNG 诗笺和完整来源声明 | PASS | `960705d` | 2 PoemCard tests; PNG download E2E |
 | 27 | 实现匿名事件和隐私控制 | BLOCKED_EXTERNAL | `de79d4a` | 3 API tests; 2 telemetry tests; DB persistence unverified |
-| 28 | 完成 CI、Docker 和腾讯云部署配置 | PENDING | - | - |
+| 28 | 完成 CI、Docker 和腾讯云部署配置 | BLOCKED_EXTERNAL | pending deploy config commit | 3 config tests; live Tencent deployment unavailable |
 | 29 | 完成全量 E2E、可访问性和性能验收 | PENDING | - | - |
 | 30 | 最终 AI 自验收和交付 | PENDING | - | K5 |
 

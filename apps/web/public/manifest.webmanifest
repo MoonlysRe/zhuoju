@@ -1,0 +1,19 @@
+{
+  "name": "琢句 · 古诗词创作工作台",
+  "short_name": "琢句",
+  "description": "本地优先、人在回路的中国古典诗词创作工作台。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f1e5",
+  "theme_color": "#8c3f2f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

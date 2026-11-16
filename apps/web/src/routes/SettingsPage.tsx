@@ -1,3 +1,5 @@
+import { DataUpdatePanel } from "../features/settings/DataUpdatePanel";
+
 export function SettingsPage() {
   return (
     <section className="page-stack" aria-labelledby="settings-title">
@@ -8,6 +10,7 @@ export function SettingsPage() {
         <h2>尚未配置外部服务</h2>
         <p>没有 Key 或网络时，编辑、格律与本地资料仍可使用。</p>
       </div>
+      <DataUpdatePanel />
     </section>
   );
 }

@@ -11,7 +11,7 @@
 | 5 | 实现项目命令、撤销重做和关键快照 | PASS | `81201fd` | `projectStore` 8 tests; `snapshots` 1 test |
 | 6 | 实现应用壳、路由、设计 token 和只读降级 | PASS | `1fee220` | route/error tests; 2 screenshots; console errors 0 |
 | 7 | 实现熟练度选择、统一入口和可编辑创作简报 | PASS | `743deb3` | 5 parser tests; 3 flow tests; home/workspace screenshots |
-| 8 | 实现结构化诗句网格和中文 IME | PASS | pending grid commit | PoemGrid 5 tests; working-tree integration; build |
+| 8 | 实现结构化诗句网格和中文 IME | PASS | `7d11337` | PoemGrid 5 tests; working-tree integration; build |
 | 9 | 实现四级锁定、字符区间和集句转化用 | PENDING | - | - |
 | 10 | 实现整稿导入、诗体映射、改体和改韵 | PENDING | - | - |
 | 11 | 接入格律、韵书和逐字面板 | PENDING | - | K1 |

@@ -808,6 +808,34 @@ a {
   line-height: 1.6;
 }
 
+.candidate-panel {
+  margin-top: var(--space-5);
+}
+
+.candidate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.candidate-card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-raised);
+}
+
+.candidate-card-heading {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.candidate-text {
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
 @media (max-width: 1100px) {
   .route-grid {
     grid-template-columns: minmax(0, 1fr);

@@ -1,10 +1,20 @@
 import { AppErrorBoundary } from "./AppErrorBoundary";
 import { AppRoutes } from "./router";
+import {
+  ProjectRepositoryProvider,
+  type ProjectRepositoryPort
+} from "../lib/db/ProjectRepositoryContext";
 
-export function App() {
+interface AppProps {
+  repository?: ProjectRepositoryPort;
+}
+
+export function App({ repository }: AppProps) {
   return (
-    <AppErrorBoundary>
-      <AppRoutes />
-    </AppErrorBoundary>
+    <ProjectRepositoryProvider repository={repository}>
+      <AppErrorBoundary>
+        <AppRoutes />
+      </AppErrorBoundary>
+    </ProjectRepositoryProvider>
   );
 }

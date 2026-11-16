@@ -1,6 +1,7 @@
 import { DataUpdatePanel } from "../features/settings/DataUpdatePanel";
 import { BackupPanel } from "../features/settings/BackupPanel";
 import { ProviderSettings } from "../features/settings/ProviderSettings";
+import { PrivacySettings } from "../features/settings/PrivacySettings";
 
 export function SettingsPage() {
   return (
@@ -14,6 +15,7 @@ export function SettingsPage() {
       </div>
       <DataUpdatePanel />
       <ProviderSettings />
+      <PrivacySettings />
       <BackupPanel />
     </section>
   );

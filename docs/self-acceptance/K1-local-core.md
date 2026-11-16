@@ -5,7 +5,7 @@
 - 状态：PASS
 - 时间：2026-11-17 01:07（Asia/Shanghai）
 - 分支：`feat/v1-zhuoju`
-- 提交：`dd46ceb`
+- 提交：`0c4a8b6`
 
 ## 需求覆盖
 

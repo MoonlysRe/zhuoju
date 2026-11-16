@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | 1 | 初始化独立仓库和项目治理 | PASS | `1a21374` | `scripts/verify.ps1`; `pnpm verify` |
 | 2 | 建立 Web、Core、API 三工程骨架 | PASS | `1918440` | `pnpm build`; `pnpm test`; API health test |
-| 3 | 实现领域类型、Zod Schema 和形式定义 | PASS | pending schema commit | `poetry-core` 26 tests; `pnpm typecheck`; `pnpm build` |
+| 3 | 实现领域类型、Zod Schema 和形式定义 | PASS | `88b26f1` | `poetry-core` 26 tests; `pnpm typecheck`; `pnpm build` |
 | 4 | 实现 IndexedDB 项目仓库和本地恢复 | PENDING | - | - |
 | 5 | 实现项目命令、撤销重做和关键快照 | PENDING | - | - |
 | 6 | 实现应用壳、路由、设计 token 和只读降级 | PENDING | - | - |

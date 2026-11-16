@@ -5,7 +5,7 @@
 - 状态：BLOCKED_EXTERNAL
 - 时间：2026-11-17 01:30（Asia/Shanghai）
 - 分支：`feat/v1-zhuoju`
-- 提交：模型提交待记录
+- 提交：`c7ae7d8`
 
 搜索/证据 API、fake provider、相似度分类、URL/DNS 防护和 BYOK 模型客户端均通过；真实 PostgreSQL、pgvector、pg_trgm 查询和正式语料未运行，因此 K3 不能完整通过。
 

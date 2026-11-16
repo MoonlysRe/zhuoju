@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "palemoky-chinese-poetry",
+      "repository": "palemoky/chinese-poetry",
+      "commit": "a905560ff0655b5464debd688d3830722cf080d1",
+      "license": "MIT",
+      "use": "Tang/Song normalized corpus",
+      "archiveUrl": "https://codeload.github.com/palemoky/chinese-poetry/zip/a905560ff0655b5464debd688d3830722cf080d1",
+      "sha256": null,
+      "status": "not_fetched"
+    },
+    {
+      "id": "werneror-poetry",
+      "repository": "Werneror/Poetry",
+      "commit": "4cfe49c06858e00d15f84d192fe5294295f79689",
+      "license": "MIT",
+      "use": "Pre-Qin through Qing supplement",
+      "archiveUrl": "https://codeload.github.com/Werneror/Poetry/zip/4cfe49c06858e00d15f84d192fe5294295f79689",
+      "sha256": null,
+      "status": "not_fetched"
+    },
+    {
+      "id": "chinese-word-rhyme",
+      "repository": "charlesix59/chinese_word_rhyme",
+      "commit": "ff0e9c13fb037c43e0eaa5dc929c0fe4fa2ffb18",
+      "license": "MIT",
+      "use": "Pingshui, Xinyun, and Tongyun source data",
+      "archiveUrl": "https://codeload.github.com/charlesix59/chinese_word_rhyme/zip/ff0e9c13fb037c43e0eaa5dc929c0fe4fa2ffb18",
+      "sha256": null,
+      "status": "not_fetched"
+    },
+    {
+      "id": "cn-poetry-meter-check",
+      "repository": "MonoKelvin/cn-poetry-meter-check",
+      "commit": "75683f3f356d4319543c788fc4cac02ebbab5fb8",
+      "license": "MIT",
+      "use": "Deterministic prosody rules",
+      "archiveUrl": "https://codeload.github.com/MonoKelvin/cn-poetry-meter-check/zip/75683f3f356d4319543c788fc4cac02ebbab5fb8",
+      "sha256": null,
+      "status": "vendored"
+    },
+    {
+      "id": "bge-small-zh-v1-5",
+      "repository": "BAAI/bge-small-zh-v1.5",
+      "commit": "7999e1d3359715c523056ef9478215996d62a620",
+      "license": "MIT",
+      "use": "512-dimensional semantic vectors",
+      "archiveUrl": "https://huggingface.co/BAAI/bge-small-zh-v1.5/resolve/7999e1d3359715c523056ef9478215996d62a620/config.json",
+      "sha256": null,
+      "status": "not_fetched"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg16
+    env:
+      POSTGRES_DB: zhuoju_test
+      POSTGRES_USER: zhuoju
+      POSTGRES_PASSWORD: zhuoju_test_password
+    ports:
+      - 5432:5432
+    options: >-
+      --health-cmd "pg_isready -U zhuoju -d zhuoju_test"
+      --health-interval 5s
+      --health-timeout 5s
+      --health-retries 20

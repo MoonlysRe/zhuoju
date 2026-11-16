@@ -8,8 +8,12 @@ version = "0.1.0"
 description = "Zhuoju public retrieval and BYOK assistance API"
 requires-python = ">=3.13"
 dependencies = [
+  "alembic>=1.16,<2",
   "fastapi>=0.116,<1",
+  "pgvector>=0.4,<1",
   "pydantic>=2.11,<3",
+  "psycopg[binary]>=3.2,<4",
+  "sqlalchemy>=2.0,<3",
   "uvicorn[standard]>=0.35,<1",
 ]
 

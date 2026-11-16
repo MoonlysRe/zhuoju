@@ -20,7 +20,7 @@
 | 14 | 实现 PWA 和数据包手动更新 | PASS | `7d27889` | 2 pack tests; offline Playwright E2E; formal pack unavailable |
 | 15 | 实现文本、JSON、关键快照和损坏恢复 | PASS | `f5a8753` | 4 export tests; offline TXT/JSON download E2E |
 | 16 | 建立 FastAPI 安全外壳和统一错误协议 | PASS | `47b4a2a` | 19 API tests; unified errors; URL/DNS guard; redaction |
-| 17 | 建立 PostgreSQL 公共索引和迁移 | PENDING | - | - |
+| 17 | 建立 PostgreSQL 公共索引和迁移 | BLOCKED_EXTERNAL | pending DB commit | 4 schema tests; offline SQL compiles; live PostgreSQL skipped |
 | 18 | 导入语料、生成向量和实现混合检索 | PENDING | - | - |
 | 19 | 实现 BYOK 联网证据搜索 | PENDING | - | - |
 | 20 | 实现按需相似度和重复检查 | PENDING | - | - |

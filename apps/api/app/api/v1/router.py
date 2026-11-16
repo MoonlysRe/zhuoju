@@ -1,8 +1,10 @@
 from fastapi import APIRouter
 
+from app.api.v1.search import router as search_router
 from app.schemas.common import ApiSuccess
 
 router = APIRouter(prefix="/v1")
+router.include_router(search_router)
 
 
 @router.get("/data/manifest", response_model=ApiSuccess[dict[str, object]])

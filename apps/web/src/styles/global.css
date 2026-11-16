@@ -350,6 +350,82 @@ a {
   background: var(--color-paper-raised);
 }
 
+.editor-column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.transform-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(255 250 240 / 70%);
+}
+
+.transform-toolbar label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-ink-muted);
+  font-size: 0.78rem;
+}
+
+.transform-toolbar select {
+  min-height: 2.35rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper-raised);
+  font: inherit;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(32 29 25 / 45%);
+}
+
+.dialog-card {
+  width: min(42rem, 100%);
+  max-height: 85vh;
+  overflow: auto;
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-raised);
+  box-shadow: var(--shadow-panel);
+}
+
+.dialog-card h2 {
+  margin-top: 0;
+  font-family: var(--font-serif);
+}
+
+.dialog-card ul {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.dialog-card li small {
+  display: block;
+  color: var(--color-ink-muted);
+}
+
+.conflict-list label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
 .poem-grid-heading {
   display: flex;
   align-items: end;

@@ -1,9 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { CreationBrief, Form, SkillLevel } from "@zhuoju/poetry-core";
+import {
+  FORM_LAYOUTS,
+  updateLineText,
+  type CreationBrief,
+  type Form,
+  type PoemProject,
+  type SkillLevel
+} from "@zhuoju/poetry-core";
 
 import { useProjectRepository } from "../../lib/db/ProjectRepositoryContext.js";
+import { splitDraft } from "../editor/draftImport.js";
 import { BriefEditor } from "./BriefEditor.js";
 import { SkillSelector } from "./SkillSelector.js";
 import {
@@ -85,12 +93,27 @@ export function HomeComposer() {
     storeSkill(skillLevel);
 
     try {
-      const project = await repository.createProject({
+      let project: PoemProject = await repository.createProject({
         title: brief.theme?.trim() || "未命名诗稿",
         skillLevel,
         brief,
         form
       });
+
+      if (form) {
+        const draftLines = splitDraft(rawInput);
+        if (draftLines.length === FORM_LAYOUTS[form].lineCount) {
+          const importedLines = project.lines.map((line, index) =>
+            updateLineText(line, draftLines[index] ?? "")
+          );
+          project = {
+            ...project,
+            lines: importedLines,
+            updatedAt: new Date().toISOString()
+          };
+          await repository.saveProject(project);
+        }
+      }
       navigate(`/workspace/${project.id}`);
     } catch (createError) {
       setError(

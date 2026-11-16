@@ -4,7 +4,9 @@ import { useParams } from "react-router-dom";
 import {
   updateLineText,
   type CreationBrief,
-  type PoemProject
+  type Form,
+  type PoemProject,
+  type RhymeBook
 } from "@zhuoju/poetry-core";
 
 import { BriefEditor } from "../features/brief/BriefEditor";
@@ -13,6 +15,14 @@ import {
   type LineLockChange,
   type LineTextChange
 } from "../features/editor/PoemGrid";
+import { FormChangeDialog } from "../features/editor/FormChangeDialog";
+import {
+  applyFormChange,
+  applyRhymeChange,
+  changeForm,
+  previewRhymeChange,
+  type ChangePreview
+} from "../features/editor/formChange";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
 
 export function WorkspacePage() {
@@ -23,6 +33,9 @@ export function WorkspacePage() {
     "loading"
   );
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [formTarget, setFormTarget] = useState<Form>("qijue");
+  const [rhymeTarget, setRhymeTarget] = useState<RhymeBook>("pingshui");
+  const [changePreview, setChangePreview] = useState<ChangePreview | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -47,6 +60,13 @@ export function WorkspacePage() {
       active = false;
     };
   }, [id, repository]);
+
+  useEffect(() => {
+    if (project) {
+      setFormTarget(project.form?.type ?? "qijue");
+      setRhymeTarget(project.form?.rhymeBook ?? "pingshui");
+    }
+  }, [project?.id]);
 
   function updateBrief(brief: CreationBrief): void {
     if (!project) {
@@ -119,6 +139,41 @@ export function WorkspacePage() {
     setSaveMessage(null);
   }
 
+  function previewFormChange(): void {
+    if (!project) {
+      return;
+    }
+    setChangePreview(changeForm(project, formTarget));
+  }
+
+  function previewRhymeBookChange(): void {
+    if (!project) {
+      return;
+    }
+    setChangePreview(previewRhymeChange(project, rhymeTarget));
+  }
+
+  async function confirmChange(confirmedConflictIds: string[] = []): Promise<void> {
+    if (!project || !changePreview) {
+      return;
+    }
+
+    try {
+      const updated =
+        changePreview.kind === "form"
+          ? applyFormChange(project, changePreview, true)
+          : applyRhymeChange(project, changePreview, confirmedConflictIds);
+      setProject(updated);
+      setChangePreview(null);
+      await repository.saveProject(updated);
+      setSaveMessage(
+        changePreview.kind === "form" ? "诗体已切换并保存快照。" : "韵书已切换并保存快照。"
+      );
+    } catch (error) {
+      setSaveMessage(error instanceof Error ? error.message : "这次转换没有完成。");
+    }
+  }
+
   return (
     <section className="page-stack" aria-labelledby="workspace-title">
       <p className="eyebrow">桌面创作工作台</p>
@@ -152,24 +207,80 @@ export function WorkspacePage() {
             {saveMessage ? <p role="status">{saveMessage}</p> : null}
           </aside>
 
-          {project.form ? (
-            <PoemGrid
-              project={project}
-              onLinesChange={updateLines}
-              onLockChanges={updateLocks}
-            />
-          ) : (
-            <div className="editor-placeholder" aria-label="诗句编辑区">
-              <h2>尚未选择诗体</h2>
-              <p>回到创作简报确认诗体后，即可进入按字位录入的诗句网格。</p>
+          <div className="editor-column">
+            <div className="transform-toolbar">
+              <label>
+                目标诗体
+                <select
+                  value={formTarget}
+                  onChange={(event) => setFormTarget(event.target.value as Form)}
+                >
+                  <option value="wujue">五绝</option>
+                  <option value="qijue">七绝</option>
+                  <option value="wulv">五律</option>
+                  <option value="qilv">七律</option>
+                </select>
+              </label>
+              <button
+                className="secondary-action button-reset"
+                disabled={!project.form || formTarget === project.form.type}
+                onClick={previewFormChange}
+                type="button"
+              >
+                预览改体
+              </button>
+              <label>
+                目标韵书
+                <select
+                  value={rhymeTarget}
+                  onChange={(event) =>
+                    setRhymeTarget(event.target.value as RhymeBook)
+                  }
+                >
+                  <option value="pingshui">平水韵</option>
+                  <option value="xinyun">中华新韵</option>
+                  <option value="tongyun">中华通韵</option>
+                </select>
+              </label>
+              <button
+                className="secondary-action button-reset"
+                disabled={
+                  !project.form || rhymeTarget === project.form.rhymeBook
+                }
+                onClick={previewRhymeBookChange}
+                type="button"
+              >
+                预览改韵
+              </button>
             </div>
-          )}
+
+            {project.form ? (
+              <PoemGrid
+                project={project}
+                onLinesChange={updateLines}
+                onLockChanges={updateLocks}
+              />
+            ) : (
+              <div className="editor-placeholder" aria-label="诗句编辑区">
+                <h2>尚未选择诗体</h2>
+                <p>回到创作简报确认诗体后，即可进入按字位录入的诗句网格。</p>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <div className="editor-placeholder" aria-label="诗句编辑区">
           <p>诗句网格将在草稿读取完成后显示。</p>
         </div>
       )}
+
+      {changePreview ? (
+        <FormChangeDialog
+          preview={changePreview}
+          onCancel={() => setChangePreview(null)}
+          onConfirm={(ids) => void confirmChange(ids)}
+        />
+      ) : null}
     </section>
   );
 }

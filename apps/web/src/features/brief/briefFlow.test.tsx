@@ -88,4 +88,32 @@ describe("brief creation flow", () => {
     const summaries = await repository.listProjects();
     expect(summaries).toHaveLength(1);
   });
+
+  it("imports a confirmed full draft into matching form lines", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+    const lines = [
+      "秋色满江天欲暮",
+      "孤帆一片日边来",
+      "长风吹起芦花雪",
+      "归雁声声入客怀"
+    ];
+
+    await user.click(screen.getByRole("button", { name: "跳过，按入门开始" }));
+    await user.type(
+      screen.getByLabelText("题意、笔记或已有草稿"),
+      lines.join("\n")
+    );
+    await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
+    await user.click(screen.getByRole("button", { name: "采用七绝建议" }));
+    await user.click(screen.getByRole("button", { name: "确认并进入工作台" }));
+
+    expect(await screen.findByRole("heading", { name: "创作工作台" })).toBeTruthy();
+    expect((await screen.findByLabelText("第 1 句，七言") as HTMLInputElement).value).toBe(
+      lines[0]
+    );
+    expect((screen.getByLabelText("第 4 句，七言") as HTMLInputElement).value).toBe(
+      lines[3]
+    );
+  });
 });

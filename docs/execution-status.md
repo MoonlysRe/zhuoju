@@ -25,7 +25,7 @@
 | 19 | 实现 BYOK 联网证据搜索 | PASS | `3bbf213` | 6 focused evidence/provider tests; fake search only |
 | 20 | 实现按需相似度和重复检查 | BLOCKED_EXTERNAL | `52c655b` | 4 focused tests; live pg_trgm unavailable |
 | 21 | 实现安全 BYOK 模型客户端 | PASS | `c7ae7d8` | 10 focused security/output tests; K3 |
-| 22 | 实现创作简报解析和三条立意路线 | PASS | pending brief-ai commit | 3 API schema/service tests; 2 route UI tests |
+| 22 | 实现创作简报解析和三条立意路线 | PASS | `b0a1a6a` | 3 API schema/service tests; 2 route UI tests |
 | 23 | 实现局部候选和严格前端复验 | PENDING | - | - |
 | 24 | 实现三份独立初稿、逐句采用和整体鉴赏 | PENDING | - | - |
 | 25 | 整合 AI 侧栏、会话偏好和完整工作台 | PENDING | - | K4 |

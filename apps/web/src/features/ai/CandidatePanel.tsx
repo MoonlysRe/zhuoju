@@ -11,9 +11,15 @@ interface CandidatePanelProps {
   request: CandidateValidationRequest;
   candidates: CandidateItem[];
   onAdopt: (candidate: CandidateItem) => void;
+  onRejectDirection?: ((candidate: CandidateItem) => void) | undefined;
 }
 
-export function CandidatePanel({ request, candidates, onAdopt }: CandidatePanelProps) {
+export function CandidatePanel({
+  request,
+  candidates,
+  onAdopt,
+  onRejectDirection
+}: CandidatePanelProps) {
   const [showNear, setShowNear] = useState(false);
   const validated = candidates.map((candidate) => ({
     candidate,
@@ -43,6 +49,7 @@ export function CandidatePanel({ request, candidates, onAdopt }: CandidatePanelP
             key={`${candidate.route}-${candidate.text}`}
             candidate={candidate}
             onAdopt={onAdopt}
+            onRejectDirection={onRejectDirection}
           />
         ))}
       </div>

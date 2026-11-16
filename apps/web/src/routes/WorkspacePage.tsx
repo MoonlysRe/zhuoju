@@ -17,7 +17,13 @@ import {
   type LineLockChange,
   type LineTextChange
 } from "../features/editor/PoemGrid";
+import { WorkspaceLayout } from "../features/editor/WorkspaceLayout";
 import { FormChangeDialog } from "../features/editor/FormChangeDialog";
+import {
+  WorkspaceAiPanel,
+  type AiAdoptionRequest
+} from "../features/ai/WorkspaceAiPanel";
+import { adoptAiText } from "../features/ai/aiController";
 import {
   applyFormChange,
   applyRhymeChange,
@@ -185,8 +191,30 @@ export function WorkspacePage() {
     }
   }
 
+  async function adoptAi(request: AiAdoptionRequest): Promise<void> {
+    if (!project) {
+      return;
+    }
+    try {
+      const result = adoptAiText(project, {
+        lineIndex: request.lineIndex,
+        text: request.text,
+        mode: request.mode,
+        provider: request.provider,
+        model: request.model
+      });
+      setProject(result.project);
+      await repository.saveProject(result.project);
+      setSaveMessage(
+        request.mode === "rewrite" ? "AI 后改写已采用。" : "AI 候选已采用。"
+      );
+    } catch (error) {
+      setSaveMessage(error instanceof Error ? error.message : "AI 文本未能采用。");
+    }
+  }
+
   return (
-    <section className="page-stack" aria-labelledby="workspace-title">
+    <section className="page-stack workspace-page" aria-labelledby="workspace-title">
       <p className="eyebrow">桌面创作工作台</p>
       <h1 id="workspace-title">创作工作台</h1>
       <p>项目 ID：{id}</p>
@@ -199,7 +227,7 @@ export function WorkspacePage() {
 
       {project ? (
         <>
-          <div className="workspace-layout">
+          <WorkspaceLayout>
             <aside className="brief-panel" aria-label="创作简报">
               <h2>创作简报</h2>
               <BriefEditor
@@ -280,7 +308,12 @@ export function WorkspacePage() {
                 </div>
               )}
             </div>
-          </div>
+
+            <WorkspaceAiPanel
+              project={project}
+              onAdopt={(request) => void adoptAi(request)}
+            />
+          </WorkspaceLayout>
 
           {meterReport ? (
             <MeterPanel

@@ -24,7 +24,7 @@
 | 18 | 导入语料、生成向量和实现混合检索 | BLOCKED_EXTERNAL | `19732ad` | 7 focused ranker/API tests; live pgvector unavailable |
 | 19 | 实现 BYOK 联网证据搜索 | PASS | `3bbf213` | 6 focused evidence/provider tests; fake search only |
 | 20 | 实现按需相似度和重复检查 | BLOCKED_EXTERNAL | `52c655b` | 4 focused tests; live pg_trgm unavailable |
-| 21 | 实现安全 BYOK 模型客户端 | PENDING | - | K3 |
+| 21 | 实现安全 BYOK 模型客户端 | PASS | pending llm commit | 10 focused security/output tests; K3 |
 | 22 | 实现创作简报解析和三条立意路线 | PENDING | - | - |
 | 23 | 实现局部候选和严格前端复验 | PENDING | - | - |
 | 24 | 实现三份独立初稿、逐句采用和整体鉴赏 | PENDING | - | - |
@@ -41,6 +41,6 @@
 | --- | --- | --- |
 | K1 本地创作核心 | PASS | `docs/self-acceptance/K1-local-core.md` |
 | K2 离线闭环 | BLOCKED_EXTERNAL | `docs/self-acceptance/K2-offline.md` |
-| K3 检索与证据 | PENDING | `docs/self-acceptance/K3-retrieval.md` |
+| K3 检索与证据 | BLOCKED_EXTERNAL | `docs/self-acceptance/K3-retrieval.md` |
 | K4 AI 协作 | PENDING | `docs/self-acceptance/K4-ai.md` |
 | K5 发布 | PENDING | `docs/self-acceptance/K5-release.md` |

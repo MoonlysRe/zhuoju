@@ -1,0 +1,106 @@
+import json
+import logging
+import socket
+
+import httpx
+import pytest
+from pydantic import BaseModel
+
+from app.services.llm.base import (
+    LlmConfig,
+    LlmRequestError,
+    ModelOutputInvalid,
+)
+from app.services.llm.openai_compatible import OpenAICompatibleClient
+
+
+class CandidateOutput(BaseModel):
+    text: str
+
+
+def resolver_for_public(host: str, port: int, *, type: int):
+    return [(socket.AF_INET, type, 6, "", ("93.184.216.34", port))]
+
+
+def config() -> LlmConfig:
+    return LlmConfig(
+        providerName="custom",
+        baseUrl="https://provider.example/v1",
+        model="fake-model",
+        apiKey="secret-one-time-key",
+    )
+
+
+@pytest.mark.asyncio
+async def test_complete_json_validates_model_output() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps({"text": "秋色满江天欲暮"})
+                    }
+                }
+            ]
+        }
+        return httpx.Response(200, json=payload, request=request)
+
+    client = OpenAICompatibleClient(
+        resolver=resolver_for_public,
+        transport=httpx.MockTransport(handler),
+    )
+    output = await client.complete_json(
+        config(),
+        messages=[{"role": "user", "content": "test"}],
+        schema=CandidateOutput,
+    )
+
+    assert output == {"text": "秋色满江天欲暮"}
+
+
+@pytest.mark.asyncio
+async def test_invalid_json_is_model_output_invalid() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "not-json"}}]},
+            request=request,
+        )
+
+    client = OpenAICompatibleClient(
+        resolver=resolver_for_public,
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(ModelOutputInvalid):
+        await client.complete_json(
+            config(),
+            messages=[{"role": "user", "content": "test"}],
+            schema=CandidateOutput,
+        )
+
+
+@pytest.mark.asyncio
+async def test_redirect_and_errors_do_not_echo_key(caplog: pytest.LogCaptureFixture) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            302,
+            headers={"Location": "https://127.0.0.1/internal"},
+            request=request,
+        )
+
+    caplog.set_level(logging.INFO)
+    client = OpenAICompatibleClient(
+        resolver=resolver_for_public,
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(LlmRequestError) as captured:
+        await client.complete_json(
+            config(),
+            messages=[{"role": "user", "content": "test"}],
+            schema=CandidateOutput,
+        )
+
+    assert "secret-one-time-key" not in str(captured.value)
+    assert "secret-one-time-key" not in "\n".join(record.getMessage() for record in caplog.records)

@@ -39,7 +39,10 @@ export function LocalSearchPanel({
             ? `已加载 ${event.data.count} 条本地材料。`
             : "正式离线数据包尚未导入。"
         );
-      } else if (event.data.type === "RESULTS") {
+      } else if (
+        event.data.type === "RESULTS" &&
+        event.data.requestId === requestId.current
+      ) {
         setResults(event.data.results);
         setState(
           event.data.results.length > 0

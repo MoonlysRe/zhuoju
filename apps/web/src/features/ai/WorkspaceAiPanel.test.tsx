@@ -27,6 +27,12 @@ describe("WorkspaceAiPanel", () => {
     );
 
     expect(fetchImpl).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Base URL"), {
+      target: { value: "https://provider.example/v1" }
+    });
+    fireEvent.change(screen.getByLabelText("模型"), {
+      target: { value: "fake-model" }
+    });
     fireEvent.change(screen.getByLabelText("AI API Key"), {
       target: { value: "temporary" }
     });
@@ -46,6 +52,12 @@ describe("WorkspaceAiPanel", () => {
       />
     );
 
+    fireEvent.change(screen.getByLabelText("Base URL"), {
+      target: { value: "https://provider.example/v1" }
+    });
+    fireEvent.change(screen.getByLabelText("模型"), {
+      target: { value: "fake-model" }
+    });
     fireEvent.change(screen.getByLabelText("AI API Key"), {
       target: { value: "temporary" }
     });

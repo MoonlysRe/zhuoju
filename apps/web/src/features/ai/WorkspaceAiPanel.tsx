@@ -44,8 +44,8 @@ export function WorkspaceAiPanel({
   fetchImpl = fetch
 }: WorkspaceAiPanelProps) {
   const [apiKey, setApiKey] = useState("");
-  const [baseUrl, setBaseUrl] = useState("https://provider.example/v1");
-  const [model, setModel] = useState("fake-model");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [model, setModel] = useState("");
   const [candidates, setCandidates] = useState<CandidateItem[]>([]);
   const [drafts, setDrafts] = useState<DraftVariant[]>([]);
   const [critique, setCritique] = useState<CritiqueReport | null>(null);
@@ -90,6 +90,10 @@ export function WorkspaceAiPanel({
   async function runAction(action: () => Promise<void>): Promise<void> {
     if (!apiKey || !project.form || !targetLine) {
       setError("请填写当前页面的模型 Key，并确认诗体。");
+      return;
+    }
+    if (!baseUrl.trim() || !model.trim()) {
+      setError("请填写真实的 Base URL 和模型名称。");
       return;
     }
     setLoading(true);
@@ -173,11 +177,19 @@ export function WorkspaceAiPanel({
       <div className="ai-config">
         <label>
           Base URL
-          <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
+          <input
+            placeholder="https://api.example.com/v1"
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+          />
         </label>
         <label>
           模型
-          <input value={model} onChange={(event) => setModel(event.target.value)} />
+          <input
+            placeholder="例如 deepseek-chat"
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+          />
         </label>
         <label>
           AI API Key

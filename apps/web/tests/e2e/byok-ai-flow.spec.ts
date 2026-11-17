@@ -89,6 +89,8 @@ test("uses BYOK candidates and drafts only after explicit actions", async ({ pag
   expect(draftRequests).toBe(0);
   expect(critiqueRequests).toBe(0);
 
+  await page.getByLabel("Base URL").fill("https://provider.example/v1");
+  await page.getByLabel("模型").fill("fake-model");
   await page.getByLabel("AI API Key").fill("one-time-key");
   await page.getByRole("button", { name: "请求局部候选" }).click();
   await expect(page.getByText(candidateTexts[0]!)).toBeVisible();

@@ -27,7 +27,7 @@
 - Playwright：14/14 通过。
 - Web 单元测试：84/84 通过。
 - Core：41/41 通过；vendor：58/58 通过。
-- Python：74 通过，3 个 PostgreSQL 集成测试按明确原因跳过。
+- Python：75 通过，3 个 PostgreSQL 集成测试按明确原因跳过。
 - Axe：首页和工作台无 critical/serious。
 - 10,000 条本地搜索：P95 约 10ms，目标 `<300ms`。
 - 1440×900、1024×768 可编辑；390×844 只读。

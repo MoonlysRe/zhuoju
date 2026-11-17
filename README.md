@@ -57,6 +57,8 @@ pnpm dev:web
 .\.venv\Scripts\python -m uvicorn app.main:app --app-dir apps\api --reload
 ```
 
+开发服务器会把 `/v1` 和 `/health` 代理到 `http://127.0.0.1:8000`。如 API 使用其他端口，设置 `ZHUOJU_API_TARGET`。
+
 前端生产预览与全量 Playwright：
 
 ```powershell
@@ -68,6 +70,7 @@ pnpm test:e2e
 
 模型和搜索使用用户自带 Key：
 
+- Base URL、模型名称和 Key 都必须由用户填写真实值；示例地址不会作为可执行默认值。
 - Key 只存在当前组件或单次请求内存，不进入 IndexedDB、localStorage、URL、日志或服务器持久化层。
 - 自定义模型或搜索地址必须是 HTTPS，服务端会拒绝私网、回环、链路本地和云 metadata 地址。
 - 请求只在用户点击具体动作后发送。失败不会修改诗稿。

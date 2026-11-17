@@ -70,6 +70,8 @@ test("keeps original, exact quotation, adaptation, and AI provenance distinct", 
     page.locator(".poem-line-group").nth(2).locator(".source-badge-row")
   ).toContainText("化用");
 
+  await page.getByLabel("Base URL").fill("https://provider.example/v1");
+  await page.getByLabel("模型").fill("fake-model");
   await page.getByLabel("AI API Key").fill("one-time-key");
   await page.getByRole("button", { name: "请求局部候选" }).click();
   await page.getByRole("button", { name: "采用此候选" }).first().click();

@@ -146,7 +146,7 @@ def create_app() -> FastAPI:
             request,
             status_code=502,
             code="MODEL_OUTPUT_INVALID",
-            message="模型返回内容不符合 JSON 契约。请换用支持 JSON 输出的模型后重试。",
+            message=str(error),
         )
 
     @app.exception_handler(DeepSeekSearchError)

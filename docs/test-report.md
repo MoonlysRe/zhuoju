@@ -29,7 +29,7 @@
 | `pnpm test -- --run` | 0 | vendor 58、Core 41、Web 85，共 184 通过 |
 | `pnpm build` | 0 | vendor、Core、Web 构建通过；保留 bundle 大小警告 |
 | `.\.venv\Scripts\python -m ruff check apps/api scripts` | 0 | 通过 |
-| `.\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | 0 | 84 通过，3 个 PostgreSQL 测试按明确原因跳过 |
+| `.\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | 0 | 86 通过，3 个 PostgreSQL 测试按明确原因跳过 |
 | `pnpm test:e2e` | 0 | Playwright 15/15 通过 |
 | `.\.venv\Scripts\python scripts\verify_acceptance.py` | 0 | 验收证据与 `BLOCKED_EXTERNAL` 结论一致 |
 | `.\.venv\Scripts\python scripts\verify_acceptance.py --require-accepted` | 1 | 按预期拒绝未完成的正式发布 |

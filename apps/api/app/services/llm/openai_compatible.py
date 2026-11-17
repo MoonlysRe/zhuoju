@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import TypeVar
 
 import httpx
@@ -17,6 +18,7 @@ from app.services.llm.base import (
 
 OutputModel = TypeVar("OutputModel", bound=BaseModel)
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+JSON_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
 def provider_error_message(status_code: int) -> str:
@@ -40,6 +42,28 @@ def provider_error_message(status_code: int) -> str:
     if status_code >= 500:
         return f"模型供应商暂时不可用（{status_code}）。请稍后重试。"
     return f"模型供应商拒绝了请求（{status_code}）。"
+
+
+def parse_json_content(content: object) -> object:
+    if isinstance(content, dict):
+        return content
+    if not isinstance(content, str) or not content.strip():
+        raise ModelOutputInvalid("模型返回了空 JSON，请重试。")
+    text = content.strip()
+    fenced = JSON_FENCE.fullmatch(text)
+    if fenced:
+        text = fenced.group(1).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                return json.loads(text[start : end + 1])
+            except json.JSONDecodeError:
+                pass
+    raise ModelOutputInvalid("模型输出不是可解析的 JSON，请重试。")
 
 
 class OpenAICompatibleClient:
@@ -74,8 +98,19 @@ class OpenAICompatibleClient:
         )
         request_body = {
             "model": config.model,
-            "messages": [message.model_dump() for message in validated_messages],
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "只输出一个 JSON 对象，不要输出 Markdown、解释或额外文字。"
+                        "输出必须符合以下 json_schema：\n"
+                        + json.dumps(schema.model_json_schema(), ensure_ascii=False)
+                    ),
+                },
+                *[message.model_dump() for message in validated_messages],
+            ],
             "response_format": {"type": "json_object"},
+            "max_tokens": 4096,
             "stream": False,
         }
         headers = {"Authorization": f"Bearer {config.apiKey.get_secret_value()}"}
@@ -106,8 +141,10 @@ class OpenAICompatibleClient:
         try:
             payload = response.json()
             content = payload["choices"][0]["message"]["content"]
-            parsed = json.loads(content) if isinstance(content, str) else content
+            parsed = parse_json_content(content)
             validated = schema.model_validate(parsed)
+        except ModelOutputInvalid:
+            raise
         except (KeyError, IndexError, TypeError, ValueError, ValidationError) as error:
-            raise ModelOutputInvalid("Model output did not match the required JSON schema.") from error
+            raise ModelOutputInvalid("模型输出不符合要求的 JSON Schema。") from error
         return validated.model_dump()

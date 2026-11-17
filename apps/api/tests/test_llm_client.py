@@ -59,6 +59,64 @@ async def test_complete_json_validates_model_output() -> None:
 
 
 @pytest.mark.asyncio
+async def test_json_request_includes_schema_guidance_and_token_limit() -> None:
+    captured: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"text":"ok"}'}}]},
+            request=request,
+        )
+
+    client = OpenAICompatibleClient(
+        resolver=resolver_for_public,
+        transport=httpx.MockTransport(handler),
+    )
+    await client.complete_json(
+        config(),
+        messages=[{"role": "user", "content": "test"}],
+        schema=CandidateOutput,
+    )
+
+    body = captured["body"]
+    assert isinstance(body, dict)
+    assert body["max_tokens"] == 4096
+    assert "json_schema" in json.dumps(body["messages"], ensure_ascii=False)
+
+
+@pytest.mark.asyncio
+async def test_json_output_accepts_markdown_fence() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": '```json\n{"text":"秋色满江"}\n```'
+                        }
+                    }
+                ]
+            },
+            request=request,
+        )
+
+    client = OpenAICompatibleClient(
+        resolver=resolver_for_public,
+        transport=httpx.MockTransport(handler),
+    )
+    output = await client.complete_json(
+        config(),
+        messages=[{"role": "user", "content": "test"}],
+        schema=CandidateOutput,
+    )
+
+    assert output == {"text": "秋色满江"}
+
+
+@pytest.mark.asyncio
 async def test_invalid_json_is_model_output_invalid() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.v1.router import router as v1_router
 from app.config import load_settings
 from app.schemas.common import ApiError, ApiErrorDetail
+from app.services.llm.base import LlmRequestError, ModelOutputInvalid
 
 logger = logging.getLogger("zhuoju.api")
 
@@ -108,6 +109,30 @@ def create_app() -> FastAPI:
                 }
                 for issue in error.errors()
             ],
+        )
+
+    @app.exception_handler(LlmRequestError)
+    async def provider_error(
+        request: Request,
+        error: LlmRequestError,
+    ) -> JSONResponse:
+        return error_response(
+            request,
+            status_code=502,
+            code="MODEL_PROVIDER_ERROR",
+            message=str(error),
+        )
+
+    @app.exception_handler(ModelOutputInvalid)
+    async def model_output_error(
+        request: Request,
+        error: ModelOutputInvalid,
+    ) -> JSONResponse:
+        return error_response(
+            request,
+            status_code=502,
+            code="MODEL_OUTPUT_INVALID",
+            message="模型返回内容不符合 JSON 契约。请换用支持 JSON 输出的模型后重试。",
         )
 
     @app.exception_handler(Exception)

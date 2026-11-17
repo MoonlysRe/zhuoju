@@ -19,6 +19,29 @@ OutputModel = TypeVar("OutputModel", bound=BaseModel)
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
+def provider_error_message(status_code: int) -> str:
+    if status_code == 400:
+        return (
+            "模型供应商拒绝了请求（400）。请检查模型名称是否为 "
+            "deepseek-flash 或 deepseek-v4-pro，并确认账户已开通该模型。"
+        )
+    if status_code in {401, 403}:
+        return (
+            f"模型供应商鉴权失败（{status_code}）。"
+            "请检查 API Key 是否正确且具备模型权限。"
+        )
+    if status_code == 404:
+        return (
+            "模型接口不存在（404）。请检查 Base URL；DeepSeek 可使用 "
+            "https://api.deepseek.com 或 https://api.deepseek.com/v1。"
+        )
+    if status_code == 429:
+        return "模型供应商限流或额度不足（429）。请稍后重试并检查账户额度。"
+    if status_code >= 500:
+        return f"模型供应商暂时不可用（{status_code}）。请稍后重试。"
+    return f"模型供应商拒绝了请求（{status_code}）。"
+
+
 class OpenAICompatibleClient:
     def __init__(
         self,
@@ -69,14 +92,14 @@ class OpenAICompatibleClient:
                     json=request_body,
                 )
         except httpx.HTTPError:
-            raise LlmRequestError("Model provider request failed.") from None
+            raise LlmRequestError(
+                "无法连接模型供应商。请检查 Base URL、网络和代理设置。"
+            ) from None
 
         if 300 <= response.status_code < 400:
-            raise LlmRequestError("Model provider redirects are not allowed.")
+            raise LlmRequestError("模型供应商返回了不允许的重定向。")
         if response.status_code >= 400:
-            raise LlmRequestError(
-                f"Model provider rejected the request ({response.status_code})."
-            )
+            raise LlmRequestError(provider_error_message(response.status_code))
         if len(response.content) > MAX_RESPONSE_BYTES:
             raise LlmRequestError("Model response exceeded 2MB.")
 

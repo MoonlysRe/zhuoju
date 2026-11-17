@@ -43,7 +43,21 @@ describe("WorkspaceAiPanel", () => {
 
   it("keeps the project unchanged when the AI request fails", async () => {
     const onAdopt = vi.fn();
-    const fetchImpl = vi.fn(async () => new Response("bad", { status: 500 }));
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "MODEL_PROVIDER_ERROR",
+              message: "模型接口不存在（404）。请检查 Base URL。"
+            }
+          }),
+          {
+            status: 502,
+            headers: { "Content-Type": "application/json" }
+          }
+        )
+    );
     render(
       <WorkspaceAiPanel
         project={project}
@@ -63,7 +77,9 @@ describe("WorkspaceAiPanel", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
 
-    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("Base URL")
+    );
     expect(onAdopt).not.toHaveBeenCalled();
   });
 });

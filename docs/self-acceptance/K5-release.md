@@ -43,7 +43,7 @@
 | `pnpm test -- --run` | 0 | 183 通过 |
 | `pnpm build` | 0 | 通过，保留 bundle 警告 |
 | `ruff check apps/api scripts` | 0 | 通过 |
-| `pytest apps/api/tests scripts/tests -q` | 0 | 75 passed, 3 skipped |
+| `pytest apps/api/tests scripts/tests -q` | 0 | 80 passed, 3 skipped |
 | `pnpm test:e2e` | 0 | 14 passed |
 | `verify_acceptance.py` | 0 | 阻塞结论与证据一致 |
 | `verify_acceptance.py --require-accepted` | 1 | 按预期拒绝未完成的正式发布 |

@@ -81,7 +81,20 @@ export function WorkspaceAiPanel({
       })
     });
     if (!response.ok) {
-      throw new Error(`AI 请求失败（${response.status}）。`);
+      let message = `AI 请求失败（${response.status}）。`;
+      try {
+        const payload = (await response.json()) as {
+          error?: {
+            message?: string;
+          };
+        };
+        if (payload.error?.message?.trim()) {
+          message = payload.error.message;
+        }
+      } catch {
+        // Non-JSON errors keep the status-only fallback.
+      }
+      throw new Error(message);
     }
     const payload = (await response.json()) as { data: T };
     return payload.data;
@@ -178,7 +191,7 @@ export function WorkspaceAiPanel({
         <label>
           Base URL
           <input
-            placeholder="https://api.example.com/v1"
+            placeholder="https://api.deepseek.com"
             value={baseUrl}
             onChange={(event) => setBaseUrl(event.target.value)}
           />
@@ -186,7 +199,7 @@ export function WorkspaceAiPanel({
         <label>
           模型
           <input
-            placeholder="例如 deepseek-chat"
+            placeholder="例如 deepseek-flash"
             value={model}
             onChange={(event) => setModel(event.target.value)}
           />

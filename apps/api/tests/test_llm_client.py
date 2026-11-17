@@ -104,3 +104,48 @@ async def test_redirect_and_errors_do_not_echo_key(caplog: pytest.LogCaptureFixt
 
     assert "secret-one-time-key" not in str(captured.value)
     assert "secret-one-time-key" not in "\n".join(record.getMessage() for record in caplog.records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status_code", "expected"),
+    [
+        (400, "模型名称"),
+        (401, "API Key"),
+        (404, "Base URL"),
+        (429, "限流"),
+    ],
+)
+async def test_provider_errors_are_actionable_and_key_safe(
+    status_code: int,
+    expected: str,
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            status_code,
+            json={
+                "error": {
+                    "code": "invalid_request_error",
+                    "message": "provider details that must not be echoed",
+                }
+            },
+            request=request,
+        )
+
+    client = OpenAICompatibleClient(
+        resolver=resolver_for_public,
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(LlmRequestError) as captured:
+        await client.complete_json(
+            config(),
+            messages=[{"role": "user", "content": "test"}],
+            schema=CandidateOutput,
+        )
+
+    message = str(captured.value)
+    assert expected in message
+    assert f"（{status_code}）" in message
+    assert "provider details that must not be echoed" not in message
+    assert "secret-one-time-key" not in message

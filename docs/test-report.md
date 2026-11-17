@@ -18,7 +18,7 @@
 - Python 3.13
 - Chrome（本机安装，Playwright 未批量下载浏览器）
 - PostgreSQL 集成环境：未提供 `TEST_DATABASE_URL`
-- 真实模型/搜索 Key：未使用
+- 真实后台 DeepSeek Key：未使用
 
 ## 命令矩阵
 
@@ -26,10 +26,10 @@
 | --- | ---: | --- |
 | `pnpm lint` | 0 | vendor、Core、Web 和根工作区通过 |
 | `pnpm typecheck` | 0 | 三个 TypeScript 工作区通过 |
-| `pnpm test -- --run` | 0 | vendor 58、Core 41、Web 84，共 183 通过 |
+| `pnpm test -- --run` | 0 | vendor 58、Core 41、Web 85，共 184 通过 |
 | `pnpm build` | 0 | vendor、Core、Web 构建通过；保留 bundle 大小警告 |
 | `.\.venv\Scripts\python -m ruff check apps/api scripts` | 0 | 通过 |
-| `.\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | 0 | 80 通过，3 个 PostgreSQL 测试按明确原因跳过 |
+| `.\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | 0 | 82 通过，3 个 PostgreSQL 测试按明确原因跳过 |
 | `pnpm test:e2e` | 0 | Playwright 14/14 通过 |
 | `.\.venv\Scripts\python scripts\verify_acceptance.py` | 0 | 验收证据与 `BLOCKED_EXTERNAL` 结论一致 |
 | `.\.venv\Scripts\python scripts\verify_acceptance.py --require-accepted` | 1 | 按预期拒绝未完成的正式发布 |
@@ -41,17 +41,17 @@
 | --- | --- |
 | 题意 → 可编辑创作简报 → 七绝 | `home-to-poem.spec.ts` |
 | 单句起笔 → 所选诗体第一句 | `line-to-poem.spec.ts` |
-| 正式材料缺失 → 明确阻塞、不伪造卡片 | `material-to-poem.spec.ts` |
+| 正式材料缺失 → 不伪造卡片；DeepSeek 官方搜索返回待核实网页 | `material-to-poem.spec.ts` |
 | 整稿导入 → 改体预览 → 确认应用 | `import-and-form-change.spec.ts` |
 | 原创 + 明示集句 + 化用 + AI 来源并存 | `mixed-provenance.spec.ts` |
-| 无 Key、无网络仍可编辑 | `no-key-offline.spec.ts` |
+| 无浏览器 Key、无网络仍可编辑 | `no-key-offline.spec.ts` |
 | 相似度只在点击后请求，可标为集句 | `similarity-and-export.spec.ts` |
-| 三候选/三初稿显式采用，失败不改稿 | `byok-ai-flow.spec.ts` |
+| 后台 DeepSeek 三候选/三初稿显式采用，失败不改稿 | `byok-ai-flow.spec.ts` |
 | 离线壳、刷新、检索、格律、TXT/JSON | `offline.spec.ts` |
 | PNG 来源与 AI 声明 | `export.spec.ts` |
 | 390×844 只读 | `workspace.a11y.spec.ts` |
 
-所有浏览器请求均使用 mock API 或 fake provider。没有向真实模型、搜索供应商或腾讯云发送数据。
+所有浏览器请求均使用 mock DeepSeek API。没有向真实 DeepSeek、其他搜索供应商或腾讯云发送数据。
 
 ## 可访问性
 
@@ -86,7 +86,7 @@
 - 3 个 PostgreSQL 集成测试：缺少 `TEST_DATABASE_URL`。
 - 真实 pgvector/pg_trgm 查询质量与延迟。
 - 腾讯云镜像部署、公网访问和线上 smoke test。
-- 真实供应商 Key 的质量、限额和地区网络。
+- 真实后台 DeepSeek Key 的模型、Search API 质量、计费、限额和地区网络。
 - 真实用户测试 7/10 目标。
 - 正式 300 条典故和真实离线 manifest/数据包。
 

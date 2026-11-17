@@ -16,6 +16,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.v1.router import router as v1_router
 from app.config import load_settings
 from app.schemas.common import ApiError, ApiErrorDetail
+from app.services.evidence_service import DeepSeekSearchError
+from app.services.llm.backend_config import BackendConfigurationError
 from app.services.llm.base import LlmRequestError, ModelOutputInvalid
 
 logger = logging.getLogger("zhuoju.api")
@@ -33,7 +35,7 @@ def create_app() -> FastAPI:
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Request-ID", "Authorization", "X-Model-Key"],
+        allow_headers=["Content-Type", "X-Request-ID", "Authorization"],
     )
 
     @app.middleware("http")
@@ -123,6 +125,18 @@ def create_app() -> FastAPI:
             message=str(error),
         )
 
+    @app.exception_handler(BackendConfigurationError)
+    async def backend_configuration_error(
+        request: Request,
+        error: BackendConfigurationError,
+    ) -> JSONResponse:
+        return error_response(
+            request,
+            status_code=503,
+            code="AI_NOT_CONFIGURED",
+            message=str(error),
+        )
+
     @app.exception_handler(ModelOutputInvalid)
     async def model_output_error(
         request: Request,
@@ -133,6 +147,18 @@ def create_app() -> FastAPI:
             status_code=502,
             code="MODEL_OUTPUT_INVALID",
             message="模型返回内容不符合 JSON 契约。请换用支持 JSON 输出的模型后重试。",
+        )
+
+    @app.exception_handler(DeepSeekSearchError)
+    async def deepseek_search_error(
+        request: Request,
+        error: DeepSeekSearchError,
+    ) -> JSONResponse:
+        return error_response(
+            request,
+            status_code=502,
+            code="SEARCH_PROVIDER_ERROR",
+            message=str(error),
         )
 
     @app.exception_handler(Exception)

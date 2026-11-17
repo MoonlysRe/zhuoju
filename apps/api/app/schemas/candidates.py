@@ -31,9 +31,7 @@ class CandidateRequest(BaseModel):
 
 
 class CandidateApiRequest(CandidateRequest):
-    providerName: Literal["openai", "deepseek", "qwen", "kimi", "custom"] = "custom"
-    baseUrl: str
-    model: str
+    pass
 
 
 class CandidateItem(BaseModel):

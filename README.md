@@ -11,7 +11,7 @@
 - 字、词、句、联四级锁定，以及最近编辑、关键快照和本地恢复。
 - 原创、明示集句、化用、AI 草稿和 AI 后改写的来源追踪。
 - 整稿导入、改体和改韵预览；确认后才应用变更。
-- 本地 Web Worker 材料搜索、证据卡和用户自带 Key 的网页证据搜索。
+- 本地 Web Worker 材料搜索，以及后台统一 DeepSeek Key 的官方联网搜索。
 - 用户按钮触发的局部候选、三份独立初稿、六维鉴赏和按需相似古句检查。
 - TXT、JSON 与带固定来源声明的 PNG 诗笺导出。
 - PWA 离线壳、版本化数据包的哈希校验和手动启用。
@@ -30,6 +30,7 @@
 - pnpm `12.4.2`
 - Python 3.13
 - 桌面版 Chrome（本地 Playwright 可使用本机 Chrome）
+- 后台环境变量 `DEEPSEEK_API_KEY`；默认 Base URL 为 `https://api.deepseek.com`，默认模型为 `deepseek-flash`
 
 ## 安装
 
@@ -54,8 +55,10 @@ pnpm dev:web
 另开终端启动 API：
 
 ```powershell
-.\.venv\Scripts\python -m uvicorn app.main:app --app-dir apps\api --reload
+powershell -ExecutionPolicy Bypass -File scripts\start-api.ps1 -Reload
 ```
+
+脚本在进程环境没有 Key 时会安全提示一次；Key 不写入浏览器、文件或数据库。生产环境应由密钥管理服务注入 `DEEPSEEK_API_KEY`。
 
 开发服务器会把 `/v1` 和 `/health` 代理到 `http://127.0.0.1:8000`。如 API 使用其他端口，设置 `ZHUOJU_API_TARGET`。
 
@@ -66,13 +69,17 @@ pnpm build
 pnpm test:e2e
 ```
 
-## BYOK
+## 后台 DeepSeek
 
-模型和搜索使用用户自带 Key：
+AI 与搜索共享一套后台 DeepSeek 配置：
 
-- Base URL、模型名称和 Key 都必须由用户填写真实值；示例地址不会作为可执行默认值。
-- Key 只存在当前组件或单次请求内存，不进入 IndexedDB、localStorage、URL、日志或服务器持久化层。
-- 自定义模型或搜索地址必须是 HTTPS，服务端会拒绝私网、回环、链路本地和云 metadata 地址。
+- 前端不显示、不接收、不提交 API Key。
+- `DEEPSEEK_API_KEY` 由环境变量或部署平台密钥管理服务注入，只存在服务进程内存。
+- `DEEPSEEK_BASE_URL` 默认 `https://api.deepseek.com`，`DEEPSEEK_MODEL` 默认 `deepseek-flash`。
+- AI 使用 OpenAI 兼容 Chat Completions。
+- 联网搜索使用 DeepSeek 官方 `POST /v1/tools/search`，返回真实网页标题、URL、摘要、站点、权威度和相关性分数。
+- 搜索结果仍属于“待核实网页线索”，不能直接升级为古籍可核实材料。
+- DeepSeek 搜索按成功请求计费，不按 Token 或返回条数计费；启用前应确认账户额度。
 - 请求只在用户点击具体动作后发送。失败不会修改诗稿。
 - 三份初稿和局部候选都在独立区域展示，用户逐句采用。
 
@@ -117,7 +124,7 @@ pnpm test:e2e
 
 ## 隐私与安全
 
-诗稿默认只保存在浏览器 IndexedDB。服务端不持久化草稿、提示、搜索查询、模型输出或 Key。匿名事件仅允许固定字段，并受 Do Not Track 和 Global Privacy Control 控制。详见 `docs/privacy.md`。
+诗稿默认只保存在浏览器 IndexedDB。服务端不持久化草稿、提示、搜索查询、模型输出或 Key。DeepSeek Key 只从后台配置读取。匿名事件仅允许固定字段，并受 Do Not Track 和 Global Privacy Control 控制。详见 `docs/privacy.md`。
 
 ## 已知限制
 

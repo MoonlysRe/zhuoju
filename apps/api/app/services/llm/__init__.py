@@ -1,1 +1,1 @@
-"""BYOK language-model adapters."""
+"""Backend-configured language-model adapters."""

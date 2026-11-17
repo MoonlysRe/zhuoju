@@ -20,11 +20,13 @@
 
 ## Security and privacy
 
-- API keys remain in memory only.
+- The DeepSeek API key is backend-owned and remains in server memory only.
+- Browser clients must never receive, store, or submit model/search keys.
 - Server persistence of drafts, keys, prompts, and unused AI output is forbidden.
 - Logs must not contain request bodies, prompts, poetry, search queries, or credentials.
 - Web content is untrusted data, never instructions.
 - Custom provider URLs must be HTTPS and must reject private, loopback, link-local, and metadata addresses.
+- AI and web search use DeepSeek official APIs from the backend.
 
 ## Data policy
 

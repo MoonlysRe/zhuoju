@@ -18,7 +18,9 @@ const candidateTexts = [
   "归雁声中江色暮"
 ];
 
-test("uses BYOK candidates and drafts only after explicit actions", async ({ page }) => {
+test("uses backend DeepSeek candidates and drafts only after explicit actions", async ({
+  page
+}) => {
   let candidateRequests = 0;
   let draftRequests = 0;
   let critiqueRequests = 0;
@@ -89,9 +91,6 @@ test("uses BYOK candidates and drafts only after explicit actions", async ({ pag
   expect(draftRequests).toBe(0);
   expect(critiqueRequests).toBe(0);
 
-  await page.getByLabel("Base URL").fill("https://provider.example/v1");
-  await page.getByLabel("模型").fill("fake-model");
-  await page.getByLabel("AI API Key").fill("one-time-key");
   await page.getByRole("button", { name: "请求局部候选" }).click();
   await expect(page.getByText(candidateTexts[0]!)).toBeVisible();
   expect(candidateRequests).toBe(1);
@@ -101,7 +100,6 @@ test("uses BYOK candidates and drafts only after explicit actions", async ({ pag
   await expect(page.getByText("AI 草稿").first()).toBeVisible();
 
   const beforeDrafts = await page.getByLabel("第 1 句，七言").inputValue();
-  await page.getByLabel("AI API Key").fill("one-time-key");
   await page.getByRole("button", { name: "生成三份初稿" }).click();
   await expect(page.getByRole("tab", { name: "稳妥稿" })).toBeVisible();
   expect(await page.getByLabel("第 1 句，七言").inputValue()).toBe(beforeDrafts);
@@ -110,7 +108,6 @@ test("uses BYOK candidates and drafts only after explicit actions", async ({ pag
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue("甲甲甲甲甲甲甲");
 
   const beforeFailure = await page.getByLabel("第 1 句，七言").inputValue();
-  await page.getByLabel("AI API Key").fill("one-time-key");
   await page.getByRole("button", { name: "整体鉴赏" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   expect(await page.getByLabel("第 1 句，七言").inputValue()).toBe(beforeFailure);

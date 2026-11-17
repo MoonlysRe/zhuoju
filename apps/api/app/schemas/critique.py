@@ -11,9 +11,7 @@ class CritiqueRequest(BaseModel):
 
 
 class CritiqueApiRequest(CritiqueRequest):
-    providerName: str = "custom"
-    baseUrl: str
-    model: str
+    pass
 
 
 class CritiqueResponse(BaseModel):

@@ -1,102 +1,77 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-type ProviderName = "openai" | "deepseek" | "qwen" | "kimi" | "custom";
-
-export interface ProviderTestConfig {
-  providerName: ProviderName;
+interface BackendAiConfig {
+  provider: "deepseek";
   baseUrl: string;
   model: string;
-  apiKey: string;
+  configured: boolean;
+  searchMode: "web_search";
 }
 
 interface ProviderSettingsProps {
-  onTest?: ((config: ProviderTestConfig) => Promise<void>) | undefined;
+  fetchImpl?: typeof fetch;
 }
 
-const presets: Record<Exclude<ProviderName, "custom">, string> = {
-  openai: "https://api.openai.com/v1",
-  deepseek: "https://api.deepseek.com",
-  qwen: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-  kimi: "https://api.moonshot.cn/v1"
-};
+export function ProviderSettings({ fetchImpl = fetch }: ProviderSettingsProps) {
+  const [config, setConfig] = useState<BackendAiConfig | null>(null);
+  const [state, setState] = useState("正在读取后台 AI 配置…");
 
-export function ProviderSettings({ onTest }: ProviderSettingsProps) {
-  const [providerName, setProviderName] = useState<ProviderName>("openai");
-  const [baseUrl, setBaseUrl] = useState(presets.openai);
-  const [model, setModel] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [state, setState] = useState("Key 只保留在当前组件内存，刷新后清空。");
-
-  async function testConnection(): Promise<void> {
-    const request = {
-      providerName,
-      baseUrl,
-      model,
-      apiKey
+  useEffect(() => {
+    let active = true;
+    fetchImpl("/v1/assistant/config")
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`配置读取失败（${response.status}）。`);
+        }
+        const payload = (await response.json()) as { data: BackendAiConfig };
+        if (active) {
+          setConfig(payload.data);
+          setState(
+            payload.data.configured
+              ? "DeepSeek 已配置"
+              : "后台 DeepSeek 尚未配置"
+          );
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setState(error instanceof Error ? error.message : "后台 AI 配置读取失败。");
+        }
+      });
+    return () => {
+      active = false;
     };
-    setApiKey("");
-    if (!onTest) {
-      setState("模型测试接线将在 AI 工作台任务中启用。");
-      return;
-    }
-    setState("正在测试…");
-    try {
-      await onTest(request);
-      setState("连接成功。");
-    } catch {
-      setState("连接失败；模型输出或服务不可用。");
-    }
-  }
+  }, [fetchImpl]);
 
   return (
     <section className="provider-settings" aria-labelledby="provider-settings-title">
-      <h2 id="provider-settings-title">模型服务（BYOK）</h2>
-      <div className="provider-grid">
-        <label>
-          服务
-          <select
-            value={providerName}
-            onChange={(event) => {
-              const next = event.target.value as ProviderName;
-              setProviderName(next);
-              if (next !== "custom") {
-                setBaseUrl(presets[next]);
-              }
-            }}
-          >
-            <option value="openai">OpenAI 兼容</option>
-            <option value="deepseek">DeepSeek</option>
-            <option value="qwen">Qwen 兼容</option>
-            <option value="kimi">Kimi 兼容</option>
-            <option value="custom">自定义 HTTPS</option>
-          </select>
-        </label>
-        <label>
-          Base URL
-          <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
-        </label>
-        <label>
-          模型
-          <input value={model} onChange={(event) => setModel(event.target.value)} />
-        </label>
-        <label>
-          API Key
-          <input
-            autoComplete="off"
-            type="password"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-        </label>
-      </div>
+      <h2 id="provider-settings-title">AI 服务（后台统一配置）</h2>
+      <p>DeepSeek API Key 只由后台读取，不进入浏览器、项目或本地数据库。</p>
       <p role="status">{state}</p>
-      <button
-        className="secondary-action button-reset"
-        onClick={() => void testConnection()}
-        type="button"
-      >
-        测试连接
-      </button>
+      {config ? (
+        <dl className="provider-config-list">
+          <div>
+            <dt>服务</dt>
+            <dd>DeepSeek</dd>
+          </div>
+          <div>
+            <dt>Base URL</dt>
+            <dd>
+              <code>{config.baseUrl}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>模型</dt>
+            <dd>
+              <code>{config.model}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>检索模式</dt>
+            <dd>DeepSeek 官方联网搜索</dd>
+          </div>
+        </dl>
+      ) : null}
     </section>
   );
 }

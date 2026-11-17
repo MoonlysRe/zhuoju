@@ -16,9 +16,7 @@ class BriefRequest(BaseModel):
 
 
 class BriefApiRequest(BriefRequest):
-    providerName: Literal["openai", "deepseek", "qwen", "kimi", "custom"] = "custom"
-    baseUrl: str
-    model: str
+    pass
 
 
 class BriefData(BaseModel):

@@ -22,6 +22,15 @@
 - 数据库 URL
 - 对象存储/静态站点配置
 - CORS 实际临时域名
+- `DEEPSEEK_API_KEY`
+
+DeepSeek 配置应通过云密钥管理或托管环境变量注入：
+
+- `DEEPSEEK_API_KEY`：必填，禁止写入仓库或镜像。
+- `DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
+- `DEEPSEEK_MODEL`：默认 `deepseek-flash`。
+
+搜索使用 `POST /v1/tools/search`，按成功请求计费；部署前需确认 DeepSeek 账户余额与 QPS。
 
 缺少这些资源时，线上部署和 smoke test 必须标记 `BLOCKED_EXTERNAL`。
 
@@ -36,7 +45,7 @@ docker build -f apps/api/Dockerfile -t zhuoju-api apps/api
 ## 安全
 
 - 真实 Secret 不提交、不写入镜像、不放进前端构建。
-- 自定义模型/搜索 URL 必须通过 HTTPS 和公网 DNS/VIP 检查。
+- AI 和搜索固定调用 DeepSeek 官方 HTTPS 地址。
 - 生产错误不返回堆栈。
 - API/前端日志不包含诗稿、查询、提示或 Key。
 

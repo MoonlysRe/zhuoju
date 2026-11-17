@@ -1,15 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends
 
 from app.schemas.brief import BriefApiRequest, BriefResponse
 from app.schemas.common import ApiSuccess
 from app.services.brief_service import BriefService
-from app.services.llm.base import LlmConfig
+from app.services.llm.backend_config import deepseek_config
 from app.services.llm.client import LlmClient
 
 router = APIRouter()
-ModelKeyHeader = Annotated[str | None, Header(alias="X-Model-Key")]
 
 
 def get_brief_service() -> BriefService:
@@ -20,15 +19,6 @@ def get_brief_service() -> BriefService:
 async def brief(
     request: BriefApiRequest,
     service: Annotated[BriefService, Depends(get_brief_service)],
-    api_key: ModelKeyHeader = None,
 ) -> ApiSuccess[BriefResponse]:
-    if not api_key:
-        raise HTTPException(status_code=401, detail="A request-scoped model key is required.")
-    config = LlmConfig(
-        providerName=request.providerName,
-        baseUrl=request.baseUrl,
-        model=request.model,
-        apiKey=api_key,
-    )
-    response = await service.parse(request, config)
+    response = await service.parse(request, deepseek_config())
     return ApiSuccess(data=response)

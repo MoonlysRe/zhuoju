@@ -18,8 +18,10 @@
 - 四级锁定、撤销、关键快照和 IndexedDB 恢复。
 - 原创、明示集句、化用、AI 草稿和 AI 后改写可区分。
 - 相似古句只在用户点击后检查，四种处理路径都已接入。
-- 无 Key、无网络仍可创建、编辑、检查和导出。
-- BYOK 候选、三份初稿和六维鉴赏不自动写稿。
+- 浏览器无 Key、无网络仍可创建、编辑、检查和导出。
+- 后台 DeepSeek 候选、三份初稿和六维鉴赏不自动写稿。
+- AI 与搜索统一使用后台 DeepSeek 配置，前端不再提交 Key。
+- 联网搜索使用 DeepSeek 官方 `/v1/tools/search`，结果保持待核实网页状态。
 - 本地搜索、PWA 离线壳和数据包哈希校验。
 - TXT、JSON、PNG 导出与固定来源声明。
 - 1440×900、1024×768 可编辑；390×844 只读。
@@ -40,10 +42,10 @@
 | --- | ---: | --- |
 | `pnpm lint` | 0 | 通过 |
 | `pnpm typecheck` | 0 | 通过 |
-| `pnpm test -- --run` | 0 | 183 通过 |
+| `pnpm test -- --run` | 0 | 184 通过 |
 | `pnpm build` | 0 | 通过，保留 bundle 警告 |
 | `ruff check apps/api scripts` | 0 | 通过 |
-| `pytest apps/api/tests scripts/tests -q` | 0 | 80 passed, 3 skipped |
+| `pytest apps/api/tests scripts/tests -q` | 0 | 82 passed, 3 skipped |
 | `pnpm test:e2e` | 0 | 14 passed |
 | `verify_acceptance.py` | 0 | 阻塞结论与证据一致 |
 | `verify_acceptance.py --require-accepted` | 1 | 按预期拒绝未完成的正式发布 |
@@ -55,12 +57,12 @@
 
 ### 代码与产品
 
-- AI 请求只由点击触发；候选和初稿不自动写入项目。
+- AI 和搜索请求只由点击触发；候选和初稿不自动写入项目。
 - 锁定内容在 AI 采用和来源标记前仍受 Core 校验。
 - `uncertain` 状态不会被改成确定 `ok`。
 - 正式来源与 AI 联想分离；AI 内容没有升格路径。
-- Key 不进入持久化、URL、日志或错误响应。
-- 自定义 URL 使用 HTTPS 和私网/DNS 防护。
+- DeepSeek Key 仅由后台注入，不进入浏览器、持久化、URL、日志或错误响应。
+- AI 和搜索固定调用 DeepSeek 官方 HTTPS 接口。
 - 无效 AI 响应和 500 不改变诗稿。
 
 ### 事实与许可
@@ -89,7 +91,7 @@
 
 - 真实 PostgreSQL/pgvector/pg_trgm 集成。
 - 腾讯云线上部署、HTTPS 和 smoke test。
-- 真实模型/搜索供应商质量与配额。
+- 真实 DeepSeek Chat/Search 质量、计费与配额。
 - 真实用户测试 7/10。
 - 正式 300 条典故与真实数据包升级。
 
@@ -98,7 +100,7 @@
 - 主 Web bundle 约 776kB，构建有 >500kB 警告。
 - 1024px 布局信息密度较高，真实用户可能仍需要可读性调整。
 - 数据库查询质量、延迟和 recall 尚未测量。
-- 真实供应商的地区网络、限流和输出稳定性未验证。
+- DeepSeek 的地区网络、搜索限流、计费和输出稳定性未验证。
 
 ## 最终判定
 

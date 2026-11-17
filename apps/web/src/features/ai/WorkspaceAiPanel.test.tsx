@@ -17,33 +17,33 @@ const project = createBlankProject({
 
 describe("WorkspaceAiPanel", () => {
   it("does not request AI until the user clicks an action", async () => {
-    const fetchImpl = vi.fn(async () => new Response("{}", { status: 500 }));
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () => new Response("{}", { status: 500 })
+    );
     render(
       <WorkspaceAiPanel
         project={project}
-        fetchImpl={fetchImpl as typeof fetch}
+        fetchImpl={fetchImpl}
         onAdopt={vi.fn()}
       />
     );
 
     expect(fetchImpl).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Base URL"), {
-      target: { value: "https://provider.example/v1" }
-    });
-    fireEvent.change(screen.getByLabelText("模型"), {
-      target: { value: "fake-model" }
-    });
-    fireEvent.change(screen.getByLabelText("AI API Key"), {
-      target: { value: "temporary" }
-    });
+    expect(screen.queryByLabelText("AI API Key")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
 
     await waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce());
+    const requestBody = JSON.parse(
+      String(fetchImpl.mock.calls[0]?.[1]?.body)
+    ) as Record<string, unknown>;
+    expect(requestBody).not.toHaveProperty("providerName");
+    expect(requestBody).not.toHaveProperty("baseUrl");
+    expect(requestBody).not.toHaveProperty("model");
   });
 
   it("keeps the project unchanged when the AI request fails", async () => {
     const onAdopt = vi.fn();
-    const fetchImpl = vi.fn(
+    const fetchImpl = vi.fn<typeof fetch>(
       async () =>
         new Response(
           JSON.stringify({
@@ -61,20 +61,11 @@ describe("WorkspaceAiPanel", () => {
     render(
       <WorkspaceAiPanel
         project={project}
-        fetchImpl={fetchImpl as typeof fetch}
+        fetchImpl={fetchImpl}
         onAdopt={onAdopt}
       />
     );
 
-    fireEvent.change(screen.getByLabelText("Base URL"), {
-      target: { value: "https://provider.example/v1" }
-    });
-    fireEvent.change(screen.getByLabelText("模型"), {
-      target: { value: "fake-model" }
-    });
-    fireEvent.change(screen.getByLabelText("AI API Key"), {
-      target: { value: "temporary" }
-    });
     fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
 
     await waitFor(() =>

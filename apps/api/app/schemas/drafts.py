@@ -26,9 +26,7 @@ class DraftRequest(BaseModel):
 
 
 class DraftApiRequest(DraftRequest):
-    providerName: Literal["openai", "deepseek", "qwen", "kimi", "custom"] = "custom"
-    baseUrl: str
-    model: str
+    pass
 
 
 class DraftVariant(BaseModel):

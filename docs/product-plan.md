@@ -41,7 +41,7 @@
 - 用户能理解一个典故、意象或候选为什么被推荐。
 - 用户能清楚区分自己的原创、古籍原文、普通网页材料和 AI 联想。
 - 用户不会因为 AI 的参与而失去创作主体感。
-- 在没有网络、没有模型 Key、没有搜索 Key 的情况下，编辑器、离线检索、格律检查和导出仍然可用。
+- 在没有网络、后台未配置 DeepSeek 的情况下，编辑器、离线检索、格律检查和导出仍然可用。
 
 首版不追求公开注册、用户增长、社区或商业变现。公测暂缓，直到内容授权、事实质量、隐私边界和真实用户反馈得到再次评估。
 
@@ -556,7 +556,7 @@ AI 可以自动生成候选、摘要和关联主题，但不能自行决定一�
 - 知识库用于可信材料、韵书、诗例和高频典故。
 - 联网搜索用于补充冷门材料、查找原典和确认来源。
 - 联网搜索只在用户明确触发时运行。
-- 搜索 API 的 Key 由测试者自行提供，并且只驻留当前页面内存。
+- 联网搜索统一调用 DeepSeek 官方 Search API，Key 由后台环境注入。
 - 搜索查询和结果不写入服务器数据库。
 - 普通网页片段只保存标题、短摘录、URL 和检索时间，不整页抓取或转载现代注释。
 - 优先白名单古籍库、维基文库、大学、博物馆等来源。
@@ -819,8 +819,7 @@ AI 可以自动生成候选、摘要和关联主题，但不能自行决定一�
 | 条件 | 仍可使用 | 不可使用 |
 | --- | --- | --- |
 | 无网络 | 编辑器、本地索引、韵书、格律、已缓存材料、导出 | 语义检索、联网证据、AI |
-| 无模型 Key | 全部非 AI 功能 | 局部候选、三份初稿、整体鉴赏 |
-| 无搜索 Key | 本地知识库和诗库 | 联网补充材料 |
+| 后台未配置 DeepSeek Key | 全部非 AI 功能、本地知识和诗库 | AI 与官方联网搜索 |
 | 模型超时 | 当前诗稿和人工检索 | 本次 AI 结果 |
 | 搜索超时 | 本地材料和已缓存证据 | 本次联网线索 |
 
@@ -838,8 +837,8 @@ flowchart LR
     W --> S[Web Worker]
     W --> A[FastAPI Serverless API]
     A --> P[(PostgreSQL + pgvector)]
-    A --> L[BYOK LLM Adapter]
-    A --> E[BYOK Search Adapter]
+    A --> L[DeepSeek Chat API]
+    A --> E[DeepSeek Search API]
     A --> V[结构化输出与出处校验]
 ```
 
@@ -938,7 +937,7 @@ flowchart LR
 - 已选材料。
 - 锁定范围。
 - 诗体和韵书约束。
-- 用户 BYOK 配置。
+- 后台统一 DeepSeek 配置版本。
 - 必要的最小上下文。
 
 后端只负责：
@@ -966,8 +965,8 @@ flowchart LR
 - 腾讯云 PostgreSQL 或等价托管 PostgreSQL + pgvector。
 - 暂时使用平台提供域名，不在首版处理自定义域名备案。
 - 中国大陆访问优先。
-- 模型供应商在部署时通过预设配置选择，不硬编码单一供应商。
-- 用户自带的模型和搜索 Key 通过 HTTPS 传输，并在请求结束后立即丢弃。
+- AI 与搜索统一通过后台 DeepSeek 配置调用官方接口。
+- `DEEPSEEK_API_KEY` 由部署平台密钥管理服务注入，只存在服务进程内存。
 
 ---
 
@@ -1086,14 +1085,15 @@ interface PoemProject {
 
 所有接口使用 JSON，并带 `schemaVersion`。
 
-| 方法 | 路径 | 用途 | 是否需要用户 Key |
+| 方法 | 路径 | 用途 | 后台 DeepSeek |
 | --- | --- | --- | --- |
-| POST | `/v1/brief` | 解析简洁输入并返回三条立意路线 | 模型 Key |
+| GET | `/v1/assistant/config` | 返回不含 Key 的后台配置状态 | 状态 |
+| POST | `/v1/brief` | 解析简洁输入并返回三条立意路线 | Chat |
 | POST | `/v1/search` | 关键词、语义和混合检索公共诗库 | 否 |
-| POST | `/v1/evidence` | 联网搜索材料并返回证据状态 | 搜索 Key |
-| POST | `/v1/assist/candidates` | 返回局部候选和结构化约束报告 | 模型 Key |
-| POST | `/v1/assist/drafts` | 返回三份独立对比初稿 | 模型 Key |
-| POST | `/v1/assist/critique` | 返回分维度整体鉴赏 | 模型 Key |
+| POST | `/v1/evidence` | 通过官方 Search API 返回待核实网页线索 | Search |
+| POST | `/v1/assist/candidates` | 返回局部候选和结构化约束报告 | Chat |
+| POST | `/v1/assist/drafts` | 返回三份独立对比初稿 | Chat |
+| POST | `/v1/assist/critique` | 返回分维度整体鉴赏 | Chat |
 | POST | `/v1/similarity` | 按需查重和相似古句 | 否 |
 | GET | `/v1/data/manifest` | 返回数据版本、哈希和更新说明 | 否 |
 
@@ -1134,22 +1134,20 @@ interface PoemProject {
 - 发送前显示将交给哪个供应商。
 - 不建立后台用户画像。
 
-### 14.2 BYOK
+### 14.2 后台 DeepSeek 配置
 
-- 模型和搜索 Key 由测试者自带。
-- Key 只保留在当前页面内存。
-- 刷新或关闭后失效。
-- 不写入 IndexedDB、localStorage、日志或数据库。
-- 代理层必须移除请求头中的敏感字段。
-- 错误响应不得回显完整 Key。
+- 浏览器不采集或提交模型/搜索 Key。
+- `DEEPSEEK_API_KEY` 由环境变量或密钥管理服务注入，只存在服务进程内存。
+- 不写入 IndexedDB、localStorage、URL、项目、日志或数据库。
+- 错误响应不得回显 Key。
+- AI 使用 DeepSeek Chat API，搜索使用 DeepSeek 官方 Search API。
 
-### 14.3 自定义接口安全
+### 14.3 DeepSeek 接口安全
 
-- 只允许 HTTPS。
-- 拒绝内网、回环、链路本地和云元数据地址。
+- 固定使用 `https://api.deepseek.com`。
 - 设置连接和响应超时。
 - 设置最大响应长度。
-- 防止用户地址造成 SSRF。
+- 搜索结果只允许公共 HTTPS URL。
 
 ### 14.4 网页内容处理
 
@@ -1261,8 +1259,8 @@ interface PoemProject {
 ### 16.5 断网与异常测试
 
 - 无网络时可编辑和校验。
-- 无模型 Key 时非 AI 功能正常。
-- 无搜索 Key 时本地检索正常。
+- 后台未配置 DeepSeek 时非 AI 功能正常。
+- DeepSeek 搜索不可用时本地检索正常。
 - Service Worker 更新失败不会破坏旧应用。
 - IndexedDB 满时显示可恢复提示。
 - 导入损坏 JSON 时保留当前项目。
@@ -1278,7 +1276,7 @@ interface PoemProject {
 4. 导入整首草稿并改诗体。
 5. 用户原创、明示集句和化用混合成篇。
 6. 无 Key 完成离线创作。
-7. 使用 BYOK 完成三稿比较并逐句采用。
+7. 使用后台 DeepSeek 完成三稿比较并逐句采用。
 8. 运行整体鉴赏。
 9. 运行相似度检查并改标集句。
 10. 导出 JSON 和 PNG，重新导入 JSON。
@@ -1383,7 +1381,7 @@ interface PoemProject {
 - 服务端不保存用户草稿。
 - 数据更新可复现。
 
-### M5：BYOK AI
+### M5：后台 DeepSeek AI
 
 交付：
 
@@ -1449,7 +1447,7 @@ interface PoemProject {
 - 四种近体诗和三种韵书的首版范围是否合理。
 - 材料按创作贴合度混排、用标签区分可信度的方案是否可以接受。
 - AI 联想可整句采用但持续标红的边界是否可以接受。
-- 无账号、本地草稿和 BYOK 是否符合实际内测用户条件。
+- 无账号、本地草稿和后台 DeepSeek 是否符合实际内测用户条件。
 - 手机只读、桌面编辑的边界是否合理。
 
 ### 19.2 技术评审
@@ -1461,7 +1459,7 @@ interface PoemProject {
 - IndexedDB + 固定离线包 + PWA 的本地优先方案。
 - PostgreSQL + pgvector 的数据与检索方案。
 - 腾讯云 Serverless 和临时域名的内部部署方式。
-- 自定义模型与搜索地址的 SSRF 防护要求。
+- DeepSeek 固定官方地址、后台密钥注入和搜索计费要求。
 
 ### 19.3 内容评审
 
@@ -1504,14 +1502,13 @@ interface PoemProject {
 | 材料排序 | 创作贴合度优先 |
 | 未核实材料 | 可混排，但必须有醒目状态 |
 | AI 联想 | 可整句采用，但持续标红 |
-| 数据来源 | 公版知识库 + BYOK 联网搜索 |
+| 数据来源 | 公版知识库 + DeepSeek 官方联网搜索 |
 | 默认版本展示 | 最常见版本 |
 | 版本历史 | 普通撤销 + 关键快照 |
 | 本地保存 | IndexedDB |
 | 账号 | 无 |
 | 云草稿 | 无 |
-| 模型 Key | 测试者自带，仅内存 |
-| 搜索 Key | 测试者自带，仅内存 |
+| DeepSeek 配置 | 后台环境变量/密钥管理，仅进程内存 |
 | 公共索引 | PostgreSQL + pgvector |
 | 前端 | React + TypeScript + Vite |
 | 后端 | Python FastAPI |

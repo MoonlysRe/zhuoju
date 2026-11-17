@@ -1,5 +1,3 @@
-export type SearchProviderName = "tavily" | "serper" | "searxng";
-
 export interface WebEvidence {
   title: string;
   excerpt: string;
@@ -7,4 +5,8 @@ export interface WebEvidence {
   retrievedAt: string;
   domain: string;
   sourceTier: "web";
+  siteName?: string | null;
+  publishedAt?: string | null;
+  authority?: number;
+  relevanceScore?: number;
 }

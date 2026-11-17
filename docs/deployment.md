@@ -24,11 +24,13 @@
 - CORS 实际临时域名
 - `DEEPSEEK_API_KEY`
 
-DeepSeek 配置应通过云密钥管理或托管环境变量注入：
+本地开发可在 Web 设置页填写 DeepSeek Key。生产环境默认禁用未认证的 Web Key 写入，应通过云密钥管理或托管环境变量注入：
 
 - `DEEPSEEK_API_KEY`：必填，禁止写入仓库或镜像。
 - `DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
 - `DEEPSEEK_MODEL`：默认 `deepseek-flash`。
+
+如确认生产环境具备独立管理员访问控制，可显式设置 `ZHUOJU_ALLOW_WEB_AI_SETTINGS=true` 开启 Web 写入。
 
 搜索使用 `POST /v1/tools/search`，按成功请求计费；部署前需确认 DeepSeek 账户余额与 QPS。
 

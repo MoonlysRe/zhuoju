@@ -21,6 +21,7 @@
 - 浏览器无 Key、无网络仍可创建、编辑、检查和导出。
 - 后台 DeepSeek 候选、三份初稿和六维鉴赏不自动写稿。
 - AI 与搜索统一使用后台 DeepSeek 配置，前端不再提交 Key。
+- 本地可在 Web 设置页一次填写并在之后修改 Key/模型；服务重启后需重新填写。
 - 联网搜索使用 DeepSeek 官方 `/v1/tools/search`，结果保持待核实网页状态。
 - 本地搜索、PWA 离线壳和数据包哈希校验。
 - TXT、JSON、PNG 导出与固定来源声明。
@@ -45,8 +46,8 @@
 | `pnpm test -- --run` | 0 | 184 通过 |
 | `pnpm build` | 0 | 通过，保留 bundle 警告 |
 | `ruff check apps/api scripts` | 0 | 通过 |
-| `pytest apps/api/tests scripts/tests -q` | 0 | 82 passed, 3 skipped |
-| `pnpm test:e2e` | 0 | 14 passed |
+| `pytest apps/api/tests scripts/tests -q` | 0 | 84 passed, 3 skipped |
+| `pnpm test:e2e` | 0 | 15 passed |
 | `verify_acceptance.py` | 0 | 阻塞结论与证据一致 |
 | `verify_acceptance.py --require-accepted` | 1 | 按预期拒绝未完成的正式发布 |
 | `pnpm verify` | 0 | 全量顺序验收通过 |

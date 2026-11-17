@@ -30,7 +30,7 @@
 - pnpm `12.4.2`
 - Python 3.13
 - 桌面版 Chrome（本地 Playwright 可使用本机 Chrome）
-- 后台环境变量 `DEEPSEEK_API_KEY`；默认 Base URL 为 `https://api.deepseek.com`，默认模型为 `deepseek-flash`
+- DeepSeek API Key 在应用设置页填写一次；默认 Base URL 为 `https://api.deepseek.com`
 
 ## 安装
 
@@ -55,10 +55,8 @@ pnpm dev:web
 另开终端启动 API：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\start-api.ps1 -Reload
+.\.venv\Scripts\python -m uvicorn app.main:app --app-dir apps\api --reload
 ```
-
-脚本在进程环境没有 Key 时会安全提示一次；Key 不写入浏览器、文件或数据库。生产环境应由密钥管理服务注入 `DEEPSEEK_API_KEY`。
 
 开发服务器会把 `/v1` 和 `/health` 代理到 `http://127.0.0.1:8000`。如 API 使用其他端口，设置 `ZHUOJU_API_TARGET`。
 
@@ -73,9 +71,10 @@ pnpm test:e2e
 
 AI 与搜索共享一套后台 DeepSeek 配置：
 
-- 前端不显示、不接收、不提交 API Key。
-- `DEEPSEEK_API_KEY` 由环境变量或部署平台密钥管理服务注入，只存在服务进程内存。
-- `DEEPSEEK_BASE_URL` 默认 `https://api.deepseek.com`，`DEEPSEEK_MODEL` 默认 `deepseek-flash`。
+- 在“设置 → AI 服务”填写 DeepSeek API Key，选择 `deepseek-flash` 或 `deepseek-v4-pro`，保存后立即生效。
+- 设置页可随时更换 Key 和模型；编辑模型时 Key 留空即可保留当前 Key。
+- Key 只存在后台服务进程内存，页面不会回显，服务重启后需要重新填写。
+- `DEEPSEEK_BASE_URL` 固定为 `https://api.deepseek.com`。
 - AI 使用 OpenAI 兼容 Chat Completions。
 - 联网搜索使用 DeepSeek 官方 `POST /v1/tools/search`，返回真实网页标题、URL、摘要、站点、权威度和相关性分数。
 - 搜索结果仍属于“待核实网页线索”，不能直接升级为古籍可核实材料。
@@ -124,7 +123,7 @@ pnpm test:e2e
 
 ## 隐私与安全
 
-诗稿默认只保存在浏览器 IndexedDB。服务端不持久化草稿、提示、搜索查询、模型输出或 Key。DeepSeek Key 只从后台配置读取。匿名事件仅允许固定字段，并受 Do Not Track 和 Global Privacy Control 控制。详见 `docs/privacy.md`。
+诗稿默认只保存在浏览器 IndexedDB。服务端不持久化草稿、提示、搜索查询、模型输出或 Key。DeepSeek Key 只存在后台进程内存。匿名事件仅允许固定字段，并受 Do Not Track 和 Global Privacy Control 控制。详见 `docs/privacy.md`。
 
 ## 已知限制
 

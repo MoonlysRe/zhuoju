@@ -11,6 +11,7 @@ class Settings:
     deepseek_api_key: str | None = field(default=None, repr=False)
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-flash"
+    web_ai_settings_enabled: bool = True
 
     @property
     def production(self) -> bool:
@@ -22,6 +23,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    environment = os.getenv("ZHUOJU_ENV", "development")
     origins = tuple(
         origin.strip()
         for origin in os.getenv(
@@ -30,10 +32,16 @@ def load_settings() -> Settings:
         ).split(",")
         if origin.strip()
     )
+    web_settings_default = "false" if environment.lower() == "production" else "true"
     return Settings(
-        environment=os.getenv("ZHUOJU_ENV", "development"),
+        environment=environment,
         allowed_origins=origins,
         deepseek_api_key=os.getenv("DEEPSEEK_API_KEY") or None,
         deepseek_base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
         deepseek_model=os.getenv("DEEPSEEK_MODEL", "deepseek-flash"),
+        web_ai_settings_enabled=os.getenv(
+            "ZHUOJU_ALLOW_WEB_AI_SETTINGS",
+            web_settings_default,
+        ).lower()
+        == "true",
     )

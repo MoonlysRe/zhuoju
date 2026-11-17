@@ -1,4 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProviderSettings } from "./ProviderSettings.js";
@@ -8,15 +13,17 @@ afterEach(() => {
 });
 
 describe("ProviderSettings", () => {
-  it("shows backend-owned DeepSeek configuration without a key field", async () => {
-    const fetchImpl = vi.fn(
-      async () =>
-        new Response(
+  it("saves one backend-owned DeepSeek key from the web settings page", async () => {
+    let savedBody: Record<string, unknown> | null = null;
+    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+      if (init?.method === "PUT") {
+        savedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return new Response(
           JSON.stringify({
             data: {
               provider: "deepseek",
               baseUrl: "https://api.deepseek.com",
-              model: "deepseek-flash",
+              model: "deepseek-v4-pro",
               configured: true,
               searchMode: "web_search"
             }
@@ -25,15 +32,43 @@ describe("ProviderSettings", () => {
             status: 200,
             headers: { "Content-Type": "application/json" }
           }
-        )
-    );
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          data: {
+            provider: "deepseek",
+            baseUrl: "https://api.deepseek.com",
+            model: "deepseek-flash",
+            configured: false,
+            searchMode: "web_search"
+          }
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        }
+      );
+    });
 
-    render(<ProviderSettings fetchImpl={fetchImpl as typeof fetch} />);
+    render(<ProviderSettings fetchImpl={fetchImpl} />);
+
+    expect(await screen.findByText("需要填写 DeepSeek API Key")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("DeepSeek API Key"), {
+      target: { value: "one-time-settings-key" }
+    });
+    fireEvent.change(screen.getByLabelText("模型"), {
+      target: { value: "deepseek-v4-pro" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "保存 DeepSeek 配置" }));
 
     expect(await screen.findByText("DeepSeek 已配置")).toBeTruthy();
-    expect(screen.getByText("https://api.deepseek.com")).toBeTruthy();
-    expect(screen.getByText("deepseek-flash")).toBeTruthy();
-    expect(screen.queryByLabelText("API Key")).toBeNull();
-    expect(fetchImpl).toHaveBeenCalledWith("/v1/assistant/config");
+    expect(savedBody).toEqual({
+      apiKey: "one-time-settings-key",
+      model: "deepseek-v4-pro"
+    });
+    expect(
+      (screen.getByLabelText("DeepSeek API Key") as HTMLInputElement).value
+    ).toBe("");
   });
 });

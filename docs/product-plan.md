@@ -966,7 +966,7 @@ flowchart LR
 - 暂时使用平台提供域名，不在首版处理自定义域名备案。
 - 中国大陆访问优先。
 - AI 与搜索统一通过后台 DeepSeek 配置调用官方接口。
-- `DEEPSEEK_API_KEY` 由部署平台密钥管理服务注入，只存在服务进程内存。
+- 本地在 Web 设置页配置 DeepSeek Key；生产环境由部署平台密钥管理服务注入，均只存在服务进程内存。
 
 ---
 
@@ -1137,7 +1137,7 @@ interface PoemProject {
 ### 14.2 后台 DeepSeek 配置
 
 - 浏览器不采集或提交模型/搜索 Key。
-- `DEEPSEEK_API_KEY` 由环境变量或密钥管理服务注入，只存在服务进程内存。
+- 本地在 Web 设置页提交一次 Key，服务端只保存在进程内存；生产环境使用密钥管理服务。
 - 不写入 IndexedDB、localStorage、URL、项目、日志或数据库。
 - 错误响应不得回显 Key。
 - AI 使用 DeepSeek Chat API，搜索使用 DeepSeek 官方 Search API。

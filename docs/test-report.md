@@ -29,8 +29,8 @@
 | `pnpm test -- --run` | 0 | vendor 58、Core 41、Web 85，共 184 通过 |
 | `pnpm build` | 0 | vendor、Core、Web 构建通过；保留 bundle 大小警告 |
 | `.\.venv\Scripts\python -m ruff check apps/api scripts` | 0 | 通过 |
-| `.\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | 0 | 82 通过，3 个 PostgreSQL 测试按明确原因跳过 |
-| `pnpm test:e2e` | 0 | Playwright 14/14 通过 |
+| `.\.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | 0 | 84 通过，3 个 PostgreSQL 测试按明确原因跳过 |
+| `pnpm test:e2e` | 0 | Playwright 15/15 通过 |
 | `.\.venv\Scripts\python scripts\verify_acceptance.py` | 0 | 验收证据与 `BLOCKED_EXTERNAL` 结论一致 |
 | `.\.venv\Scripts\python scripts\verify_acceptance.py --require-accepted` | 1 | 按预期拒绝未完成的正式发布 |
 | `pnpm verify` | 0 | 全量顺序验收与发布证据检查通过 |
@@ -40,6 +40,7 @@
 | 场景 | 证据 |
 | --- | --- |
 | 题意 → 可编辑创作简报 → 七绝 | `home-to-poem.spec.ts` |
+| Web 设置页一次配置并修改 DeepSeek Key/模型 | `deepseek-settings.spec.ts` |
 | 单句起笔 → 所选诗体第一句 | `line-to-poem.spec.ts` |
 | 正式材料缺失 → 不伪造卡片；DeepSeek 官方搜索返回待核实网页 | `material-to-poem.spec.ts` |
 | 整稿导入 → 改体预览 → 确认应用 | `import-and-form-change.spec.ts` |

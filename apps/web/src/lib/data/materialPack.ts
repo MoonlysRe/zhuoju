@@ -1,5 +1,9 @@
 import type { SearchMaterial } from "../../workers/search.types.js";
 import type { DataPackManifest } from "./dataPackService.js";
+import {
+  STORAGE_KEYS,
+  readStorage
+} from "../storage/browserStorage.js";
 
 interface LoadMaterialPackOptions {
   fetchImpl?: typeof fetch;
@@ -20,13 +24,13 @@ export type RuntimeAvailability =
   | { kind: "installed"; version: string; offlineReady: true }
   | { kind: "unavailable"; reason: string };
 
-const ACTIVE_VERSION_KEY = "zhuoju.dataPack.activeVersion";
+const ACTIVE_VERSION_KEY = STORAGE_KEYS.dataPackActiveVersion;
 
 export async function resolveMaterialDataVersion(
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
 ): Promise<string> {
   try {
-    const activeVersion = localStorage.getItem(ACTIVE_VERSION_KEY);
+    const activeVersion = readStorage(ACTIVE_VERSION_KEY);
     if (activeVersion) {
       return activeVersion;
     }
@@ -108,7 +112,7 @@ async function loadCachedMaterials(
 
 async function loadActivatedMaterials(): Promise<LoadedMaterialPack | null> {
   try {
-    const version = localStorage.getItem(ACTIVE_VERSION_KEY);
+    const version = readStorage(ACTIVE_VERSION_KEY);
     return version ? loadCachedMaterials(version) : null;
   } catch {
     return null;

@@ -16,6 +16,12 @@ import {
 import { useProjectRepository } from "../../lib/db/ProjectRepositoryContext.js";
 import type { ProjectSummary } from "../../lib/db/projectRepository.js";
 import { resolveMaterialDataVersion } from "../../lib/data/materialPack.js";
+import { postApiData } from "../../lib/api/client.js";
+import {
+  STORAGE_KEYS,
+  readStorage,
+  writeStorage
+} from "../../lib/storage/browserStorage.js";
 import { BriefEditor } from "./BriefEditor.js";
 import { CreationContextPanel } from "./CreationContextPanel.js";
 import {
@@ -43,8 +49,6 @@ import {
   type FormSuggestion
 } from "./localBriefParser.js";
 
-const SKILL_STORAGE_KEY = "zhuoju.skillLevel";
-
 interface BriefApiData {
   brief: CreationBrief;
   suggestedForm: Form | null;
@@ -69,22 +73,14 @@ const formLabels: Record<Form, string> = {
 };
 
 function readStoredSkill(): SkillLevel | null {
-  try {
-    const value = localStorage.getItem(SKILL_STORAGE_KEY);
-    return value === "beginner" || value === "intermediate" || value === "advanced"
-      ? value
-      : null;
-  } catch {
-    return null;
-  }
+  const value = readStorage(STORAGE_KEYS.skillLevel);
+  return value === "beginner" || value === "intermediate" || value === "advanced"
+    ? value
+    : null;
 }
 
 function storeSkill(value: SkillLevel): void {
-  try {
-    localStorage.setItem(SKILL_STORAGE_KEY, value);
-  } catch {
-    // A blocked storage API should not prevent creating an in-memory flow.
-  }
+  writeStorage(STORAGE_KEYS.skillLevel, value);
 }
 
 export function HomeComposer() {
@@ -257,25 +253,15 @@ export function HomeComposer() {
         );
       }
 
-      void fetch("/v1/brief", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ input: rawInput.trim(), suggestedForm: null }),
-        signal: controller.signal
-      })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(`AI 简报请求失败（${response.status}）。`);
-          }
-          const payload = (await response.json()) as { data?: BriefApiData };
-          if (!payload.data || payload.data.routes.length !== 3) {
+      void postApiData<BriefApiData>(
+        "/v1/brief",
+        { input: rawInput.trim(), suggestedForm: null },
+        { signal: controller.signal }
+      )
+        .then((data) => {
+          if (data.routes.length !== 3) {
             throw new Error("AI 简报结果格式不正确。");
           }
-          return payload.data;
-        })
-        .then((data) => {
           if (controller.signal.aborted) {
             return;
           }
@@ -354,22 +340,17 @@ export function HomeComposer() {
     const groups = await Promise.all(
       lines.map(async (lineText) => {
         try {
-          const response = await fetch("/v1/similarity", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: lineText, limit: 2 }),
-            signal: controller.signal
-          });
-          if (!response.ok) {
-            return { lineText, matches: [] as CorpusReferenceMatch[] };
-          }
-          const payload = (await response.json()) as {
-            data?: { matches?: CorpusReferenceMatch[] };
-          };
+          const payload = await postApiData<{
+            matches?: CorpusReferenceMatch[];
+          }>(
+            "/v1/similarity",
+            { text: lineText, limit: 2 },
+            { signal: controller.signal }
+          );
           return {
             lineText,
-            matches: Array.isArray(payload.data?.matches)
-              ? payload.data.matches
+            matches: Array.isArray(payload.matches)
+              ? payload.matches
               : []
           };
         } catch (referenceError) {

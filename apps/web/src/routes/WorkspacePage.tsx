@@ -65,6 +65,7 @@ import { MeterPanel } from "../features/meter/MeterPanel";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
 import { LAST_PROJECT_ID_KEY } from "../features/evidence/libraryReference";
+import { writeStorage } from "../lib/storage/browserStorage";
 
 const workspaceFormLabels: Record<Form, string> = {
   wujue: "五言绝句",
@@ -287,11 +288,7 @@ export function WorkspacePage({ similarityFetchImpl }: WorkspacePageProps = {}) 
     if (project) {
       setFormTarget(project.form?.type ?? "qijue");
       setRhymeTarget(project.form?.rhymeBook ?? "pingshui");
-      try {
-        localStorage.setItem(LAST_PROJECT_ID_KEY, project.id);
-      } catch {
-        // A blocked storage API should not prevent the workspace from opening.
-      }
+      writeStorage(LAST_PROJECT_ID_KEY, project.id);
     }
   }, [project]);
 

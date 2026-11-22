@@ -14,13 +14,13 @@ import {
 } from "../lib/data/materialPack";
 import type { SearchMaterial } from "../workers/search.types";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
+import {
+  readStorage,
+  removeStorage
+} from "../lib/storage/browserStorage";
 
 function clearLastProjectId(): void {
-  try {
-    localStorage.removeItem(LAST_PROJECT_ID_KEY);
-  } catch {
-    // A blocked storage API must not prevent the library from loading.
-  }
+  removeStorage(LAST_PROJECT_ID_KEY);
 }
 
 export function LibraryPage() {
@@ -46,12 +46,7 @@ export function LibraryPage() {
     void (async () => {
       setState("正在确认当前草稿的数据版本…");
       let project: PoemProject | null = null;
-      let lastProjectId: string | null = null;
-      try {
-        lastProjectId = localStorage.getItem(LAST_PROJECT_ID_KEY);
-      } catch {
-        // Continue with the site's current material version.
-      }
+      const lastProjectId = readStorage(LAST_PROJECT_ID_KEY);
 
       if (lastProjectId) {
         try {

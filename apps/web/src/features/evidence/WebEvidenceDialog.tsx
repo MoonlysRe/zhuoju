@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import type { WebEvidence } from "./webEvidenceTypes.js";
 import { EvidenceBadge } from "./EvidenceBadge.js";
+import { postApiData } from "../../lib/api/client.js";
 
 interface EvidenceApiItem {
   title: string;
@@ -34,37 +35,18 @@ export function WebEvidenceDialog({ fetchImpl = fetch }: WebEvidenceDialogProps)
     setState("只在点击后发送本次查询…");
 
     try {
-      const response = await fetchImpl("/v1/evidence", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
+      const payload = await postApiData<{ items: EvidenceApiItem[] }>(
+        "/v1/evidence",
+        {
           query,
           limit: 8
-        })
-      });
-      if (!response.ok) {
-        let message = `DeepSeek 搜索失败（${response.status}）。`;
-        try {
-          const errorPayload = (await response.json()) as {
-            error?: { message?: string };
-          };
-          if (errorPayload.error?.message?.trim()) {
-            message = errorPayload.error.message;
-          }
-        } catch {
-          // Keep the status-only fallback for non-JSON errors.
-        }
-        throw new Error(message);
-      }
-      const payload = (await response.json()) as {
-        data: { items: EvidenceApiItem[] };
-      };
-      setItems(payload.data.items);
+        },
+        { fetchImpl }
+      );
+      setItems(payload.items);
       setState(
-        payload.data.items.length > 0
-          ? `DeepSeek 找到 ${payload.data.items.length} 条待核实网页线索。`
+        payload.items.length > 0
+          ? `DeepSeek 找到 ${payload.items.length} 条待核实网页线索。`
           : "DeepSeek 没有找到网页线索。"
       );
     } catch (error) {

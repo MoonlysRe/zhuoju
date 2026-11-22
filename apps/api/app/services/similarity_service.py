@@ -17,6 +17,9 @@ from app.schemas.similarity import (
     SimilarityResponse,
     SimilaritySource,
 )
+from app.services.material_corpus import (
+    get_default_material_corpus_repository,
+)
 
 
 class SimilarityUnavailableError(RuntimeError):
@@ -185,21 +188,7 @@ class LocalPoetrySimilarityIndex:
 
 @lru_cache(maxsize=1)
 def load_default_local_similarity_index() -> LocalPoetrySimilarityIndex:
-    project_root = Path(__file__).resolve().parents[4]
-    manifest_path = project_root / "apps/web/public/data-packs/latest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    version = str(manifest["version"])
-    material_file = next(
-        file
-        for file in manifest["files"]
-        if file.get("path") == "materials.json"
-    )
-    path = (
-        project_root
-        / "apps/web/public/data-packs"
-        / version
-        / str(material_file["path"])
-    )
+    path = get_default_material_corpus_repository().get_material_path()
     if not path.is_file():
         raise OSError("local poetry materials are not available")
     return LocalPoetrySimilarityIndex.from_path(path)

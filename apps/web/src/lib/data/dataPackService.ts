@@ -1,3 +1,9 @@
+import {
+  STORAGE_KEYS,
+  readStorage,
+  writeStorage
+} from "../storage/browserStorage.js";
+
 export interface DataPackFile {
   path: string;
   size: number;
@@ -223,7 +229,7 @@ export class DataPackService {
   }
 }
 
-const ACTIVE_VERSION_KEY = "zhuoju.dataPack.activeVersion";
+const ACTIVE_VERSION_KEY = STORAGE_KEYS.dataPackActiveVersion;
 const CACHE_PREFIX = "zhuoju-data-";
 const COMPLETE_MARKER = "__complete__.json";
 
@@ -238,14 +244,10 @@ function completionRequest(version: string): Request {
 export function createBrowserDataPackStorage(): DataPackStorage {
   return {
     async getCurrentVersion() {
-      try {
-        return localStorage.getItem(ACTIVE_VERSION_KEY);
-      } catch {
-        return null;
-      }
+      return readStorage(ACTIVE_VERSION_KEY);
     },
     async setCurrentVersion(version) {
-      localStorage.setItem(ACTIVE_VERSION_KEY, version);
+      writeStorage(ACTIVE_VERSION_KEY, version);
     },
     async hasVersion(version) {
       if (!(await caches.has(versionCacheName(version)))) {

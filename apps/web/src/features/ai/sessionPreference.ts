@@ -1,6 +1,11 @@
 import type { CandidateRoute } from "./candidateValidation.js";
+import {
+  STORAGE_KEYS,
+  readJsonStorage,
+  writeStorage
+} from "../../lib/storage/browserStorage.js";
 
-export const REJECTED_ROUTES_STORAGE_KEY = "zhuoju.ai.rejectedRoutes";
+export const REJECTED_ROUTES_STORAGE_KEY = STORAGE_KEYS.rejectedAiRoutes;
 const CANDIDATE_ROUTES = ["safe", "novel", "contrarian"] as const;
 const MAX_STORED_PROJECTS = 100;
 
@@ -42,26 +47,16 @@ function sanitizePreferences(value: unknown): Record<string, CandidateRoute[]> {
 
 export class ProjectSessionPreferences {
   private read(): Record<string, CandidateRoute[]> {
-    try {
-      const raw = globalThis.localStorage?.getItem(REJECTED_ROUTES_STORAGE_KEY);
-      if (!raw) {
-        return {};
-      }
-      return sanitizePreferences(JSON.parse(raw) as unknown);
-    } catch {
-      return {};
-    }
+    return sanitizePreferences(
+      readJsonStorage(REJECTED_ROUTES_STORAGE_KEY)
+    );
   }
 
   private write(rejected: Record<string, CandidateRoute[]>): void {
-    try {
-      globalThis.localStorage?.setItem(
-        REJECTED_ROUTES_STORAGE_KEY,
-        JSON.stringify(sanitizePreferences(rejected))
-      );
-    } catch {
-      // Preferences remain session-only when browser storage is unavailable.
-    }
+    writeStorage(
+      REJECTED_ROUTES_STORAGE_KEY,
+      JSON.stringify(sanitizePreferences(rejected))
+    );
   }
 
   reject(projectId: string, direction: CandidateRoute): void {

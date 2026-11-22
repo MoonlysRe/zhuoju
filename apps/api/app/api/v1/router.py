@@ -1,6 +1,3 @@
-import json
-from pathlib import Path
-
 from fastapi import APIRouter
 
 from app.api.v1.brief import router as brief_router
@@ -12,6 +9,10 @@ from app.api.v1.evidence import router as evidence_router
 from app.api.v1.search import router as search_router
 from app.api.v1.similarity import router as similarity_router
 from app.schemas.common import ApiSuccess
+from app.services.material_corpus import (
+    MaterialCorpusError,
+    get_default_material_corpus_repository,
+)
 
 router = APIRouter(prefix="/v1")
 router.include_router(brief_router)
@@ -26,32 +27,12 @@ router.include_router(similarity_router)
 
 @router.get("/data/manifest", response_model=ApiSuccess[dict[str, object]])
 def data_manifest() -> ApiSuccess[dict[str, object]]:
-    project_root = Path(__file__).resolve().parents[5]
-    manifest_path = project_root / "apps/web/public/data-packs/latest.json"
-    if manifest_path.is_file():
-        try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            material_file = next(
-                file
-                for file in manifest["files"]
-                if file.get("path") == "materials.json"
-            )
-            return ApiSuccess(
-                data={
-                    "available": True,
-                    "status": "LOCAL_BETA",
-                    "version": str(manifest["version"]),
-                    "totalSize": int(manifest.get("totalSize", 0)),
-                    "materialsPath": str(material_file["path"]),
-                    "verifiedAllusionCount": 0,
-                    "reason": (
-                        "Bundled public-domain poetry corpus is available; "
-                        "verified allusion curation remains external."
-                    ),
-                }
-            )
-        except (KeyError, OSError, StopIteration, TypeError, ValueError):
-            pass
+    try:
+        summary = get_default_material_corpus_repository().public_summary()
+    except MaterialCorpusError:
+        summary = None
+    if summary is not None:
+        return ApiSuccess(data=summary)
     return ApiSuccess(
         data={
             "available": False,

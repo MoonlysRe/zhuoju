@@ -10,8 +10,14 @@ import {
 import type { CorpusReferenceMatch } from "./creationContext.js";
 import type { DraftImportPlan } from "./draftParser.js";
 import type { FormSuggestion } from "./localBriefParser.js";
+import {
+  STORAGE_KEYS,
+  readStorage,
+  removeStorage,
+  writeStorage
+} from "../../lib/storage/browserStorage.js";
 
-export const CREATION_SESSION_STORAGE_KEY = "zhuoju.creationSession.v1";
+export const CREATION_SESSION_STORAGE_KEY = STORAGE_KEYS.creationSession;
 
 export type CreationSessionAiState =
   | "idle"
@@ -96,11 +102,7 @@ function browserStorage(): CreationSessionStorage | null {
 }
 
 function removeInvalidSession(storage: CreationSessionStorage): void {
-  try {
-    storage.removeItem(CREATION_SESSION_STORAGE_KEY);
-  } catch {
-    // A blocked storage API is equivalent to having no recoverable session.
-  }
+  removeStorage(CREATION_SESSION_STORAGE_KEY, storage);
 }
 
 export function readCreationSession(
@@ -110,12 +112,7 @@ export function readCreationSession(
     return null;
   }
 
-  let serialized: string | null;
-  try {
-    serialized = storage.getItem(CREATION_SESSION_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  const serialized = readStorage(CREATION_SESSION_STORAGE_KEY, storage);
   if (!serialized) {
     return null;
   }
@@ -140,11 +137,11 @@ export function writeCreationSession(
   if (!storage) {
     return;
   }
-  try {
-    storage.setItem(CREATION_SESSION_STORAGE_KEY, JSON.stringify(session));
-  } catch {
-    // Draft creation must remain usable even if persistence is unavailable.
-  }
+  writeStorage(
+    CREATION_SESSION_STORAGE_KEY,
+    JSON.stringify(session),
+    storage
+  );
 }
 
 export function clearCreationSession(

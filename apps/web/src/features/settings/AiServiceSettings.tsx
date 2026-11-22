@@ -1,5 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 
+import {
+  getApiData,
+  putApiData
+} from "../../lib/api/client.js";
+
 interface BackendAiConfig {
   provider: "deepseek";
   baseUrl: string;
@@ -24,17 +29,13 @@ export function AiServiceSettings({
 
   useEffect(() => {
     let active = true;
-    fetchImpl("/v1/assistant/config")
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`配置读取失败（${response.status}）。`);
-        }
-        const payload = (await response.json()) as { data: BackendAiConfig };
+    getApiData<BackendAiConfig>("/v1/assistant/config", { fetchImpl })
+      .then((payload) => {
         if (active) {
-          setConfig(payload.data);
-          setModel(payload.data.model);
+          setConfig(payload);
+          setModel(payload.model);
           setState(
-            payload.data.configured
+            payload.configured
               ? "DeepSeek 已配置"
               : "需要填写 DeepSeek API Key"
           );
@@ -54,33 +55,16 @@ export function AiServiceSettings({
     event.preventDefault();
     setSaving(true);
     try {
-      const response = await fetchImpl("/v1/assistant/config", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
+      const payload = await putApiData<BackendAiConfig>(
+        "/v1/assistant/config",
+        {
           apiKey: apiKey || null,
           model
-        })
-      });
-      if (!response.ok) {
-        let message = `配置保存失败（${response.status}）。`;
-        try {
-          const payload = (await response.json()) as {
-            error?: { message?: string };
-          };
-          if (payload.error?.message?.trim()) {
-            message = payload.error.message;
-          }
-        } catch {
-          // Keep the status-only fallback.
-        }
-        throw new Error(message);
-      }
-      const payload = (await response.json()) as { data: BackendAiConfig };
-      setConfig(payload.data);
-      setModel(payload.data.model);
+        },
+        { fetchImpl }
+      );
+      setConfig(payload);
+      setModel(payload.model);
       setApiKey("");
       setState("DeepSeek 已配置");
     } catch (error) {

@@ -6,6 +6,7 @@ import type {
   SimilarityMatch,
   SimilarityTarget
 } from "./SimilarityDialog";
+import { postApiData } from "../../lib/api/client.js";
 
 export type { SimilarityTarget } from "./SimilarityDialog";
 
@@ -130,29 +131,23 @@ export function useSimilarityCheck(
       target: SimilarityTarget,
       signal: AbortSignal
     ): Promise<SimilarityMatch[]> => {
-      const response = await (fetchImpl ?? globalThis.fetch)("/v1/similarity", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
+      const payload = await postApiData<{
+        matches?: SimilarityMatch[];
+      }>(
+        "/v1/similarity",
+        {
           text: target.text,
           limit: 8
-        }),
-        signal
-      });
-      if (!response.ok) {
-        throw new Error(`相似古句检查失败（${response.status}）。`);
-      }
-      const payload = (await response.json()) as {
-        data?: {
-          matches?: SimilarityMatch[];
-        };
-      };
-      if (!Array.isArray(payload.data?.matches)) {
+        },
+        {
+          ...(fetchImpl ? { fetchImpl } : {}),
+          signal
+        }
+      );
+      if (!Array.isArray(payload.matches)) {
         throw new Error("相似古句结果格式不正确。");
       }
-      return payload.data.matches;
+      return payload.matches;
     },
     [fetchImpl]
   );

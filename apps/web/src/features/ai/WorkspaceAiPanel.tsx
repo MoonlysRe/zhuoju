@@ -6,6 +6,11 @@ import type {
   TextRange
 } from "@zhuoju/poetry-core";
 
+import {
+  ApiRequestError,
+  getApiData,
+  postApiData
+} from "../../lib/api/client.js";
 import { LineSourceInspector } from "../editor/LineSourceInspector.js";
 import { getGlobalAnalysisState } from "../editor/contextSync.js";
 import { humanizeAiErrorMessage } from "./aiErrorMessages.js";
@@ -326,24 +331,18 @@ export function WorkspaceAiPanel({
     const controller = new AbortController();
     setConfigurationState("checking");
     setConfiguredModel(null);
-    fetchImpl("/v1/assistant/config", {
-      headers: { Accept: "application/json" },
+    getApiData<{
+      configured?: boolean;
+      model?: string;
+    }>("/v1/assistant/config", {
+      fetchImpl,
       signal: controller.signal
     })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error("配置状态不可用");
-        }
-        const payload = (await response.json()) as {
-          data?: {
-            configured?: boolean;
-            model?: string;
-          };
-        };
-        const configured = payload.data?.configured === true;
+      .then((payload) => {
+        const configured = payload.configured === true;
         const model =
-          typeof payload.data?.model === "string"
-            ? payload.data.model.trim()
+          typeof payload.model === "string"
+            ? payload.model.trim()
             : "";
         if (configured && !model) {
           throw new Error("配置状态缺少模型");
@@ -373,36 +372,26 @@ export function WorkspaceAiPanel({
     signal: AbortSignal,
     fallbackFields: Set<CompatibilityField> = new Set(compatibilityFields)
   ): Promise<T> {
-    const response = await fetchImpl(path, {
-      method: "POST",
-      signal,
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(body)
-    });
-    if (!response.ok) {
-      let message = `AI 请求失败（${response.status}）。`;
-      let payload: {
-        error?: {
-          message?: string;
-        };
-      } = {};
-      try {
-        payload = (await response.json()) as typeof payload;
-        if (payload.error?.message?.trim()) {
-          message = humanizeAiErrorMessage(payload.error.message);
-        }
-      } catch {
-        // Non-JSON errors keep the status-only fallback.
+    try {
+      const data = await postApiData<T>(path, body, { fetchImpl, signal });
+      if ("creationContext" in body) {
+        setContextCompatibilityNotice(false);
+      }
+      if ("avoidRoutes" in body) {
+        setAvoidRoutesCompatibilityNotice(false);
+      }
+      return data;
+    } catch (error) {
+      if (!(error instanceof ApiRequestError)) {
+        throw error;
       }
       const rejectedField =
-        response.status === 422
+        error.status === 422
           ? compatibilityFields.find(
               (field) =>
                 fallbackFields.has(field) &&
                 field in body &&
-                JSON.stringify(payload).includes(field)
+                JSON.stringify(error.rawPayload).includes(field)
             )
           : undefined;
       if (rejectedField) {
@@ -417,16 +406,8 @@ export function WorkspaceAiPanel({
         remainingFallbacks.delete(rejectedField);
         return request(path, legacyBody, signal, remainingFallbacks);
       }
-      throw new Error(message);
+      throw new Error(humanizeAiErrorMessage(error.message), { cause: error });
     }
-    if ("creationContext" in body) {
-      setContextCompatibilityNotice(false);
-    }
-    if ("avoidRoutes" in body) {
-      setAvoidRoutesCompatibilityNotice(false);
-    }
-    const payload = (await response.json()) as { data: T };
-    return payload.data;
   }
 
   async function runAction(

@@ -4,8 +4,9 @@ import type {
 } from "@zhuoju/poetry-core";
 
 import type { SearchMaterial } from "../../workers/search.types.js";
+import { STORAGE_KEYS } from "../../lib/storage/browserStorage.js";
 
-export const LAST_PROJECT_ID_KEY = "zhuoju.lastProjectId";
+export const LAST_PROJECT_ID_KEY = STORAGE_KEYS.lastProjectId;
 
 export function addLibraryMaterialToProject(
   project: PoemProject,

@@ -1,5 +1,24 @@
 # 琢句 V0.2 测试报告
 
+## 2026-11-22 轻量诗词目录（P1-A）
+
+- 目标：把随站点发布的诗词目录从 278,604,551 字节压到 50 MiB 以内，记录集与来源不变。
+- 做法：新增列式编码 `materials-columns-v1`（来源/诗级元数据/句键唯一化），
+  构建脚本与迁移脚本共用 `scripts/poetry_catalog.py` 单一编码器；
+  Web 侧新增 `lib/data/materialColumns.ts` 展开，旧 `records` 载荷继续兼容。
+- 结果：目录 278,604,551 → **49,756,197 字节（47.5 MiB）**；分片包 558,077,342 →
+  329,228,988 字节；站点 `dist` 627 MB → **316 MB**；同时删除两个 legacy 单文件包
+  目录（各约 47 MB）。
+- 正确性：解码结果与 113 个诗词分片逐字段比对 2,002 条（含首尾），全部一致；
+  `pnpm typecheck`、`pnpm lint`、`pnpm build` 通过。
+- 自动化：`pnpm verify` 退出码 `0`；Web 61 个文件/336 通过；Python 160 通过 + 3 跳过；
+  Playwright 27/27；本地搜索 P95 3.00 ms。
+- 新测试：Web `materialColumns.test.ts`（11 条：展开、空格回退、列长/下标/等级校验）；
+  Python `test_poetry_catalog.py`（9 条）与 `test_slim_poetry_catalog.py`（5 条：就地重建、
+  幂等、dry-run、缺目录、非数组）。
+- 设计文档：`docs/superpowers/specs/2026-11-22-lightweight-poetry-catalog-design.md`。
+- 未完成：服务端本地相似回退（P1-B）仍需紧凑索引或 PostgreSQL；本轮未改 `/v1/similarity`。
+
 ## 2026-11-22 内测可用性收口（架构治理轮）
 
 本轮目标不是加功能，而是让闸门重新真实全绿：修复扩充资料库那一轮遗留的"文档说通过、工作树其实红"的状态。

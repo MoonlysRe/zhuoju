@@ -1,6 +1,14 @@
 import type { SearchMaterial } from "../../workers/search.types.js";
 import type { DataPackManifest } from "./dataPackService.js";
 import {
+  expandColumnarMaterials,
+  isColumnarMaterials
+} from "./materialColumns.js";
+import {
+  parsePackManifest,
+  type PackManifestV2
+} from "./packProtocol.js";
+import {
   STORAGE_KEYS,
   readStorage
 } from "../storage/browserStorage.js";
@@ -13,6 +21,7 @@ interface LoadMaterialPackOptions {
 
 export interface LoadedMaterialPack {
   version: string;
+  format: "legacy-single-file" | "sharded-v1";
   materials: SearchMaterial[];
   availability: RuntimeAvailability;
   requestedVersion?: string | undefined;
@@ -77,10 +86,26 @@ function isSearchMaterial(value: unknown): value is SearchMaterial {
 }
 
 function parseMaterialPayload(payload: unknown): SearchMaterial[] {
-  if (!Array.isArray(payload)) {
+  if (isColumnarMaterials(payload)) {
+    const materials = expandColumnarMaterials(payload).filter(isSearchMaterial);
+    if (materials.length === 0) {
+      throw new Error("本地资料包中没有可检索材料。");
+    }
+    return materials;
+  }
+  const records =
+    Array.isArray(payload) ||
+    (payload &&
+      typeof payload === "object" &&
+      Array.isArray((payload as { records?: unknown }).records))
+      ? Array.isArray(payload)
+        ? payload
+        : (payload as { records: unknown[] }).records
+      : null;
+  if (!records) {
     throw new Error("本地资料格式不正确。");
   }
-  const materials = payload.filter(isSearchMaterial);
+  const materials = records.filter(isSearchMaterial);
   if (materials.length === 0) {
     throw new Error("本地资料包中没有可检索材料。");
   }
@@ -94,6 +119,21 @@ async function loadCachedMaterials(
     if (!version || typeof caches === "undefined") {
       return null;
     }
+    const sharded = await caches.match(
+      `/data-packs/${version}/catalogs/poetry.json`
+    );
+    if (sharded?.ok) {
+      return {
+        version,
+        format: "sharded-v1",
+        materials: parseMaterialPayload(await sharded.json()),
+        availability: {
+          kind: "installed",
+          version,
+          offlineReady: true
+        }
+      };
+    }
     const cached = await caches.match(
       `/data-packs/${version}/materials.json`
     );
@@ -102,6 +142,7 @@ async function loadCachedMaterials(
     }
     return {
       version,
+      format: "legacy-single-file",
       materials: parseMaterialPayload(await cached.json()),
       availability: {
         kind: "installed",
@@ -153,6 +194,7 @@ export async function loadBundledMaterials(
       const payload = (await response.json()) as unknown;
       return {
         version: preferredVersion,
+        format: "legacy-single-file",
         materials: parseMaterialPayload(payload),
         availability: {
           kind: "bundled",
@@ -183,7 +225,14 @@ export async function loadBundledMaterials(
     throw new Error(`本地资料清单不可用（${manifestResponse.status}）。`);
   }
   const manifest = (await manifestResponse.json()) as DataPackManifest;
-  const materialFile = manifest.files.find(
+  const parsedManifest = parsePackManifest(manifest);
+  if (parsedManifest.format === "sharded-v1") {
+    return loadShardedMaterials(parsedManifest, fetchImpl, {
+      ...(preferredVersion ? { requestedVersion: preferredVersion } : {}),
+      ...(fallbackReason ? { fallbackReason } : {})
+    });
+  }
+  const materialFile = parsedManifest.files.find(
     (file) => file.path === "materials.json"
   );
   if (!materialFile) {
@@ -191,7 +240,7 @@ export async function loadBundledMaterials(
   }
 
   const response = await fetchImpl(
-    `/data-packs/${manifest.version}/${materialFile.path}`,
+    `/data-packs/${parsedManifest.version}/${materialFile.path}`,
     { headers: { Accept: "application/json" } }
   );
   if (!response.ok) {
@@ -199,7 +248,8 @@ export async function loadBundledMaterials(
   }
   const payload = (await response.json()) as unknown;
   return {
-    version: manifest.version,
+    version: parsedManifest.version,
+    format: "legacy-single-file",
     materials: parseMaterialPayload(payload),
     availability: {
       kind: "bundled",
@@ -208,5 +258,39 @@ export async function loadBundledMaterials(
     },
     ...(preferredVersion ? { requestedVersion: preferredVersion } : {}),
     ...(fallbackReason ? { fallbackReason } : {})
+  };
+}
+
+async function loadShardedMaterials(
+  manifest: PackManifestV2,
+  fetchImpl: typeof fetch,
+  metadata: {
+    requestedVersion?: string;
+    fallbackReason?: string;
+  }
+): Promise<LoadedMaterialPack> {
+  const poetryCatalog = manifest.catalogs.find(
+    (catalog) => catalog.kind === "poetry"
+  );
+  if (!poetryCatalog) {
+    throw new Error("分片数据包缺少诗词目录。");
+  }
+  const response = await fetchImpl(
+    `/data-packs/${manifest.version}/${poetryCatalog.path}`,
+    { headers: { Accept: "application/json" } }
+  );
+  if (!response.ok) {
+    throw new Error(`诗词目录读取失败（${response.status}）。`);
+  }
+  return {
+    version: manifest.version,
+    format: "sharded-v1",
+    materials: parseMaterialPayload(await response.json()),
+    availability: {
+      kind: "bundled",
+      version: manifest.version,
+      offlineReady: false
+    },
+    ...metadata
   };
 }

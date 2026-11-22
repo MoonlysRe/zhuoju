@@ -32,3 +32,5 @@
 - 名存实亡能力：一律明确标记移除并登记在 `known-limitations.md`，不保留空壳接口冒充可用。
 - 契约变更三件套：接口或数据格式改动必须同时更新 schema、Web 适配、API 适配与契约测试，否则视为未完成。
 - 事实源边界：架构结论进 `docs/architecture/`，冻结决策进本文件，任务状态只认 `execution-status.md`，限制只认 `known-limitations.md`；不新增平行状态文档。
+- 诗词目录编码：唯一编码为 `materials-columns-v1`（来源、诗级元数据、句键唯一化，列式存储）；
+  `{"records": [...]}` 旧载荷只保留读取兼容，不再生成。

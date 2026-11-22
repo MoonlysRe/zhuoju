@@ -120,3 +120,15 @@
   入口 JS 461.69kB，工作台 chunk 338.66kB。
 - 残余关键项：轻量诗词目录（约 266 MiB 重复）与服务端本地相似回退的恢复，
   是下一阶段第一优先；其次才是 PostgreSQL、云部署与外部用户测试。
+
+## 轻量诗词目录（P1-A，2026-11-22）
+
+- 状态：`PASS`（本地范围）。
+- 目录编码 `materials-columns-v1` 落地：来源、诗级元数据、句键唯一化，列式存储。
+- 体积：诗词目录 278,604,551 → 49,756,197 字节；分片包 558,077,342 → 329,228,988；
+  站点 `dist` 627 MB → 316 MB（另删除两个 legacy 单文件包目录各约 47 MB）。
+- 单一编码器 `scripts/poetry_catalog.py`，构建 `build_sharded_pack.py` 与迁移
+  `slim_poetry_catalog.py` 共用；Web 展开在 `lib/data/materialColumns.ts`。
+- 证据：`pnpm verify` 退出码 `0`；Playwright 27/27；Web 61 文件/336；Python 160 + 3 跳过；
+  解码与分片逐字段比对 2,002 条一致。
+- 未完成：服务端本地相似回退（P1-B，需紧凑索引或 PostgreSQL）。

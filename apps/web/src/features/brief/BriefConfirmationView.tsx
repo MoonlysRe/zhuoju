@@ -2,7 +2,7 @@ import { BriefEditor } from "./BriefEditor.js";
 import { CreationContextPanel } from "./CreationContextPanel.js";
 import { DraftImportPreview } from "./DraftImportPreview.js";
 import { SkillSelector } from "./SkillSelector.js";
-import { formSuggestionLabels } from "./creationComposerModel.js";
+import { formSuggestionLabels, formSuggestionPrimaryAction } from "./creationComposerModel.js";
 import type { CreationComposerController } from "./useCreationComposer.js";
 
 interface BriefConfirmationViewProps {
@@ -28,6 +28,7 @@ export function BriefConfirmationView({
     briefAiNotice,
     chooseSkill,
     updateBrief,
+    refreshCreationContext,
     chooseForm,
     createProject,
     returnToEdit,
@@ -37,6 +38,24 @@ export function BriefConfirmationView({
 
   if (!brief) {
     return null;
+  }
+
+  const contextNeedsRefresh = creationContext?.derivedStale === true;
+  const suggestedForm = form ? null : suggestion?.form ?? null;
+  const suggestedFormAction = suggestedForm
+    ? formSuggestionPrimaryAction(suggestedForm)
+    : null;
+
+  function handlePrimaryAction(): void {
+    if (contextNeedsRefresh) {
+      void refreshCreationContext();
+      return;
+    }
+    if (!form && suggestedForm) {
+      chooseForm(suggestedForm);
+      return;
+    }
+    void createProject();
   }
 
   return (
@@ -59,7 +78,9 @@ export function BriefConfirmationView({
         <CreationContextPanel
           context={creationContext}
           onAnswerQuestion={answerCreationQuestion}
+          onReevaluate={() => void refreshCreationContext()}
           onSelectDirection={selectCreationDirection}
+          reevaluating={briefAiLoading}
         />
       ) : null}
 
@@ -77,13 +98,7 @@ export function BriefConfirmationView({
         <div className="suggestion-box" role="status">
           <p>{suggestion.reason}</p>
           {suggestion.form ? (
-            <button
-              className="secondary-action"
-              onClick={() => chooseForm(suggestion.form)}
-              type="button"
-            >
-              {formSuggestionLabels[suggestion.form]}
-            </button>
+            <small>建议诗体：{formSuggestionLabels[suggestion.form].slice(2, -2)}</small>
           ) : null}
         </div>
       ) : null}
@@ -122,19 +137,38 @@ export function BriefConfirmationView({
           className="primary-action button-reset"
           disabled={
             creating ||
-            (includeDraftLines && Boolean(importPlan?.lines.length) && !form)
+            briefAiLoading ||
+            (includeDraftLines &&
+              Boolean(importPlan?.lines.length) &&
+              !form &&
+              !suggestedForm)
           }
-          onClick={() => void createProject()}
+          onClick={handlePrimaryAction}
           type="button"
         >
           {creating
             ? "正在创建本地草稿…"
-            : form
+            : contextNeedsRefresh
+              ? briefAiLoading
+                ? "正在重新推演…"
+                : "先重新推演方向"
+              : form
               ? "确认并进入工作台"
+              : suggestedFormAction
+                ? suggestedFormAction
               : includeDraftLines && Boolean(importPlan?.lines.length)
                 ? "保存简报并选择诗体"
                 : "进入无诗体草稿"}
         </button>
+        {!form && suggestedForm && !contextNeedsRefresh ? (
+          <button
+            className="secondary-action button-reset"
+            onClick={() => void createProject()}
+            type="button"
+          >
+            进入无诗体草稿
+          </button>
+        ) : null}
         <button
           className="secondary-action button-reset"
           onClick={returnToEdit}

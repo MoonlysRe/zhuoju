@@ -22,3 +22,13 @@
 - 部署：腾讯云 Serverless，中国大陆优先。
 - 代码许可：MIT。
 - 首轮发布：邀请制内测，暂不公测。
+
+## 2026-11-22 内测收口与架构治理
+
+- 阶段目标：内测可用性与可验证性优先于新功能。先恢复真实全绿闸门，再谈扩容。
+- 数据包交付格式：唯一交付格式为 `sharded-v1`；`legacy-single-file` 只保留读取兼容，不再生成新的单文件包。
+- 材料清单解析：API 侧只允许通过 `MaterialCorpusRepository` 的 `MaterialPack` 归一化视图读取清单，调用方不得自行判断包格式。
+- 内测启动器：必须 `pnpm build` + `vite preview` 交付生产构建，不得以开发服务器交付；构建失败显式报错。
+- 名存实亡能力：一律明确标记移除并登记在 `known-limitations.md`，不保留空壳接口冒充可用。
+- 契约变更三件套：接口或数据格式改动必须同时更新 schema、Web 适配、API 适配与契约测试，否则视为未完成。
+- 事实源边界：架构结论进 `docs/architecture/`，冻结决策进本文件，任务状态只认 `execution-status.md`，限制只认 `known-limitations.md`；不新增平行状态文档。

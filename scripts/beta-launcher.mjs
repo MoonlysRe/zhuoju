@@ -47,9 +47,20 @@ export function buildLaunchPlan(projectRoot = defaultProjectRoot) {
       "--no-access-log"
     ],
     apiCwd: projectRoot,
+    buildCommand: process.platform === "win32" ? (process.env.ComSpec ?? "cmd.exe") : "pnpm",
+    // cmd.exe parses one command string; no shell:true means Node never
+    // re-joins arguments, so a project path containing spaces cannot break it.
+    buildArgs:
+      process.platform === "win32"
+        ? ["/d", "/s", "/c", "pnpm build"]
+        : ["build"],
+    buildCwd: projectRoot,
     viteEntry,
-    viteArgs: [
+    // The beta build is served as a production bundle so the Service Worker,
+    // the offline precache manifest and route chunks are the ones under test.
+    webArgs: [
       viteEntry,
+      "preview",
       "--host",
       "127.0.0.1",
       "--port",
@@ -177,6 +188,35 @@ function validatePrerequisites(plan) {
   }
 }
 
+export function buildProductionBundle(plan) {
+  return new Promise((resolveBuild, rejectBuild) => {
+    const child = spawn(plan.buildCommand, plan.buildArgs, {
+      cwd: plan.buildCwd,
+      env: process.env,
+      stdio: "inherit",
+      windowsHide: true
+    });
+    child.once("error", (error) => {
+      rejectBuild(
+        new Error(
+          `无法执行前端构建（${errorSummary(error)}）。请在项目根目录手动运行 pnpm build。`
+        )
+      );
+    });
+    child.once("exit", (code) => {
+      if (code === 0) {
+        resolveBuild();
+        return;
+      }
+      rejectBuild(
+        new Error(
+          `前端构建失败（退出码 ${String(code)}）。请在项目根目录运行 pnpm build 查看完整错误。`
+        )
+      );
+    });
+  });
+}
+
 export async function runBetaLauncher() {
   const plan = buildLaunchPlan();
   validatePrerequisites(plan);
@@ -197,6 +237,9 @@ export async function runBetaLauncher() {
     );
   }
 
+  console.log("正在构建内测版前端（首次或代码变动后需要一点时间）……");
+  await buildProductionBundle(plan);
+
   console.log("正在启动琢句内测版，请稍候……");
   const children = [
     launchChild({
@@ -208,7 +251,7 @@ export async function runBetaLauncher() {
     launchChild({
       label: "Web",
       command: process.execPath,
-      args: plan.viteArgs,
+      args: plan.webArgs,
       cwd: plan.webCwd
     })
   ];

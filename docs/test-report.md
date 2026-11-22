@@ -1,5 +1,27 @@
 # 琢句 V0.2 测试报告
 
+## 2026-11-22 内测可用性收口（架构治理轮）
+
+本轮目标不是加功能，而是让闸门重新真实全绿：修复扩充资料库那一轮遗留的"文档说通过、工作树其实红"的状态。
+
+- `pnpm verify`：退出码 `0`，末行 `Full verification passed.`。
+- lint / typecheck / 生产构建：通过；入口 JS 461.69kB（gzip 143.96kB），工作台 chunk 338.66kB。
+- vendor：9 个文件、58 通过；Poetry core：7 个文件、58 通过；Web：60 个文件、325 通过。
+- API 与数据脚本：146 通过、3 个 PostgreSQL 集成测试按原因跳过、1 条 Starlette 弃用警告。
+- Playwright：27/27 通过；本地搜索 P95 3.09ms（10,000 条 fixture，50 次查询）。
+- `verify_acceptance.py`：证据有效，结论仍为 `BLOCKED_EXTERNAL`。
+
+本轮修复的**真实回归**（不是文档漂移）：
+
+1. `MaterialCorpusRepository` 只认 legacy 单文件清单，读不懂 `sharded-v1`，导致 `/v1/data/manifest` 谎报不可用、服务端本地相似回退取不到材料路径。现在两套格式统一归一化为 `MaterialPack`，契约测试覆盖双格式、缺诗词目录与路径越界。
+2. 内测启动器仍跑 `vite` 开发服务器，Service Worker 与离线预缓存不会注册。现在改为 `pnpm build` + `vite preview`，构建失败显式报错。
+
+本轮修复的**证据链断裂**（测试没跟上产品）：
+
+3. 建稿确认页主按钮文案在语境重构后变为"采用七绝建议，继续选择方向"，E2E 仍按旧文案查找 → 18 个用例超时。现在文案由 `formSuggestionPrimaryAction()` 单一来源生成，E2E 直接引用该函数。
+4. 前端资料库的数量与版本断言写死 `90,108` 与 `2026.11.21.2`。现在由 `packExpectations.ts` 从随站点发布的 `latest.json` 推导；重型真实语料改由确定性分片夹具覆盖，重数据体量交给数据管线测试与人工验收。
+5. 上下文侧栏出现三层嵌套 `<details>` 后，`locator("summary")` 命中 3 个元素触发 strict mode 失败。现在外层 `summary` 有独立 `data-testid`。
+
 ## 2026-11-22 V0.2 当前结果
 
 - 分支：`refactor/v0.2-structure`
@@ -70,6 +92,66 @@ Gate A 新增覆盖包括：
 - 8 个未接线文件及其测试删除，8 个未使用运行时依赖移除；遥测移出 0.2。
 - CSS 从 2721 行单文件拆为 9 个顺序明确的基础/页面域文件。
 - 非首页路由懒加载，首次安装后的离线预缓存清单已包含所有 route chunk。
+
+## 2026-11-22 扩充资料库定向结果
+
+用户明确要求本轮不跑全量测试，因此没有运行 `pnpm test`、
+`pnpm verify` 或整套 Playwright。
+
+| 检查 | 结果 |
+| --- | --- |
+| `pnpm typecheck` | 通过；在 vendor 声明文件构建完成后再跑一次确认 |
+| `pnpm lint` | 通过 |
+| `pnpm build` | 通过；Web 生产构建成功 |
+| 诗词/典故/分片/验收 Python 定向测试 | 43 passed |
+| 设置页/DataPackService 定向 Vitest | 18 passed |
+| 典故 UI/缓存加载定向 Vitest | 17 passed |
+| 新增典故与离线 Playwright | 6 passed |
+| `verify_allusions.py --strict` | 360 条，360 verified |
+| sharded manifest check | 通过 |
+| `verify_acceptance.py` | 证据有效，结论仍为 `BLOCKED_EXTERNAL` |
+
+数据结果：
+
+- 562,479 条唯一诗词材料，五言 306,579、七言 255,900。
+- 360 条二级正式典故，314 个不同原典题名。
+- 版本 `2026.11.22`：113 个诗词分片、4 个典故分片，总大小
+  558,077,342 字节。
+- `Werneror/Poetry` 33 个 CSV 与固定 commit 的 Git blob SHA-1 全部一致。
+
+未完成验证：
+
+- 全量 Vitest、全量 pytest、`pnpm verify`、完整 Playwright 与
+  `verify_acceptance.py --require-accepted`。
+- 真实 PostgreSQL、生产部署、10 人外部用户测试。
+- 轻量诗词目录优化；当前目录约 266.0 MiB，与正文分片重复。
+
+### 2026-11-22 真实 Edge 手动体验复测
+
+通过 Codex 浏览器控制在真实 Edge 中完成：
+
+- 诗词精确检索：简体“空山新雨后”能命中繁体底本中的“空山新雨后”。
+- 诗词高频检索：`月` 显示 20 / 5,019，点击“继续加载”后变为 40 / 5,019。
+- 诗句加入草稿、工作台展示、自动保存和刷新持久化正常。
+- 典故列表加载 360 条；展开详情可看到原典引文和古典用例。
+- 典故加入草稿原先会触发项目校验失败。根因是分片目录遗漏
+  `sourceName/sourceUrl/sourceTier/dataVersion`；补充回归测试并修复目录生成后，
+  加入和刷新恢复均通过。
+
+本轮修复并复测：
+
+- 典故列表增加 50 条一页的“继续加载”；实测 50 → 100 条。
+- “查看更多典故”现在自动进入典故页并携带提炼后的主题词，实测进入
+  `/library?tab=allusions&q=花`。
+- 正式数据优先收录“庄周梦蝶”等常用典故，实测可检索、展开并加入草稿。
+- “花朵”写作上下文由 0 条推荐变为 5 条，并展示花、水、雨等匹配原因。
+- 资料库按实际数据量显示来源说明，不再声称没有正式典故。
+- 诗词与典故版本不同时显示可见提示，并分别展示版本号。
+- 详情来源链接改名为“查看数据源记录”，避免把结构化数据记录误称为古籍原页。
+- 设置页已实际下载并启用 `2026.11.22`；资料库刷新后显示 562,479 条诗词、
+  360 条典故，并显示“已安装离线数据包”。
+- 修复分片包离线加载器只识别旧 `materials.json` 的问题；现在会优先从
+  Cache Storage 读取分片诗词目录，不再回退到在线接口。
 
 ## 2026-11-17 历史结论
 
@@ -168,4 +250,4 @@ Gate A 新增覆盖包括：
 - 未许可的 `rococostudio/Allusion_detection` 未进入正式数据锁。
 - 正式来源只允许 `primary` 或 `secondary`；AI 联想与 AI 摘要不得进入正式证据层。
 - `primary` 记录必须有原文、来源名、HTTP(S) URL、核对时间和 64 位小写 SHA-256。
-- 当前正式典故为 0 条，因此不会把空数据或 fixture 冒充发布数据。
+- 2026-11-17 当时正式典故为 0 条，因此不会把空数据或 fixture 冒充发布数据；当前已有 360 条二级 `verified` 典故，人工纸本核验仍为 0 条（见 `docs/data-provenance.md`）。

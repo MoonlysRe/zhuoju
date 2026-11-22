@@ -44,7 +44,7 @@
 - `api/v1/*` 只定义 HTTP 边界。
 - `schemas/*` 定义请求和响应契约。
 - `services/*` 管供应商、检索、相似和材料读取。
-- `MaterialCorpusRepository` 是 manifest 与材料路径的唯一解析入口；路由和本地相似索引共用。
+- `MaterialCorpusRepository` 是 manifest 与材料路径的唯一解析入口，把 `legacy-single-file` 与 `sharded-v1` 统一归一化为 `MaterialPack`；路由、相似回退和未来的索引构建共用同一视图，调用方不得自行判断包格式。
 
 ## 数据流
 
@@ -63,6 +63,15 @@
 ### 离线
 
 `在线构建/安装 → sw-precache manifest → CacheStorage → 断网导航 → route chunk 与 worker 可用`
+
+## 当前架构债（2026-11-22）
+
+| 债 | 影响 | 处置 |
+| --- | --- | --- |
+| 诗词目录 278.6 MB，与正文分片重复 | 首次加载与内存成本最高；服务端本地相似回退无法直接加载 | 生成轻量目录 + 独立检索索引（P1 首项） |
+| 服务端检索是影子实现 | `/v1/search` 无向量路径、`sourceTier` 硬编码、无生产调用者 | 内测期标记移除；接 PostgreSQL 时重写 |
+| AI 契约缺项目级字段 | `/v1/assist/*` 无 `projectId`，无法做项目级约束或来源忽略 | 与检索一起在服务端重做 |
+| 闸门依赖人的自觉 | 允许“按要求不跑全量测试”，文档与工作树会漂移 | 状态变更必须以 `pnpm verify` 全绿为前置 |
 
 ## 修改规则
 

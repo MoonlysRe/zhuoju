@@ -2,54 +2,191 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+LEGACY_FORMAT = "legacy-single-file"
+SHARDED_FORMAT = "sharded-v1"
+SUPPORTED_FORMATS = (LEGACY_FORMAT, SHARDED_FORMAT)
+
+POETRY_KIND = "poetry"
+ALLUSION_KIND = "allusions"
+
+_VERSION_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_LEGACY_MATERIAL_FILE = "materials.json"
 
 
 class MaterialCorpusError(RuntimeError):
     pass
 
 
+@dataclass(frozen=True)
+class MaterialPack:
+    """Normalized view over a material manifest, whichever format it uses."""
+
+    version: str
+    format: str
+    total_size: int
+    poetry_path: str
+    poetry_record_count: int | None
+    allusion_path: str | None
+    allusion_record_count: int
+
+
+def _read_json(path: Path, label: str) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise MaterialCorpusError(f"{label} is unavailable") from error
+
+
+def _checked_relative(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise MaterialCorpusError(f"{label} is missing a path")
+    candidate = Path(value)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise MaterialCorpusError(f"{label} path must stay inside the pack")
+    return candidate.as_posix()
+
+
+def _record_count(value: Any, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise MaterialCorpusError(f"{label} has an invalid record count")
+    return value
+
+
+def _total_size(manifest: dict[str, Any]) -> int:
+    try:
+        return int(manifest.get("totalSize", 0))
+    except (TypeError, ValueError) as error:
+        raise MaterialCorpusError("material manifest has an invalid size") from error
+
+
+def _catalog(catalogs: list[Any], kind: str) -> dict[str, Any] | None:
+    for catalog in catalogs:
+        if isinstance(catalog, dict) and catalog.get("kind") == kind:
+            return catalog
+    return None
+
+
 class MaterialCorpusRepository:
+    """Single parsing layer for material packs.
+
+    The pack manifest is the only contract: the legacy single-file manifest and
+    the sharded manifest are both normalized into :class:`MaterialPack`, so
+    callers never branch on the on-disk format themselves.
+    """
+
     def __init__(self, manifest_path: Path) -> None:
         self.manifest_path = manifest_path
 
     def get_manifest(self) -> dict[str, Any]:
-        try:
-            payload = json.loads(self.manifest_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise MaterialCorpusError("material manifest is unavailable") from error
+        payload = _read_json(self.manifest_path, "material manifest")
         if not isinstance(payload, dict):
             raise MaterialCorpusError("material manifest must be an object")
         version = payload.get("version")
-        files = payload.get("files")
-        if (
-            not isinstance(version, str)
-            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", version)
-        ):
+        if not isinstance(version, str) or not _VERSION_PATTERN.fullmatch(version):
             raise MaterialCorpusError("material manifest is missing a version")
-        if not isinstance(files, list):
-            raise MaterialCorpusError("material manifest is missing files")
-        material_files = [
-            file
-            for file in files
-            if isinstance(file, dict) and file.get("path") == "materials.json"
-        ]
-        if not material_files:
-            raise MaterialCorpusError("material manifest is missing materials.json")
         return payload
 
-    def get_material_path(self) -> Path:
+    def get_pack(self) -> MaterialPack:
         manifest = self.get_manifest()
-        return self.manifest_path.parent / str(manifest["version"]) / "materials.json"
+        version = str(manifest["version"])
+        raw_format = manifest.get("format")
+        if raw_format is None:
+            raw_format = (
+                LEGACY_FORMAT if isinstance(manifest.get("files"), list) else None
+            )
+        if raw_format not in SUPPORTED_FORMATS:
+            raise MaterialCorpusError(
+                f"material manifest format {raw_format!r} is not supported"
+            )
+        total_size = _total_size(manifest)
+        if raw_format == SHARDED_FORMAT:
+            return self._sharded_pack(manifest, version, total_size)
+        return self._legacy_pack(manifest, version, total_size)
+
+    def _legacy_pack(
+        self,
+        manifest: dict[str, Any],
+        version: str,
+        total_size: int,
+    ) -> MaterialPack:
+        files = manifest.get("files")
+        if not isinstance(files, list):
+            raise MaterialCorpusError("material manifest is missing files")
+        if not any(
+            isinstance(file, dict) and file.get("path") == _LEGACY_MATERIAL_FILE
+            for file in files
+        ):
+            raise MaterialCorpusError(
+                "material manifest is missing materials.json"
+            )
+        return MaterialPack(
+            version=version,
+            format=LEGACY_FORMAT,
+            total_size=total_size,
+            poetry_path=_checked_relative(
+                f"{version}/{_LEGACY_MATERIAL_FILE}",
+                "material content",
+            ),
+            # The legacy single-file manifest does not declare a record
+            # count, so report "unknown" instead of claiming zero records.
+            poetry_record_count=None,
+            allusion_path=None,
+            allusion_record_count=0,
+        )
+
+    def _sharded_pack(
+        self,
+        manifest: dict[str, Any],
+        version: str,
+        total_size: int,
+    ) -> MaterialPack:
+        catalogs = manifest.get("catalogs")
+        if not isinstance(catalogs, list):
+            raise MaterialCorpusError("material manifest is missing catalogs")
+        poetry = _catalog(catalogs, POETRY_KIND)
+        if poetry is None:
+            raise MaterialCorpusError("material manifest is missing a poetry catalog")
+        allusions = _catalog(catalogs, ALLUSION_KIND)
+        return MaterialPack(
+            version=version,
+            format=SHARDED_FORMAT,
+            total_size=total_size,
+            poetry_path=_checked_relative(poetry.get("path"), "poetry catalog"),
+            poetry_record_count=_record_count(
+                poetry.get("recordCount"),
+                "poetry catalog",
+            ),
+            allusion_path=(
+                _checked_relative(allusions.get("path"), "allusion catalog")
+                if allusions is not None
+                else None
+            ),
+            allusion_record_count=(
+                _record_count(allusions.get("recordCount"), "allusion catalog")
+                if allusions is not None
+                else 0
+            ),
+        )
+
+    def get_material_path(self) -> Path:
+        return self.manifest_path.parent / self.get_pack().poetry_path
+
+    def get_allusion_path(self) -> Path | None:
+        pack = self.get_pack()
+        if pack.allusion_path is None:
+            return None
+        return self.manifest_path.parent / pack.allusion_path
 
     def load_materials(self) -> list[dict[str, Any]]:
         path = self.get_material_path()
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise MaterialCorpusError("material content is unavailable") from error
+        payload = _read_json(path, "material content")
+        if isinstance(payload, dict):
+            payload = payload.get("records")
         if not isinstance(payload, list) or not all(
             isinstance(item, dict) for item in payload
         ):
@@ -57,22 +194,28 @@ class MaterialCorpusRepository:
         return payload
 
     def public_summary(self) -> dict[str, Any]:
-        manifest = self.get_manifest()
-        try:
-            total_size = int(manifest.get("totalSize", 0))
-        except (TypeError, ValueError) as error:
-            raise MaterialCorpusError("material manifest has an invalid size") from error
+        pack = self.get_pack()
+        if pack.format == SHARDED_FORMAT:
+            reason = (
+                "Bundled public-domain poetry corpus and verified secondary "
+                "allusions are available; primary-source verification and "
+                "PostgreSQL retrieval remain external."
+            )
+        else:
+            reason = (
+                "Bundled public-domain poetry corpus is available; "
+                "verified allusion curation remains external."
+            )
         return {
             "available": True,
             "status": "LOCAL_BETA",
-            "version": str(manifest["version"]),
-            "totalSize": total_size,
-            "materialsPath": "materials.json",
-            "verifiedAllusionCount": 0,
-            "reason": (
-                "Bundled public-domain poetry corpus is available; "
-                "verified allusion curation remains external."
-            ),
+            "version": pack.version,
+            "format": pack.format,
+            "totalSize": pack.total_size,
+            "materialsPath": pack.poetry_path,
+            "materialRecordCount": pack.poetry_record_count,
+            "verifiedAllusionCount": pack.allusion_record_count,
+            "reason": reason,
         }
 
 

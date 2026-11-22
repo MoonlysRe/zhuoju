@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
   buildLaunchPlan,
+  buildProductionBundle,
   formatLauncherFailure,
   waitForEndpoint
 } from "./beta-launcher.mjs";
@@ -18,6 +22,50 @@ test("builds a local-only launch plan for the web app and API", () => {
     plan.viteEntry,
     /apps[\\/]web[\\/]node_modules[\\/]vite[\\/]bin[\\/]vite\.js$/i
   );
+});
+
+test("serves the production bundle so the offline shell is the one under test", () => {
+  const plan = buildLaunchPlan("C:\\zhuoju");
+
+  assert.ok(
+    plan.buildArgs.join(" ").includes("build"),
+    "the launcher must rebuild the bundle before serving it"
+  );
+  assert.ok(
+    plan.webArgs.includes("preview"),
+    "the beta launcher must run vite preview instead of the dev server"
+  );
+  assert.equal(plan.webArgs[0], plan.viteEntry);
+});
+
+async function writeExitScript(exitCode) {
+  const directory = await mkdtemp(join(tmpdir(), "zhuoju-launcher-"));
+  const script = join(directory, "exit.mjs");
+  await writeFile(script, `process.exit(${String(exitCode)});`, "utf8");
+  return script;
+}
+
+test("rejects when the production build fails", async () => {
+  const script = await writeExitScript(7);
+
+  await assert.rejects(
+    buildProductionBundle({
+      buildCommand: process.execPath,
+      buildArgs: [script],
+      buildCwd: process.cwd()
+    }),
+    /前端构建失败/
+  );
+});
+
+test("resolves when the production build succeeds", async () => {
+  const script = await writeExitScript(0);
+
+  await buildProductionBundle({
+    buildCommand: process.execPath,
+    buildArgs: [script],
+    buildCwd: process.cwd()
+  });
 });
 
 test("shows the actionable reason when the launcher cannot start", () => {

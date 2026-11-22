@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openAiPanel } from "./testProject";
+import { openAiPanel, qijueFormActionLabel } from "./testProject";
 
 const originalLines = [
   "秋色满江天欲暮",
@@ -85,7 +85,7 @@ test("uses backend DeepSeek candidates and drafts only after explicit actions", 
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(originalLines.join("\n"));
   await page.getByRole("button", { name: "整理为创作简报" }).click();
-  await page.getByRole("button", { name: "采用七绝建议" }).click();
+  await page.getByRole("button", { name: qijueFormActionLabel }).click();
   await page.getByRole("button", { name: "确认并进入工作台" }).click();
   await expect(page.getByRole("heading", { name: "创作工作台" })).toBeVisible();
 

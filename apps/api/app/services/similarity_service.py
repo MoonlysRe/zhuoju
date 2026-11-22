@@ -18,6 +18,8 @@ from app.schemas.similarity import (
     SimilaritySource,
 )
 from app.services.material_corpus import (
+    SHARDED_FORMAT,
+    MaterialCorpusError,
     get_default_material_corpus_repository,
 )
 
@@ -78,7 +80,7 @@ class SimilarityService:
         except RuntimeError:
             try:
                 index = self.local_index or load_default_local_similarity_index()
-            except (OSError, ValueError) as local_error:
+            except (OSError, ValueError, MaterialCorpusError) as local_error:
                 raise SimilarityUnavailableError(
                     "Similarity database and local corpus are not configured."
                 ) from local_error
@@ -188,7 +190,14 @@ class LocalPoetrySimilarityIndex:
 
 @lru_cache(maxsize=1)
 def load_default_local_similarity_index() -> LocalPoetrySimilarityIndex:
-    path = get_default_material_corpus_repository().get_material_path()
+    repository = get_default_material_corpus_repository()
+    pack = repository.get_pack()
+    if pack.format == SHARDED_FORMAT:
+        raise SimilarityUnavailableError(
+            "The sharded pack does not yet ship a lightweight poetry index, "
+            "so server-side local similarity is unavailable."
+        )
+    path = repository.get_material_path()
     if not path.is_file():
         raise OSError("local poetry materials are not available")
     return LocalPoetrySimilarityIndex.from_path(path)

@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { poetryLoadedMessage } from "./packExpectations";
+import { stubBundledPack, stubPackMaterials } from "./packFixture";
 import { collectPageErrors, createQijueProject } from "./testProject";
 
 test("loads local poetry materials and keeps web evidence separate", async ({
   page
 }) => {
+  await stubBundledPack(page);
   let deepSeekBody: Record<string, unknown> | null = null;
   let searchKeyHeader: string | undefined;
   await page.route("**/v1/evidence", async (route) => {
@@ -41,10 +44,10 @@ test("loads local poetry materials and keeps web evidence separate", async ({
   await page.getByRole("link", { name: "资料库" }).click();
   await expect(page.getByRole("heading", { name: "资料库" })).toBeVisible();
   await expect(
-    page.getByText("已加载 90,108 条诗词材料。", { exact: true })
+    page.getByText(poetryLoadedMessage(stubPackMaterials.length), { exact: true })
   ).toBeVisible({ timeout: 30_000 });
   await expect(
-    page.getByText("其中不包含人工核验典故", { exact: false })
+    page.getByText("AI 联想不会被冒充为古籍原文", { exact: false })
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "检索本地材料" })).toBeVisible();
   await page.getByLabel("关键词").fill("空山新雨后");
@@ -76,7 +79,7 @@ test("loads local poetry materials and keeps web evidence separate", async ({
   const disclosure = page.getByTestId("workspace-context-disclosure");
   await expect(disclosure).not.toHaveAttribute("open", "");
   await expect(disclosure).toContainText(/· [1-9]\d* 条材料/);
-  await disclosure.locator("summary").click();
+  await page.getByTestId("workspace-context-summary").click();
   await expect(disclosure).toHaveAttribute("open", "");
   await expect(page.getByText("空山新雨后", { exact: true })).toBeVisible();
   await expect(

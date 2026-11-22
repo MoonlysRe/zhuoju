@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
+
+import { qijueFormActionLabel } from "./testProject";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+
+import { prepareAllusionProject } from "./allusionFixture";
+import { expectedPackVersion } from "./packExpectations";
 
 const lines = [
   "秋色满江天欲暮",
@@ -39,7 +44,7 @@ test("installs the shell, reloads offline, edits, searches, and checks meter", a
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(lines.join("\n"));
   await page.getByRole("button", { name: "整理为创作简报" }).click();
-  await page.getByRole("button", { name: "采用七绝建议" }).click();
+  await page.getByRole("button", { name: qijueFormActionLabel }).click();
   await page.getByRole("button", { name: "确认并进入工作台" }).click();
   await expect(page.getByRole("heading", { name: "创作工作台" })).toBeVisible();
   const projectUrl = page.url();
@@ -87,7 +92,7 @@ test("installs the shell, reloads offline, edits, searches, and checks meter", a
     dataVersion: string;
   };
   expect(exportedProject.lines[0]?.text).toBe(lines[0]);
-  expect(exportedProject.dataVersion).toBe("2026.11.21.2");
+  expect(exportedProject.dataVersion).toBe(expectedPackVersion);
 
   await page.goto(projectUrl);
   await expect(page.getByRole("heading", { name: "格律与韵书" })).toBeVisible();
@@ -146,4 +151,32 @@ test("checks, downloads, and activates a governed data-pack update", async ({
 
   await page.getByRole("button", { name: "启用新数据" }).click();
   await expect(page.getByText("当前版本：test-pack-2026.11")).toBeVisible();
+});
+
+test("keeps cached allusion search and details usable offline", async ({
+  page,
+  context
+}) => {
+  await prepareAllusionProject(page);
+  await page.getByRole("link", { name: "资料库" }).click();
+  await page.getByRole("tab", { name: "典故" }).click();
+  await page.getByLabel("检索典故").fill("庄周梦蝶");
+  await page.getByRole("button", { name: "展开详情" }).click();
+  await expect(page.getByText("庄子 · 齐物论", { exact: true })).toBeVisible();
+
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await context.setOffline(true);
+
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { name: "资料库" })).toBeVisible();
+  await page.getByRole("tab", { name: "典故" }).click();
+  await page.getByLabel("检索典故").fill("庄周梦蝶");
+  await expect(page.getByText("有原典", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "展开详情" }).click();
+  await expect(page.getByText("庄子 · 齐物论", { exact: true })).toBeVisible();
 });

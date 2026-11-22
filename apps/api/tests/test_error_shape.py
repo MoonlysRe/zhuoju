@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.main import create_app
+from app.services.material_corpus import get_default_material_corpus_repository
 
 
 @pytest.mark.asyncio
@@ -70,6 +71,7 @@ async def test_structured_request_log_omits_body_and_authorization(
 
 @pytest.mark.asyncio
 async def test_data_manifest_reports_external_block_without_lying() -> None:
+    pack = get_default_material_corpus_repository().get_pack()
     app = create_app()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -78,9 +80,12 @@ async def test_data_manifest_reports_external_block_without_lying() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["schemaVersion"] == 1
-    assert body["data"]["available"] is True
-    assert body["data"]["status"] == "LOCAL_BETA"
-    assert body["data"]["verifiedAllusionCount"] == 0
+    data = body["data"]
+    assert data["available"] is True
+    assert data["status"] == "LOCAL_BETA"
+    assert data["version"] == pack.version
+    assert data["materialRecordCount"] == pack.poetry_record_count
+    assert data["verifiedAllusionCount"] == pack.allusion_record_count
 
 
 @pytest.mark.asyncio

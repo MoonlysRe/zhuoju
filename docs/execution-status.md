@@ -17,7 +17,7 @@
 | 9 | 实现四级锁定、字符区间和集句转化用 | PASS | `2f847ef` | 5 Core provenance tests; 4 lock/badge tests; workspace integration |
 | 10 | 实现整稿导入、诗体映射、改体和改韵 | PASS | `d872990` | 9 focused tests; form/rhyme snapshot previews; workspace controls |
 | 11 | 接入格律、韵书和逐字面板 | PASS | `0c4a8b6` | 10 Core meter tests; browser subentry; `docs/self-acceptance/K1-local-core.md` |
-| 12 | 构建固定语料、首批典故库和离线核心包 | BLOCKED_EXTERNAL | `fbc3753` | 0 formal allusions; strict verifier exits 1; no manifest |
+| 12 | 构建固定语料、首批典故库和离线核心包 | PASS | `working tree` | 562,479 unique poetry lines; 360 verified secondary allusions; 113+4 shards; strict validator and manifest pass |
 | 13 | 实现离线 Web Worker 搜索和资料库 | PASS | `8f6ed2d` | 6 focused tests; worker build; empty-pack state visible |
 | 14 | 实现 PWA 和数据包手动更新 | PASS | `7d27889` | 2 pack tests; offline Playwright E2E; formal pack unavailable |
 | 15 | 实现文本、JSON、关键快照和损坏恢复 | PASS | `f5a8753` | 4 export tests; offline TXT/JSON download E2E |
@@ -83,3 +83,40 @@
 - 初始入口 JS 878.25kB → 491.68kB；工作台成为独立 333.72kB chunk。
 - CSS 2721 行 → 9 个基础/页面域文件，最大 489 行。
 - 残余热点：`useWorkspaceAi` 600 行、`useCreationComposer` 589 行、`WorkspacePage` 572 行；因职责一致，本轮停止机械拆分。
+
+## 扩充资料库与典故应用（2026-11-22）
+
+- 状态：`PASS`（本地数据与应用链路）；最终发布仍为 `BLOCKED_EXTERNAL`。
+- 诗词语料扩展到 562,479 条唯一诗句；五言 306,579、七言 255,900。
+- `Werneror/Poetry` 的 33 个固定 CSV 逐文件通过 Git blob SHA-1 与
+  SHA-256 校验；原始 ZIP 流截断，因此不伪造归档级哈希。
+- 从 MIT 许可的固定 `mapull/chinese-dictionary` 数据提取 360 条
+  `verified` 二级典故，覆盖 314 个原典题名；严格校验通过。
+- 生成版本 `2026.11.22` 分片包：113 个诗词分片、4 个典故分片，
+  558,077,342 字节，manifest 全部文件哈希通过。
+- 设置页支持目录安装与可选完整离线安装、已用/可清理空间，以及被草稿引用
+  版本的保护。
+- 定向 E2E：典故检索/加入/刷新恢复、失败详情降级和缓存离线检索全部通过。
+- 全量测试按用户要求未运行；本轮定向证据见 `docs/test-report.md`。
+- 已知优化项：诗词目录仍包含完整检索字段（约 266.0 MiB），与正文分片重复，
+  尚未达到轻量目录目标。
+
+## 内测可用性收口（2026-11-22 架构治理轮）
+
+- 状态：`PASS`（本地闸门真实全绿）；发布结论仍为 `BLOCKED_EXTERNAL`。
+- 目标：不扩功能，先把"文档说通过、工作树其实红"的状态修正为可验证。
+- 材料清单：`MaterialCorpusRepository` 统一归一化 `legacy-single-file` 与 `sharded-v1`，
+  `/v1/data/manifest` 现在如实报告版本、格式、诗词条数与典故条数；
+  `POST /v1/similarity` 在分片包下明确返回不可用，不再冒充"没有相似句"。
+- 内测启动器：改为 `pnpm build` + `vite preview`，构建失败显式报错；`preview` 补齐
+  `/v1` 与 `/health` 代理，离线壳与 Service Worker 与发布形态一致。
+- 证据链：E2E 建稿文案改为引用 `formSuggestionPrimaryAction()` 单一来源；
+  资料库版本与条数由随站点发布的 `latest.json` 推导；上下文侧栏 `summary` 增加
+  独立测试锚点；重型语料改由确定性分片夹具覆盖。
+- 能力处置：按"明确标记移除"处理空壳能力，见 `docs/known-limitations.md`
+  「内测期明确移除的能力」。
+- 自动化：`pnpm verify` 退出码 `0`；Web 60 文件/325、Core 58、vendor 58、
+  Python 146 通过 + 3 跳过、Playwright 27/27、本地搜索 P95 3.09ms；
+  入口 JS 461.69kB，工作台 chunk 338.66kB。
+- 残余关键项：轻量诗词目录（约 266 MiB 重复）与服务端本地相似回退的恢复，
+  是下一阶段第一优先；其次才是 PostgreSQL、云部署与外部用户测试。

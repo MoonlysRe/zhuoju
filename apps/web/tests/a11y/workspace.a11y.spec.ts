@@ -56,7 +56,7 @@ test("workspace keeps the editor in view at 1440 and 1280 and stacks at 1100", a
   );
   expect(Math.abs(wideContextBox!.y - wideEditorBox!.y)).toBeLessThan(2);
 
-  const summary = disclosure.locator("summary");
+  const summary = page.getByTestId("workspace-context-summary");
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(disclosure).toHaveAttribute("open", "");

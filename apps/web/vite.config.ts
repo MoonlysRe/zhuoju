@@ -46,17 +46,24 @@ function offlinePrecachePlugin(): Plugin {
   };
 }
 
+const apiTarget = process.env.ZHUOJU_API_TARGET ?? "http://127.0.0.1:8000";
+
+const proxy = {
+  "/v1": {
+    target: apiTarget
+  },
+  "/health": {
+    target: apiTarget
+  }
+};
+
 export default defineConfig({
   plugins: [react(), offlinePrecachePlugin()],
   server: {
-    proxy: {
-      "/v1": {
-        target: process.env.ZHUOJU_API_TARGET ?? "http://127.0.0.1:8000"
-      },
-      "/health": {
-        target: process.env.ZHUOJU_API_TARGET ?? "http://127.0.0.1:8000"
-      }
-    }
+    proxy
+  },
+  preview: {
+    proxy
   },
   worker: {
     format: "es"

@@ -2,22 +2,28 @@
 
 ## 发布结论
 
-当前结论为 `BLOCKED_EXTERNAL`。本地产品主流程、自动化测试、可访问性和本地搜索性能已有可复现证据，但下述外部资源和真实用户验证尚未完成。
+当前结论仍为 `BLOCKED_EXTERNAL`。扩充诗词库、360 条正式二级典故和分片包已经
+生成并校验；阻止最终发布的是真实 PostgreSQL、生产部署和外部用户验证等事项。
 
 ## 正式数据
 
-- 公版诗词内测语料：90,108 条，来源为 `palemoky/chinese-poetry` 固定 commit 的 30 个确定性文件子集，加上 24 首教材级核心名篇。
-- 离线 manifest 和 48.5MB 数据包已生成并校验；真实 Edge 已完成检查、下载、哈希校验、手动启用和刷新后加载，所有条目标记为 `secondary` 二手材料。
-- 人工核验典故：0/300。
-- 完整上游归档尚未下载，`data/sources.lock.json` 的 archive SHA-256 仍为 `null`；每个已选文件的 Git blob 与 SHA-256 记录在 `data/manifests/poetry-source-manifest.json`。
-- 资料库不会把公版诗词语料或 AI 联想冒充人工核验典故。
-- 当前不能验收 300 条典故检索和人工核验证据质量；本地版本化数据包下载与启用已通过。
+- 扩充诗词语料：562,479 条唯一诗句，来自 `palemoky/chinese-poetry` 的 30 个
+  固定文件和 `Werneror/Poetry` 的 33 个固定 CSV。
+- 正式典故：360 条，全部为 `verified` 的二级结构化来源，覆盖 314 个原典
+  题名；生成方式为 `machine_extracted_verified`。
+- `Werneror/Poetry` 原始 ZIP 流在中央目录前截断，归档级 SHA-256 仍为
+  `null`；33 个 CSV 均已与固定 commit 的 Git blob SHA-1 完全匹配，逐文件
+  SHA-256 记录在 `data/manifests/werneror-poetry-source-manifest.json`。
+- 分片包版本 `2026.11.22` 已生成并通过 manifest 校验，总大小
+  558,077,342 字节。
+- 360 条典故是合法二级资料库转引，不代表逐条纸本善本核验。
+- 资料库不会把 AI 联想冒充正式典故。
 
 ## PostgreSQL 与检索
 
 - 3 个集成测试因缺少 `TEST_DATABASE_URL` 而跳过。
 - 未验证 PostgreSQL 16 + pgvector + pg_trgm 的真实 schema、混合检索和相似度查询。
-- 无 PostgreSQL 时，相似句检查使用本地 90,108 条诗词的二元词索引过滤与相似度分类；精确命中排在模糊结果之前。
+- 无 PostgreSQL 时，服务端原本用本地二元词索引兜底；分片包（`sharded-v1`）上线后该兜底暂时不可用，`POST /v1/similarity` 会明确返回 503，不会返回空结果冒充“没有相似句”。恢复条件是补一份轻量诗词索引（见“解除阻塞条件”）。
 - 服务端普通检索 P95 `<2s`、HNSW recall 和生产数据库延迟均未测量。
 - 前端另有真实本地语料 E2E；PostgreSQL 命中质量仍未验证。
 
@@ -45,7 +51,7 @@
 
 ## 性能与客户端
 
-- 90,108 条真实公版语料首次加载约 3 秒；本地搜索与全篇相似句检查已在 Edge 实测。10,000 条固定 fixture 搜索 P95 为 3.27ms。
+- 562,479 条真实公版语料的目录文件约 278.6 MB，随站点发布；资料库首次加载与内存占用是当前最重的客户端成本。10,000 条固定 fixture 搜索 P95 为 3.27–3.40 ms。
 - 初始入口 JS 约 491.68kB，工作台 route chunk 约 333.72kB；构建已消除单个 chunk 大于 500kB 的警告。
 - `useWorkspaceAi`、`useCreationComposer` 和 `WorkspacePage` 仍在 500–600 行，但职责已明确分离；后续仅在出现真实新需求时继续拆。
 - 首次安装后的离线重载已在真实 Microsoft Edge 通过；构建体积仍是性能优化项。
@@ -54,8 +60,19 @@
 
 ## 数据包交付
 
-- 本地源码中的 48.5MB `materials.json` 保持版本化不可变路径，并由 manifest 锁定 SHA-256。
-- 正式仓库交付不把 48.5MB 二进制直接加入普通 Git 历史；发布阶段应作为版本化发布资产或对象存储文件交付，仓库只保留 manifest、许可和生成脚本。
+- 新构建的 `materials.json` 为 278,604,540 字节，SHA-256 为
+  `133ca9042dd868db0a5a898f82be483d3a9c51eb408198261807c6866bf45cb2`。
+- 557.9MB 分片包位于 `data/generated/sharded-pack/`，不进入普通 Git
+  历史；发布阶段应作为版本化发布资产或对象存储文件交付。
+- 当前诗词目录仍包含完整可检索材料字段，约 266.0 MiB，与正文分片存在内容
+  重复。初始目录尚未达到设计中的“轻量目录 + 独立检索索引”目标；完整离线
+  分片能力可用，但首次目录加载体积仍需后续优化。
+- 首批 360 条仍以成语词典中的典故性词条为主，尚未覆盖完整的文学典故体系；
+  后续需要继续补充常用人物典、地名典和诗文典。
+- “花”等单字查询仍会命中少量语义较弱的词条，后续需要引入更强的同义/主题
+  相关性排序。
+- 典故详情中的“查看数据源记录”仍指向固定 JSON 数据文件，不是可阅读的古籍
+  页面；来源可追溯，但古籍原页链接仍是后续增强项。
 - 当前工作区文件尚未提交 Git，提交与发布方式需要用户明确授权。
 
 ## 产品边界
@@ -82,11 +99,22 @@
 
 本地闸门命令在 2026-11-17 实测全绿（`pnpm verify` 退出码 0，含 lint / typecheck / 85 JS tests / build / ruff / 86 pytest / 15 Playwright / acceptance），因此上述缺口**不是**「测试跑不过」，而是「测不到或没接线」。
 
+## 内测期明确移除的能力（2026-11-22 收口）
+
+以下能力在清点时确认是空壳或从未接线，内测期不再对外声称可用；需要时先补实现与验收，再重新写入能力清单。
+
+- **服务端混合检索 `POST /v1/search`**：只有 `ILIKE` + `pg_trgm`，`fuse_and_rank` 与向量路径无生产调用者，`degraded` 恒为 `false`，且 `sourceTier` 被硬编码为 `primary`。产品内检索由前端 Web Worker 承担，该端点不参与主链路。
+- **AI 请求的项目级约束**：`/v1/assist/*` 请求体不含 `projectId`，服务端无法做项目级约束或“忽略某来源”。前端已在前置快照中携带上下文，服务端约束列为未交付。
+- **匿名遥测与 `/v1/events`**：前端遥测、隐私开关与事件端点已删除；历史数据库表与迁移保留只为 schema 兼容，没有运行入口。
+- **legacy 单文件数据包交付**：`legacy-single-file` 只保留读取兼容（`MaterialPack` 双格式解析），不再生成新的单文件包；唯一交付格式是 `sharded-v1`。
+- **内测启动器的 dev server 模式**：启动器改为 `pnpm build` + `vite preview`，不再以开发服务器交付，否则 Service Worker 与离线预缓存不会被注册。
+- **BYOK 多供应商搜索**：三 provider 与传输层已于 `8377d65` 随“统一 DeepSeek 官方接口”决策删除，不再重新提供。
+
 ## 解除阻塞条件
 
-1. 批准数据下载预算，固定归档 SHA-256，完成至少 300 条可追溯材料。
-2. 生成并验证 20–50MB 版本化离线包与真实 manifest。
-3. 提供 PostgreSQL 16 + pgvector + pg_trgm，运行全部集成测试。
-4. 提供腾讯云与生产数据库资源，完成线上 smoke test。
-5. 由真实用户完成至少 10 人测试并独立记录 7/10 结果。
-6. 重新运行 `pnpm verify` 与 `verify_acceptance.py --require-accepted`。
+1. 生成轻量诗词目录/索引，消除 266.0 MiB 目录与分片正文的重复，并恢复服务端本地相似回退。
+2. 提供 PostgreSQL 16 + pgvector + pg_trgm，运行全部集成测试。
+3. 提供腾讯云与生产数据库资源，完成线上 smoke test。
+4. 由真实用户完成至少 10 人测试并独立记录 7/10 结果。
+5. 用户明确允许后运行全量测试、`pnpm verify` 与
+   `verify_acceptance.py --require-accepted`。

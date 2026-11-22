@@ -1,6 +1,7 @@
 import type { PoemProject } from "@zhuoju/poetry-core";
 
 import { CreationContextPanel } from "../features/brief/CreationContextPanel.js";
+import type { AllusionRecommendation } from "../features/brief/allusionRecommendations.js";
 import { isDirectStartContext } from "../features/brief/creationContext.js";
 import { getGlobalAnalysisState } from "../features/editor/contextSync.js";
 
@@ -18,6 +19,11 @@ interface WorkspaceContextSidebarProps {
   onOpenChange: (open: boolean) => void;
   onAnswerQuestion: (questionId: string, answer: string) => void;
   onSelectDirection: (directionId: string) => void;
+  allusionRecommendations?: AllusionRecommendation[];
+  onPinAllusion?: (recommendation: AllusionRecommendation) => void;
+  onRejectAllusion?: (recommendation: AllusionRecommendation) => void;
+  onFindMoreAllusions?: () => void;
+  onOpenAi?: () => void;
 }
 
 export function WorkspaceContextSidebar({
@@ -25,7 +31,12 @@ export function WorkspaceContextSidebar({
   open,
   onOpenChange,
   onAnswerQuestion,
-  onSelectDirection
+  onSelectDirection,
+  allusionRecommendations = [],
+  onPinAllusion,
+  onRejectAllusion,
+  onFindMoreAllusions,
+  onOpenAi
 }: WorkspaceContextSidebarProps) {
   if (!project.creationContext) {
     return (
@@ -66,7 +77,7 @@ export function WorkspaceContextSidebar({
       onToggle={(event) => onOpenChange(event.currentTarget.open)}
       open={open}
     >
-      <summary>
+      <summary data-testid="workspace-context-summary">
         <span>
           <h2>{directStart ? "从第一句开始" : "创作上下文"}</h2>
           <small>
@@ -83,12 +94,25 @@ export function WorkspaceContextSidebar({
         </span>
         <span aria-hidden="true">{open ? "收起" : "展开"}</span>
       </summary>
-      <CreationContextPanel
-        context={project.creationContext}
-        interactive
-        onAnswerQuestion={onAnswerQuestion}
-        onSelectDirection={onSelectDirection}
-      />
+      <div
+        className="workspace-context-scroll"
+        data-testid="workspace-context-scroll"
+        tabIndex={0}
+      >
+        <CreationContextPanel
+          context={project.creationContext}
+          interactive
+          allusionRecommendations={allusionRecommendations}
+          onAnswerQuestion={onAnswerQuestion}
+          {...(onFindMoreAllusions
+            ? { onFindMoreAllusions }
+            : {})}
+          {...(onPinAllusion ? { onPinAllusion } : {})}
+          {...(onRejectAllusion ? { onRejectAllusion } : {})}
+          {...(onOpenAi ? { onOpenAi } : {})}
+          onSelectDirection={onSelectDirection}
+        />
+      </div>
     </details>
   );
 }

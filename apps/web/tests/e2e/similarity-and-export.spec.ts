@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createQijueProject } from "./testProject";
+import { createQijueProject, qijueFormActionLabel } from "./testProject";
 
 const lines = [
   "秋色满江天欲暮",
@@ -61,7 +61,7 @@ test("checks similarity only on request and records an exact quotation", async (
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(lines.join("\n"));
   await page.getByRole("button", { name: "整理为创作简报" }).click();
-  await page.getByRole("button", { name: "采用七绝建议" }).click();
+  await page.getByRole("button", { name: qijueFormActionLabel }).click();
   await page.getByRole("button", { name: "确认并进入工作台" }).click();
   await expect(page.getByRole("heading", { name: "创作工作台" })).toBeVisible();
 

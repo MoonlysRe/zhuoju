@@ -11,13 +11,13 @@ API：`http://127.0.0.1:8000`
 
 - vendor：58 通过。
 - Poetry core：55 通过。
-- Web：50 个文件、262 通过。
+- Web：48 个文件、254 通过。
 - Beta launcher：4 通过。
 - API 与数据脚本：109 通过、3 个 PostgreSQL 测试跳过、1 条 Starlette 弃用警告。
 - Playwright：24/24 通过。
 - Lint、typecheck、Ruff、生产构建通过。
-- 主 Web chunk：878.25kB，仍触发大于 500kB 警告。
-- 本地搜索 P95：3.34ms。
+- 初始入口 JS：491.68kB；工作台独立 chunk 333.72kB；不再触发大于 500kB 警告。
+- 本地搜索 P95：3.40ms。
 
 ## 工作台与上下文
 
@@ -39,6 +39,18 @@ API：`http://127.0.0.1:8000`
 - 进入简报、回答“等待与未归”、选择 AI 路线并采用七绝后刷新，确认页恢复到骨架阶段，选择和路线均保留。
 - AI 请求中的中断恢复由单元测试覆盖：恢复为“上次 AI 补充未完成”，不会自动再次请求或显示虚假成功。
 - 成功进入工作台后，返回首页不会再次弹出旧确认页。
+
+## 代码结构重构后的 Edge 回归
+
+- 首页保持同步加载；工作台、资料库、草稿库、设置和只读页按路由加载 chunk。
+- 真实 Edge 完成“种子 → 本地简报 → 无诗体工作台 → 选择七绝 → 写入正文 → 真实 DeepSeek 整体鉴赏”。
+- 整体鉴赏成功后显示正文版本与“全局分析已同步”；继续修改第二句后立即显示“全局分析需要重新生成”。
+- 设置页懒加载成功，未接线的“隐私与匿名统计”入口已消失，离线数据更新仍可操作。
+
+截图：
+
+- `docs/audit/2026-11-22-round/19-settings-no-telemetry.png`
+- `docs/audit/2026-11-22-round/21-workspace-ai-refactor.png`
 
 ## 正文版本与全局理解
 
@@ -76,10 +88,13 @@ API：`http://127.0.0.1:8000`
 - 等待 `navigator.serviceWorker.ready` 且确认 controller 存在，不额外进行在线刷新。
 - 直接切换 offline 后重载，主页标题、导航、输入和 React 交互均可用；控制台 0 errors、0 warnings。
 - 构建生成的 `sw-precache.json` 包含 HTML、JS、CSS、manifest、图标、Service Worker 和 search worker；不包含 48.5MB 数据包。
+- 懒加载后的 Workspace、Library、Settings、Draft Library、Read-only chunk 均进入预缓存清单。
+- 真实 Edge 断网后从首页点击“直接开始写”，成功加载懒加载工作台，控制台 0 errors、0 warnings。
 
 截图：
 
 - `docs/audit/2026-11-22-round/18-offline-home-edge.png`
+- `docs/audit/2026-11-22-round/20-offline-workspace-lazy.png`
 
 ## 暂存数据包恢复
 

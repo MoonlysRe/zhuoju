@@ -45,8 +45,9 @@
 
 ## 性能与客户端
 
-- 90,108 条真实公版语料首次加载约 3 秒；本地搜索与全篇相似句检查已在 Edge 实测。10,000 条固定 fixture 搜索 P95 为 3.34ms。
-- 主 Web chunk 约 878.25kB，构建仍有大于 500kB 的警告。
+- 90,108 条真实公版语料首次加载约 3 秒；本地搜索与全篇相似句检查已在 Edge 实测。10,000 条固定 fixture 搜索 P95 为 3.27ms。
+- 初始入口 JS 约 491.68kB，工作台 route chunk 约 333.72kB；构建已消除单个 chunk 大于 500kB 的警告。
+- `useWorkspaceAi`、`useCreationComposer` 和 `WorkspacePage` 仍在 500–600 行，但职责已明确分离；后续仅在出现真实新需求时继续拆。
 - 首次安装后的离线重载已在真实 Microsoft Edge 通过；构建体积仍是性能优化项。
 - 1024px 工作台内容较密集，但无横向溢出；更窄视口按设计只读。
 - Gate A 主流程已在本地 Microsoft Edge 实测；PNG、下载和完整设备矩阵仍主要由 Playwright Chrome 覆盖，其他设备尚未覆盖。

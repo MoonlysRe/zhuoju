@@ -38,6 +38,10 @@ export async function resolveMaterialDataVersion(
     // Fall through to the bundled manifest.
   }
 
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return "none";
+  }
+
   try {
     const response = await fetchImpl("/data-packs/latest.json", {
       headers: { Accept: "application/json" }

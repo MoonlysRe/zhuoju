@@ -156,7 +156,10 @@ pnpm test:e2e
 ## 文档
 
 - 产品规格：`docs/product-plan.md`
-- 执行计划：`docs/execution-plan.md`
+- 文档索引：`docs/README.md`
+- 架构总览：`docs/architecture/overview.md`
+- 代码健康：`docs/architecture/code-health.md`
+- 历史执行计划：`docs/execution-plan.md`
 - 执行台账：`docs/execution-status.md`
 - 测试报告：`docs/test-report.md`
 - 发布说明：`docs/release-notes.md`

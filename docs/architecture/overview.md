@@ -1,0 +1,74 @@
+# 琢句架构总览
+
+日期：2026-11-22  
+版本：0.2
+
+## 模块责任
+
+| 模块 | 责任 | 不允许承担 |
+| --- | --- | --- |
+| `packages/poetry-core` | 领域类型、Zod 契约、格律、韵书、锁定与来源区间 | React、IndexedDB、网络请求 |
+| `apps/web` | 本地创作体验、IndexedDB、Worker 搜索、PWA、API 调用编排 | 持久化模型 Key、把 AI 结果直接写入正文 |
+| `apps/api` | 无状态模型调用、DeepSeek 搜索、材料 manifest 与本地相似回退 | 保存草稿、提示、Key 或未采用模型输出 |
+| `data` / `scripts` | 固定语料、manifest、许可和可重建数据包 | 伪造未核验来源 |
+| `docs` | 当前事实、历史计划、验收和限制 | 用历史计划覆盖当前代码事实 |
+
+## Web 分层
+
+### 应用与路由
+
+- `src/app` 管应用壳、错误边界、路由和 Service Worker 注册。
+- 首页静态加载；工作台、资料库、设置、草稿库和只读页按路由懒加载。
+- 离线预缓存清单由 Vite 构建生成，包含全部 route chunk 和 search worker。
+
+### 创建流程
+
+`HomeComposer` 只选择首页或确认页：
+
+- `useCreationComposer` 管会话恢复、简报状态、草稿导入、参考材料和本地项目创建。
+- `HomeLandingView`、`BriefConfirmationView`、`DraftImportPreview` 只负责展示和触发动作。
+- 本地解析先保证可用，AI 后到只补充问题和方向。
+
+### 工作台
+
+`WorkspacePage` 组合工作台区域：
+
+- `useWorkspaceProject` 管仓库加载、自动保存队列、撤销/重做和最后项目指针。
+- `useWorkspaceOperations` 管正文、锁定、简报、上下文问题、方向、改体改韵、AI 采用和正文版本同步。
+- `WorkspaceContextSidebar` 只展示正式上下文或旧项目兼容简报。
+- `WorkspaceAiPanel` 只展示 AI 状态；`useWorkspaceAi` 管配置、请求、取消、旧响应丢弃和兼容降级。
+- `useSimilarityCheck` 管按需逐句/全篇相似检查和逐句过期。
+
+## API 分层
+
+- `api/v1/*` 只定义 HTTP 边界。
+- `schemas/*` 定义请求和响应契约。
+- `services/*` 管供应商、检索、相似和材料读取。
+- `MaterialCorpusRepository` 是 manifest 与材料路径的唯一解析入口；路由和本地相似索引共用。
+
+## 数据流
+
+### 创建
+
+`输入 → 本地 brief/import parser → seed context → 可选 AI 补充 → repository.createProject → workspace`
+
+### 写作
+
+`用户编辑 → useWorkspaceOperations → advanceCreationStage → commit → save queue → IndexedDB`
+
+### AI
+
+`用户点击 → useWorkspaceAi → /v1/assist/* → 本地校验/展示 → 用户采用 → repository 保存成功 → 正文更新`
+
+### 离线
+
+`在线构建/安装 → sw-precache manifest → CacheStorage → 断网导航 → route chunk 与 worker 可用`
+
+## 修改规则
+
+- 新的跨页面业务事实先进入 `poetry-core`，不要复制类型。
+- 新的 HTTP 调用使用 `lib/api/client`，不要重新解析 `{ data, error }`。
+- 新的 localStorage 使用 `lib/storage/browserStorage` 的键和异常处理。
+- AI、相似和材料请求必须只由用户动作触发。
+- 页面组件负责组合；网络、持久化和命令式操作进入 hook 或 service。
+- CSS 继续按页面域添加，保持 `global.css` 只作为顺序明确的导入入口。

@@ -40,6 +40,27 @@ describe("loadBundledMaterials", () => {
     await expect(resolveMaterialDataVersion(fetchImpl)).resolves.toBe("none");
   });
 
+  it("does not probe the network for a version while offline", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      globalThis.navigator,
+      "onLine"
+    );
+    Object.defineProperty(globalThis.navigator, "onLine", {
+      configurable: true,
+      value: false
+    });
+    const fetchImpl = vi.fn<typeof fetch>();
+
+    try {
+      await expect(resolveMaterialDataVersion(fetchImpl)).resolves.toBe("none");
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(globalThis.navigator, "onLine", descriptor);
+      }
+    }
+  });
+
   it("binds the global browser fetch before loading the bundled pack", async () => {
     const strictFetch = vi.fn(function (
       this: typeof globalThis,

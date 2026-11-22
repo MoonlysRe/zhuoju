@@ -55,3 +55,25 @@
 - `PoemProject`、`CreationContext` 和导出 JSON。
 - IndexedDB schema 与迁移历史。
 - 现有 `/v1` API envelope（遥测端点除外）。
+
+## 重构后结果
+
+- 初始入口 JS 从 878.25kB 降至 491.68kB；工作台成为独立 333.72kB chunk。
+- 主 CSS 从单文件 2721 行拆为 8 个页面域文件，最大 489 行，导入顺序保持不变。
+- `WorkspacePage` 从 992 行降至 572 行，持久化、文档操作和上下文侧栏已拆出。
+- `HomeComposer` 从 868 行降至 8 行；创建状态和视图分离。
+- `WorkspaceAiPanel` 从 774 行降至 272 行；请求编排进入 `useWorkspaceAi`。
+- `DraftLibrary` 从 525 行降至 284 行；数据 hook、筛选、列表和回收站分离。
+- 删除约 2280 行死代码和测试，移除 8 个未使用运行时依赖。
+- React Hooks 的 rules-of-hooks 与 exhaustive-deps 已作为 ESLint 错误执行。
+
+## 当前残余热点
+
+| 文件 | 行数 | 保留原因 |
+| --- | ---: | --- |
+| `useWorkspaceAi.ts` | 600 | 请求、取消、兼容、候选和采用状态属于同一并发契约 |
+| `useCreationComposer.ts` | 589 | 创建状态与会话快照必须一致，暂不再机械拆分 |
+| `WorkspacePage.tsx` | 572 | 主要是页面区域组合与相似检查交互，业务操作已下沉 |
+| `poetry-core/schema.ts` | 475 | 领域契约集中且测试充分，拆分收益低于漂移风险 |
+
+这些文件未达到初始 350 行目标，但已达到“职责可命名、测试可定位”的主要目的。后续只有在新增功能实际需要时才继续拆分，避免为行数把原子状态切成跨文件耦合。

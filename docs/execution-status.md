@@ -34,7 +34,7 @@
 | 26 | 实现 PNG 诗笺和完整来源声明 | PASS | `960705d` | 2 PoemCard tests; PNG download E2E |
 | 27 | 匿名事件移出 0.2 | PASS | `refactor/v0.2-structure` | 前端遥测、隐私开关和 `/v1/events` 已移除；历史表和迁移保留，不再计入 0.2 发布阻塞 |
 | 28 | 完成 CI、Docker 和腾讯云部署配置 | BLOCKED_EXTERNAL | `fb41a18` | 3 config tests; live Tencent deployment unavailable |
-| 29 | 完成全量 E2E、可访问性和性能验收 | PASS | `58ee552` | 24 Playwright tests（2026-11-22 实测 `24 passed`）；Axe 0 critical/serious；local search P95 3.34ms |
+| 29 | 完成全量 E2E、可访问性和性能验收 | PASS | `58ee552` | 24 Playwright tests（2026-11-22 实测 `24 passed`）；Axe 0 critical/serious；local search P95 3.40ms |
 | 30 | 最终 AI 自验收和交付 | BLOCKED_EXTERNAL | `2200857` | K5; DeepSeek Web settings; formal corpus/manifest/database/deploy/user test blocked |
 
 ## K1–K5
@@ -70,5 +70,16 @@
 - 首访离线：Vite 生产构建生成 `sw-precache.json`，Service Worker 预缓存 HTML、JS、CSS 和 search worker；真实 Microsoft Edge 已通过“首次安装 → 直接断网刷新”。
 - 数据包：SHA-256 之后增加材料结构校验和完成标记；真实 Edge 已下载 `2026.11.21.2`，刷新设置页后仍显示并允许启用暂存版本。
 - 项目数据版本：无项目版本优先使用当前草稿建档版本；历史版本不可用时显式回退。真实 Edge 资料库显示“数据版本 2026.11.21.2 / 当前草稿建档版本 2026.11.21.2”。
-- 自动化闸门：`pnpm verify` 退出码 `0`；Web 50 文件 262 通过，Core 55，vendor 58，API/脚本 109，Playwright 24/24。
+- 自动化闸门：`pnpm verify` 退出码 `0`；Web 48 文件 254 通过，Core 55，vendor 58，API/脚本 109，Playwright 24/24。
 - Edge 证据：`docs/audit/2026-11-22-edge-final-acceptance.md` 与 `docs/audit/2026-11-22-round/15-18` 截图。
+
+## 代码结构优化（2026-11-22）
+
+- 状态：`PASS`（本地结构健康目标）。
+- 创建流程、工作台、AI 请求编排、草稿库拆为 hook/视图/领域操作；原用户行为测试保持通过。
+- 删除 8 个生产零引用文件和约 2280 行死代码/测试，移除 8 个未使用运行时依赖。
+- 遥测移出 0.2；前端遥测、隐私开关和 `/v1/events` 移除，历史数据库模型和迁移保留。
+- API、localStorage 和材料 manifest 收口到统一边界；React Hooks 规则作为 ESLint 错误执行。
+- 初始入口 JS 878.25kB → 491.68kB；工作台成为独立 333.72kB chunk。
+- CSS 2721 行 → 9 个基础/页面域文件，最大 489 行。
+- 残余热点：`useWorkspaceAi` 600 行、`useCreationComposer` 589 行、`WorkspacePage` 572 行；因职责一致，本轮停止机械拆分。

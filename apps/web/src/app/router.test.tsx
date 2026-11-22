@@ -108,18 +108,22 @@ describe("application routes", () => {
     expect(screen.queryByLabelText("创作上下文")).toBeNull();
   });
 
-  it("renders the editable workspace route on desktop", () => {
+  it("renders the editable workspace route on desktop", async () => {
     window.innerWidth = 1440;
     renderRoute("/workspace/project-1");
 
-    expect(screen.getByRole("heading", { name: /创作工作台/ })).toBeTruthy();
-    expect(screen.getByText("正在读取本地草稿…")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: /创作工作台/ })
+    ).toBeTruthy();
+    expect(await screen.findByText("正在读取本地草稿…")).toBeTruthy();
   });
 
-  it("renders the library route", () => {
+  it("renders the library route", async () => {
     renderRoute("/library");
 
-    expect(screen.getByRole("heading", { name: "资料库" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "资料库" })
+    ).toBeTruthy();
   });
 
   it("loads the recent draft title for the library add action", async () => {
@@ -172,38 +176,44 @@ describe("application routes", () => {
     ).toBe(true);
   });
 
-  it("renders the draft library route", () => {
+  it("renders the draft library route", async () => {
     renderRoute("/drafts");
 
-    expect(screen.getByRole("heading", { name: "草稿" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "草稿" })).toBeTruthy();
   });
 
-  it("renders the settings route", () => {
+  it("renders the settings route", async () => {
     renderRoute("/settings");
 
-    expect(screen.getByRole("heading", { name: "设置" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "设置" })).toBeTruthy();
   });
 
-  it("shows a safe return link from settings to the workspace", () => {
+  it("shows a safe return link from settings to the workspace", async () => {
     renderRoute("/settings?returnTo=%2Fworkspace%2Fproject-1");
 
-    expect(screen.getByRole("link", { name: "返回工作台" }).getAttribute("href")).toBe(
-      "/workspace/project-1"
-    );
+    expect(
+      (await screen.findByRole("link", { name: "返回工作台" })).getAttribute(
+        "href"
+      )
+    ).toBe("/workspace/project-1");
   });
 
-  it("renders the read-only route", () => {
+  it("renders the read-only route", async () => {
     renderRoute("/read-only/project-1");
 
-    expect(screen.getByRole("heading", { name: "只读查看" })).toBeTruthy();
-    expect(screen.getByText(/不能在此宽度编辑/)).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "只读查看" })
+    ).toBeTruthy();
+    expect(await screen.findByText(/不能在此宽度编辑/)).toBeTruthy();
   });
 
-  it("redirects workspace editing below 960px", () => {
+  it("redirects workspace editing below 960px", async () => {
     window.innerWidth = 800;
     renderRoute("/workspace/project-1");
 
-    expect(screen.getByRole("heading", { name: "只读查看" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "只读查看" })
+    ).toBeTruthy();
     expect(screen.queryByText(/项目 ID/)).toBeNull();
   });
 
@@ -248,9 +258,11 @@ describe("application routes", () => {
     expect(screen.queryByText(/project-readonly/)).toBeNull();
   });
 
-  it("renders a Chinese 404 page", () => {
+  it("renders a Chinese 404 page", async () => {
     renderRoute("/missing");
 
-    expect(screen.getByRole("heading", { name: "页面未找到" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "页面未找到" })
+    ).toBeTruthy();
   });
 });

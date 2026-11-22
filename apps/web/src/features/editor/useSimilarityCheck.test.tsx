@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createBlankProject, type PoemProject } from "@zhuoju/poetry-core";
 
-import { useSimilarityCheck } from "./useSimilarityCheck.js";
+import {
+  similarityErrorMessage,
+  useSimilarityCheck
+} from "./useSimilarityCheck.js";
 
 function createProjectWithLines(lines: string[]): PoemProject {
   const project = createBlankProject({
@@ -58,6 +61,38 @@ function createSimilarityFetch() {
 }
 
 describe("useSimilarityCheck", () => {
+  it("explains that server-side similarity is unavailable instead of showing a generic failure", async () => {
+    const project = createProjectWithLines(["秋色满江天欲暮", "", "", ""]);
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: "SERVICE_UNAVAILABLE",
+            message: "Similarity database unavailable."
+          }
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } }
+      );
+    });
+    const { result } = renderHook(() =>
+      useSimilarityCheck(project, 0, fetchMock)
+    );
+
+    await act(async () => {
+      await result.current.check();
+    });
+
+    expect(result.current.state.status).toBe("error");
+    expect(result.current.state.message).toContain("服务端相似索引");
+  });
+
+  it("keeps an actionable message for other request failures", () => {
+    expect(similarityErrorMessage(new Error("网络中断"))).toBe("网络中断");
+    expect(similarityErrorMessage(new Error(""))).toBe(
+      "相似古句检查暂时不可用。"
+    );
+  });
+
   it("checks every non-empty line and groups poem results by source line", async () => {
     const project = createProjectWithLines([
       "秋色满江天欲暮",

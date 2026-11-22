@@ -6,7 +6,7 @@ import type {
   SimilarityMatch,
   SimilarityTarget
 } from "./SimilarityDialog";
-import { postApiData } from "../../lib/api/client.js";
+import { ApiRequestError, postApiData } from "../../lib/api/client.js";
 
 export type { SimilarityTarget } from "./SimilarityDialog";
 
@@ -25,6 +25,23 @@ export interface SimilarityCheckState {
   lineResults: SimilarityLineResult[];
   expiredLineIds: string[];
   message: string | null;
+}
+
+const UNAVAILABLE_MESSAGE =
+  "相似古句检查需要服务端相似索引：当前内置数据包尚未提供该索引，因此不会用空结果冒充“没有相似句”。";
+
+export function similarityErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    if (error.status === 503) {
+      return UNAVAILABLE_MESSAGE;
+    }
+    if (error.status >= 500) {
+      return "相似古句检查暂时不可用，请稍后重试。";
+    }
+  }
+  return error instanceof Error && error.message.trim()
+    ? error.message
+    : "相似古句检查暂时不可用。";
 }
 
 const EMPTY_STATE: SimilarityCheckState = {
@@ -224,8 +241,7 @@ export function useSimilarityCheck(
         matches: [],
         lineResults: [],
         expiredLineIds: [],
-        message:
-          error instanceof Error ? error.message : "相似古句检查暂时不可用。"
+        message: similarityErrorMessage(error)
       });
     }
   }, [lineId, lineIndex, lineText, requestLine]);
@@ -317,8 +333,7 @@ export function useSimilarityCheck(
         matches: [],
         lineResults: [],
         expiredLineIds: [],
-        message:
-          error instanceof Error ? error.message : "全篇相似古句检查暂时不可用。"
+        message: similarityErrorMessage(error)
       });
     }
   }, [project, requestLine]);

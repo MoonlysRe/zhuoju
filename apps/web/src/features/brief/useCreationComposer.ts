@@ -1,0 +1,589 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import {
+  FORM_LAYOUTS,
+  markExactQuote,
+  updateLineText,
+  type CreationBrief,
+  type CreationContext,
+  type EvidenceItem,
+  type Form,
+  type PoemProject,
+  type SkillLevel
+} from "@zhuoju/poetry-core";
+
+import { postApiData } from "../../lib/api/client.js";
+import { resolveMaterialDataVersion } from "../../lib/data/materialPack.js";
+import { useProjectRepository } from "../../lib/db/ProjectRepositoryContext.js";
+import type { ProjectSummary } from "../../lib/db/projectRepository.js";
+import {
+  addCorpusReferences,
+  answerQuestion,
+  applyBriefRoutes,
+  createSeedContext,
+  selectDirection,
+  type CorpusReferenceMatch
+} from "./creationContext.js";
+import {
+  type BriefApiData,
+  readStoredSkill,
+  storeSkill
+} from "./creationComposerModel.js";
+import {
+  clearCreationSession,
+  readCreationSession,
+  writeCreationSession,
+  type CreationSessionAiState,
+  type CreationSessionV1
+} from "./creationSession.js";
+import { planDraftImport, type DraftImportPlan } from "./draftParser.js";
+import {
+  parseBriefLocally,
+  suggestFormFromDraft,
+  type FormSuggestion
+} from "./localBriefParser.js";
+
+export function useCreationComposer() {
+  const repository = useProjectRepository();
+  const navigate = useNavigate();
+  const restoredSessionRef = useRef<CreationSessionV1 | null | undefined>(
+    undefined
+  );
+  if (restoredSessionRef.current === undefined) {
+    restoredSessionRef.current = readCreationSession();
+  }
+  const restoredSession = restoredSessionRef.current;
+  const [rawInput, setRawInput] = useState(restoredSession?.rawInput ?? "");
+  const [brief, setBrief] = useState<CreationBrief | null>(
+    restoredSession?.brief ?? null
+  );
+  const [creationContext, setCreationContext] =
+    useState<CreationContext | null>(restoredSession?.creationContext ?? null);
+  const [form, setForm] = useState<Form | null>(restoredSession?.form ?? null);
+  const [skillLevel, setSkillLevel] = useState<SkillLevel>(
+    () => restoredSession?.skillLevel ?? readStoredSkill() ?? "beginner"
+  );
+  const [showSkillChooser, setShowSkillChooser] = useState(
+    () => readStoredSkill() === null
+  );
+  const [suggestion, setSuggestion] = useState<FormSuggestion | null>(
+    restoredSession?.suggestion ?? null
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [startingDirect, setStartingDirect] = useState(false);
+  const [directForm, setDirectForm] = useState<Form>("qijue");
+  const [importPlan, setImportPlan] = useState<DraftImportPlan | null>(
+    restoredSession?.importPlan ?? null
+  );
+  const [includeDraftLines, setIncludeDraftLines] = useState(
+    restoredSession?.includeDraftLines ?? true
+  );
+  const [exactImportSources, setExactImportSources] = useState<
+    Record<string, CorpusReferenceMatch["source"]>
+  >(restoredSession?.exactImportSources ?? {});
+  const [recentProjects, setRecentProjects] = useState<ProjectSummary[]>([]);
+  const [recentState, setRecentState] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
+  const [briefAiLoading, setBriefAiLoading] = useState(false);
+  const [sessionAiState, setSessionAiState] =
+    useState<CreationSessionAiState>(
+      restoredSession?.aiState === "loading"
+        ? "failed"
+        : restoredSession?.aiState ?? "idle"
+    );
+  const [briefAiNotice, setBriefAiNotice] = useState<string | null>(
+    restoredSession?.aiState === "loading"
+      ? "上次 AI 补充未完成，已恢复本地简报；你可以继续选择，或稍后重新整理。"
+      : restoredSession?.aiNotice ?? null
+  );
+  const briefAbortRef = useRef<AbortController | null>(null);
+  const referenceAbortRef = useRef<AbortController | null>(null);
+  const briefInteractionRef = useRef(false);
+  const briefFieldsEditedRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    setRecentState("loading");
+    repository
+      .listProjects()
+      .then((summaries) => {
+        if (!active) {
+          return;
+        }
+        setRecentProjects(summaries.slice(0, 3));
+        setRecentState("ready");
+      })
+      .catch(() => {
+        if (active) {
+          setRecentState("error");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [repository]);
+
+  useEffect(
+    () => () => {
+      briefAbortRef.current?.abort();
+      referenceAbortRef.current?.abort();
+    },
+    []
+  );
+
+  useEffect(() => {
+    const hasRecoverableState =
+      rawInput.trim().length > 0 ||
+      brief !== null ||
+      creationContext !== null;
+    if (!hasRecoverableState) {
+      clearCreationSession();
+      return;
+    }
+    writeCreationSession({
+      schemaVersion: 1,
+      savedAt: new Date().toISOString(),
+      rawInput,
+      brief,
+      creationContext,
+      form,
+      skillLevel,
+      suggestion,
+      importPlan,
+      includeDraftLines,
+      exactImportSources,
+      aiState: sessionAiState,
+      aiNotice: briefAiNotice
+    });
+  }, [
+    brief,
+    briefAiNotice,
+    creationContext,
+    exactImportSources,
+    form,
+    importPlan,
+    includeDraftLines,
+    rawInput,
+    sessionAiState,
+    skillLevel,
+    suggestion
+  ]);
+
+  function chooseSkill(value: SkillLevel): void {
+    setSkillLevel(value);
+    setShowSkillChooser(false);
+    storeSkill(value);
+  }
+
+  async function loadCorpusReferences(
+    lines: string[],
+    controller: AbortController,
+    now: string
+  ): Promise<void> {
+    const groups = await Promise.all(
+      lines.map(async (lineText) => {
+        try {
+          const payload = await postApiData<{
+            matches?: CorpusReferenceMatch[];
+          }>(
+            "/v1/similarity",
+            { text: lineText, limit: 2 },
+            { signal: controller.signal }
+          );
+          return {
+            lineText,
+            matches: Array.isArray(payload.matches) ? payload.matches : []
+          };
+        } catch (referenceError) {
+          if (
+            controller.signal.aborted ||
+            (referenceError instanceof Error &&
+              referenceError.name === "AbortError")
+          ) {
+            return { lineText, matches: [] as CorpusReferenceMatch[] };
+          }
+          return { lineText, matches: [] as CorpusReferenceMatch[] };
+        }
+      })
+    );
+    if (controller.signal.aborted) {
+      return;
+    }
+    setCreationContext((current) =>
+      groups.reduce(
+        (context, group) =>
+          context
+            ? addCorpusReferences(context, group.lineText, group.matches, now)
+            : context,
+        current
+      )
+    );
+    setExactImportSources((current) => {
+      const next = { ...current };
+      for (const group of groups) {
+        const exact = group.matches.find((match) => match.level === "exact");
+        if (exact) {
+          next[group.lineText] = exact.source;
+        }
+      }
+      return next;
+    });
+    if (referenceAbortRef.current === controller) {
+      referenceAbortRef.current = null;
+    }
+  }
+
+  function prepareBrief(): void {
+    try {
+      const nextBrief = parseBriefLocally(rawInput);
+      const nextImportPlan = planDraftImport(rawInput);
+      const now = new Date().toISOString();
+      const nextContext = createSeedContext(rawInput, now);
+      const nextSuggestion = suggestFormFromDraft(nextImportPlan.lines);
+      briefAbortRef.current?.abort();
+      referenceAbortRef.current?.abort();
+      const controller = new AbortController();
+      briefAbortRef.current = controller;
+      const referenceController =
+        nextImportPlan.lines.length > 0 ? new AbortController() : null;
+      referenceAbortRef.current = referenceController;
+      briefInteractionRef.current = false;
+      briefFieldsEditedRef.current = false;
+      setBrief(nextBrief);
+      setCreationContext(nextContext);
+      setImportPlan(nextImportPlan);
+      setExactImportSources({});
+      setIncludeDraftLines(nextImportPlan.lines.length > 0);
+      setSuggestion(nextSuggestion);
+      setForm(null);
+      setError(null);
+      setBriefAiLoading(true);
+      setSessionAiState("loading");
+      setBriefAiNotice(null);
+
+      if (referenceController) {
+        void loadCorpusReferences(
+          nextImportPlan.lines,
+          referenceController,
+          now
+        );
+      }
+
+      void postApiData<BriefApiData>(
+        "/v1/brief",
+        { input: rawInput.trim(), suggestedForm: null },
+        { signal: controller.signal }
+      )
+        .then((data) => {
+          if (data.routes.length !== 3) {
+            throw new Error("AI 简报结果格式不正确。");
+          }
+          if (controller.signal.aborted) {
+            return;
+          }
+          if (!briefFieldsEditedRef.current) {
+            setBrief({
+              rawInputs: [rawInput.trim()],
+              theme: data.brief.theme ?? undefined,
+              scene: data.brief.scene ?? undefined,
+              emotion: data.brief.emotion ?? undefined,
+              audience: data.brief.audience ?? undefined,
+              season: data.brief.season ?? undefined,
+              mustInclude: [...(data.brief.mustInclude ?? [])],
+              forbidden: [...(data.brief.forbidden ?? [])],
+              notes: data.brief.notes ?? ""
+            });
+          }
+          setSuggestion(
+            nextSuggestion.form
+              ? nextSuggestion
+              : { form: data.suggestedForm, reason: data.formReason }
+          );
+          setCreationContext((current) =>
+            current
+              ? applyBriefRoutes(
+                  current,
+                  data.routes,
+                  now,
+                  data.questions ?? []
+                )
+              : current
+          );
+          setSessionAiState("settled");
+          setBriefAiNotice(
+            briefInteractionRef.current
+              ? "已保留你的选择，并补充 AI 理解、问题和方向。"
+              : null
+          );
+        })
+        .catch((requestError: unknown) => {
+          if (
+            controller.signal.aborted ||
+            (requestError instanceof Error &&
+              requestError.name === "AbortError")
+          ) {
+            return;
+          }
+          setSessionAiState("failed");
+          setBriefAiNotice(
+            "AI 方向暂时没有更新，本地理解、方向问题和参考骨架仍可使用。"
+          );
+        })
+        .finally(() => {
+          if (briefAbortRef.current === controller) {
+            briefAbortRef.current = null;
+            setBriefAiLoading(false);
+          }
+        });
+    } catch (parseError) {
+      setError(
+        parseError instanceof Error
+          ? parseError.message
+          : "无法整理创作简报。"
+      );
+    }
+  }
+
+  function updateBrief(nextBrief: CreationBrief): void {
+    briefInteractionRef.current = true;
+    briefFieldsEditedRef.current = true;
+    setBrief(nextBrief);
+  }
+
+  function chooseForm(nextForm: Form | null): void {
+    setForm(nextForm);
+    if (!nextForm) {
+      return;
+    }
+    setCreationContext((current) => {
+      const selected = current?.directions.find(
+        (direction) => direction.status === "selected"
+      );
+      return current && selected
+        ? selectDirection(
+            current,
+            selected.id,
+            nextForm,
+            new Date().toISOString()
+          )
+        : current;
+    });
+  }
+
+  async function createProject(): Promise<void> {
+    if (!brief) {
+      return;
+    }
+
+    setCreating(true);
+    setError(null);
+    storeSkill(skillLevel);
+
+    try {
+      const draftLines = includeDraftLines ? (importPlan?.lines ?? []) : [];
+      const canCarryStarterLines =
+        Boolean(form) &&
+        draftLines.length > 0 &&
+        draftLines.length <= FORM_LAYOUTS[form!].lineCount &&
+        draftLines.every(
+          (line) =>
+            Array.from(line).length <=
+            FORM_LAYOUTS[form!].charactersPerLine
+        );
+      const importsCompleteForm =
+        Boolean(form) &&
+        draftLines.length === FORM_LAYOUTS[form!].lineCount &&
+        draftLines.every(
+          (line) =>
+            Array.from(line).length ===
+            FORM_LAYOUTS[form!].charactersPerLine
+        );
+      const now = new Date().toISOString();
+      const dataVersion = await resolveMaterialDataVersion();
+      const selectedDirection = creationContext?.directions.find(
+        (direction) => direction.status === "selected"
+      );
+      let projectContext =
+        creationContext && form && selectedDirection
+          ? selectDirection(creationContext, selectedDirection.id, form, now)
+          : creationContext;
+      if (projectContext && !form) {
+        projectContext = {
+          ...projectContext,
+          stage: "intent",
+          skeleton: [],
+          revision: projectContext.revision + 1,
+          updatedAt: now
+        };
+      }
+      if (projectContext && canCarryStarterLines) {
+        projectContext = {
+          ...projectContext,
+          stage: importsCompleteForm ? "full" : "partial",
+          revision: projectContext.revision + 1,
+          updatedAt: now
+        };
+      }
+
+      let project: PoemProject = await repository.createProject({
+        title: brief.theme?.trim() || "未命名诗稿",
+        skillLevel,
+        brief,
+        form,
+        dataVersion,
+        ...(projectContext ? { creationContext: projectContext } : {})
+      });
+
+      if (form && canCarryStarterLines) {
+        const sourcesById = new Map<string, EvidenceItem>();
+        const importedLines = project.lines.map((line, index) => {
+          const lineText = draftLines[index] ?? "";
+          let imported = updateLineText(line, lineText);
+          const source = exactImportSources[lineText];
+          if (source && lineText) {
+            imported = markExactQuote(
+              imported,
+              { start: 0, end: lineText.length },
+              source.id
+            );
+            sourcesById.set(source.id, {
+              id: source.id,
+              originalText: source.lineText,
+              sourceName: source.sourceName,
+              sourceUrl: source.sourceUrl ?? undefined,
+              sourceTier: "secondary",
+              retrievedAt: now,
+              isAiSummary: false,
+              explanation: `${source.dynasty}${source.author}《${source.title}》`
+            });
+          }
+          return imported;
+        });
+        project = {
+          ...project,
+          lines: importedLines,
+          sourcesUsed: [...sourcesById.values()],
+          updatedAt: new Date().toISOString()
+        };
+        await repository.saveProject(project);
+      }
+      clearCreationSession();
+      navigate(`/workspace/${project.id}`);
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : "本地草稿创建失败，请重试。"
+      );
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function startDirectProject(): Promise<void> {
+    setStartingDirect(true);
+    setError(null);
+    storeSkill(skillLevel);
+    try {
+      const now = new Date().toISOString();
+      const dataVersion = await resolveMaterialDataVersion();
+      const project = await repository.createProject({
+        title: "未命名诗稿",
+        skillLevel,
+        form: directForm,
+        dataVersion,
+        creationContext: createSeedContext("", now)
+      });
+      clearCreationSession();
+      navigate(`/workspace/${project.id}`);
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : "无法新建诗稿，请重试。"
+      );
+    } finally {
+      setStartingDirect(false);
+    }
+  }
+
+  function returnToEdit(): void {
+    setBrief(null);
+    briefAbortRef.current?.abort();
+    briefAbortRef.current = null;
+    referenceAbortRef.current?.abort();
+    referenceAbortRef.current = null;
+    briefInteractionRef.current = false;
+    briefFieldsEditedRef.current = false;
+    setCreationContext(null);
+    setSuggestion(null);
+    setImportPlan(null);
+    setExactImportSources({});
+    setIncludeDraftLines(true);
+    setError(null);
+    setBriefAiLoading(false);
+    setSessionAiState("idle");
+    setBriefAiNotice(null);
+    clearCreationSession();
+  }
+
+  function answerCreationQuestion(questionId: string, answer: string): void {
+    briefInteractionRef.current = true;
+    setCreationContext((current) =>
+      current
+        ? answerQuestion(current, questionId, answer, new Date().toISOString())
+        : current
+    );
+  }
+
+  function selectCreationDirection(directionId: string): void {
+    briefInteractionRef.current = true;
+    setCreationContext((current) =>
+      current
+        ? selectDirection(
+            current,
+            directionId,
+            form ?? suggestion?.form ?? null,
+            new Date().toISOString()
+          )
+        : current
+    );
+  }
+
+  return {
+    rawInput,
+    setRawInput,
+    brief,
+    creationContext,
+    form,
+    skillLevel,
+    showSkillChooser,
+    suggestion,
+    error,
+    creating,
+    startingDirect,
+    directForm,
+    setDirectForm,
+    importPlan,
+    includeDraftLines,
+    setIncludeDraftLines,
+    recentProjects,
+    recentState,
+    briefAiLoading,
+    briefAiNotice,
+    chooseSkill,
+    prepareBrief,
+    updateBrief,
+    chooseForm,
+    createProject,
+    startDirectProject,
+    returnToEdit,
+    answerCreationQuestion,
+    selectCreationDirection
+  };
+}
+
+export type CreationComposerController = ReturnType<typeof useCreationComposer>;

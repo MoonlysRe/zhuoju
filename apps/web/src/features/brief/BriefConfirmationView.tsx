@@ -1,0 +1,148 @@
+import { BriefEditor } from "./BriefEditor.js";
+import { CreationContextPanel } from "./CreationContextPanel.js";
+import { DraftImportPreview } from "./DraftImportPreview.js";
+import { SkillSelector } from "./SkillSelector.js";
+import { formSuggestionLabels } from "./creationComposerModel.js";
+import type { CreationComposerController } from "./useCreationComposer.js";
+
+interface BriefConfirmationViewProps {
+  composer: CreationComposerController;
+}
+
+export function BriefConfirmationView({
+  composer
+}: BriefConfirmationViewProps) {
+  const {
+    brief,
+    creationContext,
+    form,
+    skillLevel,
+    showSkillChooser,
+    suggestion,
+    error,
+    creating,
+    importPlan,
+    includeDraftLines,
+    setIncludeDraftLines,
+    briefAiLoading,
+    briefAiNotice,
+    chooseSkill,
+    updateBrief,
+    chooseForm,
+    createProject,
+    returnToEdit,
+    answerCreationQuestion,
+    selectCreationDirection
+  } = composer;
+
+  if (!brief) {
+    return null;
+  }
+
+  return (
+    <section className="page-stack composer" aria-labelledby="brief-confirmation-title">
+      <p className="eyebrow">第一轮整理</p>
+      <h1 id="brief-confirmation-title">确认创作简报</h1>
+      <p className="lead">
+        这些信息都可以继续修改。诗体只是建议，不会在未经确认时自动锁定。
+      </p>
+
+      {showSkillChooser ? (
+        <SkillSelector
+          value={skillLevel}
+          onChange={chooseSkill}
+          onSkip={() => chooseSkill("beginner")}
+        />
+      ) : null}
+
+      {creationContext ? (
+        <CreationContextPanel
+          context={creationContext}
+          onAnswerQuestion={answerCreationQuestion}
+          onSelectDirection={selectCreationDirection}
+        />
+      ) : null}
+
+      {briefAiLoading ? (
+        <p className="brief-ai-status" role="status">
+          正在补充 AI 理解与方向…
+        </p>
+      ) : briefAiNotice ? (
+        <p className="brief-ai-status" role="status">
+          {briefAiNotice}
+        </p>
+      ) : null}
+
+      {suggestion ? (
+        <div className="suggestion-box" role="status">
+          <p>{suggestion.reason}</p>
+          {suggestion.form ? (
+            <button
+              className="secondary-action"
+              onClick={() => chooseForm(suggestion.form)}
+              type="button"
+            >
+              {formSuggestionLabels[suggestion.form]}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <details className="brief-fields-disclosure">
+        <summary>编辑简报字段</summary>
+        <BriefEditor
+          brief={brief}
+          form={form}
+          onChange={updateBrief}
+          onFormChange={chooseForm}
+          showFormControls
+        />
+      </details>
+
+      {importPlan &&
+      (importPlan.lines.length > 0 ||
+        importPlan.warnings.length > 0 ||
+        importPlan.suggestedForm !== null) ? (
+        <DraftImportPreview
+          form={form}
+          importPlan={importPlan}
+          includeDraftLines={includeDraftLines}
+          onIncludeDraftLinesChange={setIncludeDraftLines}
+        />
+      ) : null}
+
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="composer-actions">
+        <button
+          className="primary-action button-reset"
+          disabled={
+            creating ||
+            (includeDraftLines && Boolean(importPlan?.lines.length) && !form)
+          }
+          onClick={() => void createProject()}
+          type="button"
+        >
+          {creating
+            ? "正在创建本地草稿…"
+            : form
+              ? "确认并进入工作台"
+              : includeDraftLines && Boolean(importPlan?.lines.length)
+                ? "保存简报并选择诗体"
+                : "进入无诗体草稿"}
+        </button>
+        <button
+          className="secondary-action button-reset"
+          onClick={returnToEdit}
+          type="button"
+        >
+          返回修改
+        </button>
+      </div>
+    </section>
+  );
+}

@@ -28,7 +28,32 @@ class SimilarityUnavailableError(RuntimeError):
     pass
 
 
+# pg_trgm needs a locale that treats CJK as alphabetic, which a plain
+# UTF-8/C-locale cluster does not have. Candidate selection therefore uses
+# character fragments (2-char shingles) and lets Python rank the candidates.
+CANDIDATE_POOL = 2000
+MAX_FRAGMENTS = 6
+
+
 SIMPLIFIED = OpenCC("t2s")
+
+
+def select_fragments(text: str) -> list[str]:
+    """Pick a few 2-char shingles from the query for a LIKE candidate filter."""
+
+    normalized = _normalize(SIMPLIFIED.convert(text))
+    if len(normalized) < 2:
+        return [text] if text.strip() else []
+    fragments: list[str] = []
+    for start in range(len(normalized) - 1):
+        fragment = normalized[start : start + 2]
+        if fragment not in fragments:
+            fragments.append(fragment)
+        if len(fragments) >= MAX_FRAGMENTS:
+            break
+    if normalized not in fragments:
+        fragments.append(normalized)
+    return fragments
 
 
 def _normalize(value: str) -> str:
@@ -86,6 +111,10 @@ class SimilarityService:
                 ) from local_error
             return index.check(request.text, request.limit)
 
+        fragments = [f"%{fragment}%" for fragment in select_fragments(request.text)]
+        if not fragments:
+            return SimilarityResponse(matches=[])
+
         statement = text(
             """
             SELECT p.id || ':' || l.line_index AS id,
@@ -98,25 +127,32 @@ class SimilarityService:
               FROM poem_lines l
               JOIN poems p ON p.id = l.poem_id
               JOIN source_datasets d ON d.id = p.source_dataset_id
-             WHERE similarity(l.line_text, :query) >= 0.35
-             ORDER BY similarity(l.line_text, :query) DESC
-             LIMIT :limit
+             WHERE l.line_text LIKE ANY(:fragments)
+                OR p.title LIKE ANY(:fragments)
+                OR p.author LIKE ANY(:fragments)
+             LIMIT :pool
             """
         )
+        # Compare on the simplified form of both sides so 繁/简 variants of the
+        # same line are not missed; the classifier itself only sees characters.
+        query = SIMPLIFIED.convert(request.text)
         matches: list[SimilarityMatch] = []
         with engine.connect() as connection:
             rows = connection.execute(
                 statement,
-                {"query": request.text, "limit": request.limit},
+                {"fragments": fragments, "pool": CANDIDATE_POOL},
             ).mappings()
             for row in rows:
                 source = SimilaritySource(**dict(row))
-                classified = classify_similarity(request.text, source.lineText)
+                classified = classify_similarity(
+                    query, SIMPLIFIED.convert(source.lineText)
+                )
                 if classified:
                     level, score = classified
                     matches.append(
                         SimilarityMatch(level=level, score=score, source=source)
                     )
+        matches.sort(key=lambda item: (-item.score, item.source.id))
         return SimilarityResponse(matches=matches[: request.limit])
 
 

@@ -324,9 +324,33 @@ python -m pytest apps/api/tests/integration -q
 ## 影响（对上一版本结论的更正）
 
 - 任务 **17 保持 PASS**（扩展与建表在真实库上验证）。
-- 任务 **20 退回 `BLOCKED_EXTERNAL`**：先前的 `PASS` 只证明了 SQL 能跑，
-  没有证明中文能匹配——按"证据要能证明行为"的标准不成立。
+- 任务 **20 先退回 `BLOCKED_EXTERNAL`**（先前 `PASS` 只证明 SQL 能跑），随后
+  改为片段候选后在真实库上重新取得证据，现已回到 `PASS`（见下节）。
 - 任务 **18 保持 `BLOCKED_EXTERNAL`**：外部环境已具备，但向量生成与
   `degraded` 降级仍未实现。
 - 新增 `test_cjk_trigrams_are_available`：当前环境 `xfailed`（C locale 无 ICU），
   在 ICU 实例上会 XPASS 并失败，强制删除标记——把"环境不满足"变成显式信号。
+
+## 2026-11-22 中文相似度改为片段候选（不依赖 pg_trgm）
+
+pg_trgm 在 C locale 的 UTF-8 集群上不处理 CJK，因此候选选择改为：
+
+1. 把查询规范化为简体并取最多 6 个 2 字片段 + 整串；
+2. SQL 用 `line_text LIKE ANY(:fragments)`（标题/作者同样匹配）取候选池
+   （上限 2000 行）；
+3. Python 分类器对候选做繁简归一后分级：`exact` / `one_char` / `high` /
+   `thematic`，按分数排序截断。
+
+真实 562k 语料实测：
+
+| 查询 | 结果 | 耗时 |
+|---|---|---:|
+| `空山新雨后` | `exact` 命中《山居秋暝》王维 1.0，另含 `one_char`/`thematic` 候选 | 0.47s |
+| `秋色满江天欲暮` | `thematic` 0.67 / 0.5 等候选 | 0.35s |
+
+集成测试从 5 条增至 **8 条**并通过：片段切分、中文繁简 `exact`、单字差异
+`one_char`、无关句不命中。移除 `test_cjk_trigrams_are_available` 的 xfail 守卫，
+因为相似度已不再依赖该能力。
+
+剩余：`/v1/search` 的排序分数仍取自 `similarity()`（无 ICU 时为 0，只按 id 兜底）；
+片段候选是全表扫描，索引化（片段倒排表）是后续性能项。

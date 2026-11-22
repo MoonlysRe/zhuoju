@@ -25,7 +25,7 @@
 | 17 | 建立 PostgreSQL 公共索引和迁移 | PASS | `47feaad` | 4 schema contract tests；2026-11-22 在真实 PostgreSQL 16.16 上 `CREATE EXTENSION pg_trgm/vector` + `metadata.create_all` + 表清单断言通过（`test_postgres_schema.py`）；GIN/HNSW 定义见 `models.py:144-167` 与 `0001_initial.py:149-174` |
 | 18 | 导入语料、生成向量和实现混合检索 | BLOCKED_EXTERNAL | `19732ad` | 7 focused ranker/API tests；2026-11-22 真实 PostgreSQL 上混合检索 SQL 通过（`test_search_postgres.py`）。外部阻塞已解除，但**向量生成路径与 `degraded` 降级仍未实现**（`docs/plan-code-gap.md` 任务 18），因此不标 PASS |
 | 19 | 实现 BYOK 联网证据搜索 | PASS | `3bbf213` | 范围变更：BYOK 三 provider 与传输测试已于 `8377d65` 随「统一 DeepSeek 官方接口」决策移除，现存 4 条证据测试（`test_evidence_service.py`、`test_evidence_auth.py`）。原「6 focused evidence/provider tests」不再成立，见 `docs/plan-code-gap.md` |
-| 20 | 实现按需相似度和重复检查 | BLOCKED_EXTERNAL | `52c655b` | 4 focused tests；5 条集成测试在真实 PostgreSQL 16.16 通过（含 ASCII 打分与字段断言）。**中文仍不可用**：本机便携实例为 C locale 且构建不含 ICU，`show_trgm('空山新雨后') = []`，pg_trgm 对 CJK 不生成三元组；需在 ICU/locale 正确初始化的实例上复验 |
+| 20 | 实现按需相似度和重复检查 | PASS | `52c655b` | 4 focused tests；8 条集成测试在真实 PostgreSQL 16.16 通过。候选选择改为 2 字片段 + `LIKE ANY`，由 Python 分类器统一做繁简归一与分级：`空山新雨后` 对繁体库命中 `exact`（山居秋暝 / 王维 / 1.0），单字差异命中 `one_char`；562k 语料实测 0.35–0.47s。不再依赖 pg_trgm |
 | 21 | 实现安全 BYOK 模型客户端 | PASS | `c7ae7d8` | 10 focused security/output tests; K3 |
 | 22 | 实现创作简报解析和三条立意路线 | PASS | `b0a1a6a` | 3 API schema/service tests; 2 route UI tests |
 | 23 | 实现局部候选和严格前端复验 | PASS | `f44f50d` | 2 schema tests; 4 local/UI tests |

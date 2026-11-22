@@ -89,6 +89,7 @@ pg_trgm 只对"数据库 locale 认为是字母"的字符生成三元组。在 W
 - conda-forge 的 win-64 `postgresql` 构建不含 ICU，所以便携实例只能验证 ASCII
   路径；官方 Windows 安装包与 `pgvector/pgvector` 容器带 ICU。
 
-集成测试里有一条 `test_cjk_trigrams_are_available`（`xfail(strict=True)`）专门守这条：
-在 ICU 实例上它会 XPASS 并让测试变红，提示移除标记——避免再用"SQL 能跑"冒充
-"中文能匹配"。
+因此相似度查询不再依赖 pg_trgm：服务端取 2 字片段做候选、由 Python 统一做
+繁简归一与分级，C locale 实例上也能命中中文（代价是 562k 行顺序扫描，约 0.4s）。
+若实例具备 ICU，可把片段候选换回 trigram 索引以降低延迟——这只影响性能，不影响
+正确性。`/v1/search` 的排序分数仍依赖 `similarity()`，无 ICU 实例上中文排序尚未实现。

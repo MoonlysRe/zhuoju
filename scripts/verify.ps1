@@ -28,7 +28,7 @@ $requiredIgnoreEntries = @(
     ".env",
     "data/raw/",
     "data/generated/",
-    "artifacts/visual/"
+    "artifacts/"
 )
 
 $secretFileNames = @(

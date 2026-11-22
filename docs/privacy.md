@@ -16,40 +16,10 @@
 
 ## 匿名事件
 
-允许的固定事件：
-
-- `project_created`
-- `candidate_adopted`
-- `lock_created`
-- `meter_checked`
-- `critique_requested`
-- `exported`
-- `project_abandoned`
-- `app_error`
-
-固定字段仅为：
-
-- `eventName`
-- `sessionHash`
-- `timestamp`
-- `route`
-- `errorCode`
-
-禁止字段包括：
-
-- `text`
-- `query`
-- `prompt`
-- `apiKey`
-- `authorization`
-- 诗文、锁定内容、简报、材料原文或模型正文
-
-## 控制与保留
-
-- Do Not Track 和 Global Privacy Control 会禁用匿名事件。
-- 设置页可关闭匿名统计。
-- 服务端事件保留 30 天，并由 `scripts/cleanup_analytics.py` 清理。
-- 不建立跨项目用户画像。
+- 0.2 不发送匿名事件。
+- 未接线的前端遥测、设置开关和 `/v1/events` 已移除。
+- 历史数据库表和迁移暂时保留以维持 schema 兼容，但当前产品没有运行入口。
+- 未来若恢复匿名统计，必须先重新完成事件接线、隐私控制、保留期和后端持久化验证。
 
 ## 网页内容
 

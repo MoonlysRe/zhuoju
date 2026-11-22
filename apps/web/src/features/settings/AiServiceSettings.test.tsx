@@ -6,13 +6,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ProviderSettings } from "./ProviderSettings.js";
+import { AiServiceSettings } from "./AiServiceSettings.js";
 
 afterEach(() => {
   cleanup();
 });
 
-describe("ProviderSettings", () => {
+describe("AiServiceSettings", () => {
   it("saves one backend-owned DeepSeek key from the web settings page", async () => {
     let savedBody: Record<string, unknown> | null = null;
     const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
@@ -51,7 +51,7 @@ describe("ProviderSettings", () => {
       );
     });
 
-    render(<ProviderSettings fetchImpl={fetchImpl} />);
+    render(<AiServiceSettings fetchImpl={fetchImpl} />);
 
     expect(await screen.findByText("需要填写 DeepSeek API Key")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("DeepSeek API Key"), {

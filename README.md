@@ -141,7 +141,7 @@ pnpm test:e2e
 
 ## 隐私与安全
 
-诗稿默认只保存在浏览器 IndexedDB。服务端不持久化草稿、提示、搜索查询、模型输出或 Key。DeepSeek Key 只存在后台进程内存。匿名事件仅允许固定字段，并受 Do Not Track 和 Global Privacy Control 控制。详见 `docs/privacy.md`。
+诗稿默认只保存在浏览器 IndexedDB。服务端不持久化草稿、提示、搜索查询、模型输出或 Key。DeepSeek Key 只存在后台进程内存。0.2 不发送匿名事件，设置页也不再展示未接线的统计开关。详见 `docs/privacy.md`。
 
 ## 已知限制
 

@@ -89,19 +89,7 @@ export class ProjectRepository {
       const stored = await this.database.projects.toArray();
       return stored
         .map((value) => parseStoredProject(value, value.id))
-        .map((project) => ({
-          id: project.id,
-          title: project.title,
-          status: project.status,
-          formType: project.form?.type ?? null,
-          lineCount: project.lines.length,
-          excerpt:
-            project.lines.find((line) => line.text.trim())?.text.trim() ??
-            project.brief.theme?.trim() ??
-            "还没有正文",
-          hasBody: project.lines.some((line) => line.text.trim().length > 0),
-          updatedAt: project.updatedAt
-        }))
+        .map((project) => this.summarize(project))
         .sort(
           (left, right) =>
             right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id)

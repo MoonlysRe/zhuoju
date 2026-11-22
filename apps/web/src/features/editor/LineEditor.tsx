@@ -68,6 +68,8 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
     const displayValue = compositionDraft ?? line.text;
     const characters = Array.from(displayValue);
     const lineLabel = charactersPerLine === 5 ? "五言" : "七言";
+    const selectionStart = selection?.start;
+    const selectionEnd = selection?.end;
 
     useEffect(() => {
       function finishDragging(): void {
@@ -85,10 +87,14 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
     }, []);
 
     useEffect(() => {
-      if (selection && selection.end > selection.start) {
-        setActiveCharacterIndex(selection.start);
+      if (
+        selectionStart !== undefined &&
+        selectionEnd !== undefined &&
+        selectionEnd > selectionStart
+      ) {
+        setActiveCharacterIndex(selectionStart);
       }
-    }, [selection?.end, selection?.start]);
+    }, [selectionEnd, selectionStart]);
 
     function commit(rawValue: string): void {
       const sanitized = sanitizeLineText(rawValue, charactersPerLine);

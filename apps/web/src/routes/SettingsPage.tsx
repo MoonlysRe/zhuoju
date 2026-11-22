@@ -2,8 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { DataUpdatePanel } from "../features/settings/DataUpdatePanel";
 import { BackupPanel } from "../features/settings/BackupPanel";
-import { ProviderSettings } from "../features/settings/ProviderSettings";
-import { PrivacySettings } from "../features/settings/PrivacySettings";
+import { AiServiceSettings } from "../features/settings/AiServiceSettings";
 
 export function SettingsPage() {
   const [searchParams] = useSearchParams();
@@ -29,8 +28,7 @@ export function SettingsPage() {
         <p>后台不可用时，编辑、格律、本地资料和导出仍可使用。</p>
       </div>
       <DataUpdatePanel />
-      <ProviderSettings />
-      <PrivacySettings />
+      <AiServiceSettings />
       <BackupPanel />
     </section>
   );

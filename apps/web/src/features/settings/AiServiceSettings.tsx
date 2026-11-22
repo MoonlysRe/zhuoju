@@ -9,11 +9,13 @@ interface BackendAiConfig {
   webConfigurable?: boolean;
 }
 
-interface ProviderSettingsProps {
+interface AiServiceSettingsProps {
   fetchImpl?: typeof fetch;
 }
 
-export function ProviderSettings({ fetchImpl = fetch }: ProviderSettingsProps) {
+export function AiServiceSettings({
+  fetchImpl = fetch
+}: AiServiceSettingsProps) {
   const [config, setConfig] = useState<BackendAiConfig | null>(null);
   const [state, setState] = useState("正在读取后台 AI 配置…");
   const [apiKey, setApiKey] = useState("");

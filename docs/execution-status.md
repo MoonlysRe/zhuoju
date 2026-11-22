@@ -32,7 +32,7 @@
 | 24 | 实现三份独立初稿、逐句采用和整体鉴赏 | PASS | `b93793e` | 5 backend tests; 1 compare UI test; lock validation |
 | 25 | 整合 AI 侧栏、会话偏好和完整工作台 | PASS | `4040c59` | 6 focused tests; K4; 2 E2E |
 | 26 | 实现 PNG 诗笺和完整来源声明 | PASS | `960705d` | 2 PoemCard tests; PNG download E2E |
-| 27 | 实现匿名事件和隐私控制 | BLOCKED_EXTERNAL | `de79d4a` | 3 API tests; 2 telemetry tests; DB persistence unverified |
+| 27 | 匿名事件移出 0.2 | PASS | `refactor/v0.2-structure` | 前端遥测、隐私开关和 `/v1/events` 已移除；历史表和迁移保留，不再计入 0.2 发布阻塞 |
 | 28 | 完成 CI、Docker 和腾讯云部署配置 | BLOCKED_EXTERNAL | `fb41a18` | 3 config tests; live Tencent deployment unavailable |
 | 29 | 完成全量 E2E、可访问性和性能验收 | PASS | `58ee552` | 24 Playwright tests（2026-11-22 实测 `24 passed`）；Axe 0 critical/serious；local search P95 3.34ms |
 | 30 | 最终 AI 自验收和交付 | BLOCKED_EXTERNAL | `2200857` | K5; DeepSeek Web settings; formal corpus/manifest/database/deploy/user test blocked |

@@ -68,7 +68,7 @@
 以下缺口此前未在本文件登记，均在 `docs/plan-code-gap.md` 中有证据（文件:行号）。它们不是环境阻塞，而是实现或接线的缺口。
 
 - **三条立意路线未进产品**：`features/brief/RouteChooser.tsx` 全仓零生产调用点（仅被自身测试引用），Web 端从不请求 `/v1/brief`。对应任务 22。
-- **匿名事件从未发出**：`lib/telemetry/client.ts:98` 的 `telemetryClient` 零调用点，八个事件为死代码。此前只登记「DB persistence unverified」，未披露未接线。对应任务 27。
+- **匿名事件已移出 0.2**：未接线的前端遥测、隐私开关和 `/v1/events` 已删除；历史数据库表和迁移保留，未来监控需重新设计和验证。
 - **服务端检索无向量路径**：`services/search.py` 仅 ILIKE + pg_trgm，`fuse_and_rank` 除测试外无生产调用者，`degraded` 恒为 `false`（`schemas/search.py:42` 无赋值点）。对应任务 18。
 - **来源分级被服务端抹平（治理风险）**：`services/search.py:141` 硬编码 `source_tier = primary`，与「用户可区分四种来源」的承诺冲突。对应任务 18。
 - **PNG 来源声明（已修复）**：TXT/PNG 现在共享逐句来源档案，含字符范围、作者篇名朝代、URL、检索时间和数据版本。

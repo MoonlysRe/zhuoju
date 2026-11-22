@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { PoemProject } from "@zhuoju/poetry-core";
@@ -33,7 +33,7 @@ export function BackupPanel() {
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function refresh(): Promise<void> {
+  const refresh = useCallback(async (): Promise<void> => {
     try {
       const summaries = await repository.listProjects();
       const loaded = (
@@ -44,11 +44,11 @@ export function BackupPanel() {
     } catch {
       setState("无法读取本地草稿列表。");
     }
-  }
+  }, [repository]);
 
   useEffect(() => {
     void refresh();
-  }, []);
+  }, [refresh]);
 
   async function importFile(file: File): Promise<void> {
     try {

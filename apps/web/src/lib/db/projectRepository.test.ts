@@ -34,11 +34,13 @@ afterEach(async () => {
 });
 
 describe("ProjectRepository", () => {
-  it("defines project, snapshot, and trash tables", async () => {
+  it("defines project, snapshot, trash, and pack-cache tables", async () => {
     const database = createDatabase();
     await database.open();
 
     expect(database.tables.map((table) => table.name).sort()).toEqual([
+      "packFiles",
+      "packVersions",
       "projects",
       "snapshots",
       "trashedProjects"
@@ -149,7 +151,7 @@ describe("database upgrades", () => {
 
     const versionTwo = new Dexie(name);
     configureDatabase(versionTwo, {
-      version: 3,
+      version: 4,
       upgrade: () => {
         throw new Error("intentional migration failure");
       }

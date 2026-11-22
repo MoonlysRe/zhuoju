@@ -60,6 +60,7 @@ export interface AiCreationContextSnapshot {
   pinnedReferences: Array<{
     kind:
       | "corpus_line"
+      | "verified_allusion"
       | "allusion_candidate"
       | "web_evidence"
       | "ai_association";

@@ -137,7 +137,7 @@ describe("WorkspaceAiPanel", () => {
     expect(
       await screen.findByRole("heading", { name: "三份独立初稿" })
     ).toBeTruthy();
-    expect(onGlobalAnalysisSynced).toHaveBeenCalledWith("drafts", 3);
+    expect(onGlobalAnalysisSynced).toHaveBeenCalledWith("drafts", 3, 3);
   });
 
   it("drops a global response when the body changes during generation", async () => {
@@ -1060,7 +1060,7 @@ describe("WorkspaceAiPanel", () => {
     });
   });
 
-  it("converts overlapping line locks to selection-relative locks", async () => {
+  it("converts partially overlapping line locks to selection-relative locks", async () => {
     const selectedProject = {
       ...project,
       lines: project.lines.map((line, index) =>
@@ -1084,7 +1084,7 @@ describe("WorkspaceAiPanel", () => {
       <WorkspaceAiPanel
         project={selectedProject}
         targetLineIndex={0}
-        selection={{ start: 2, end: 5 }}
+        selection={{ start: 0, end: 3 }}
         fetchImpl={fetchImpl}
         onAdopt={vi.fn()}
       />
@@ -1098,8 +1098,94 @@ describe("WorkspaceAiPanel", () => {
       String(fetchImpl.mock.calls[1]?.[1]?.body)
     ) as Record<string, unknown>;
     expect(requestBody.locks).toEqual([
-      { start: 0, end: 3, level: "word" }
+      { start: 1, end: 3, level: "word" }
     ]);
+  });
+
+  it("fills the unlocked middle when the selected character is locked", async () => {
+    const selectedProject = {
+      ...project,
+      lines: project.lines.map((line, index) =>
+        index === 0
+          ? {
+              ...line,
+              text: "忽闻檐角风铃语",
+              locks: [
+                { start: 0, end: 4, level: "word" as const },
+                { start: 6, end: 7, level: "character" as const }
+              ]
+            }
+          : line
+      )
+    };
+    const onAdopt = vi.fn().mockResolvedValue(true);
+    const fetchImpl = withConfiguredConfig(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: {
+              candidates: [
+                {
+                  text: "清寒",
+                  route: "safe",
+                  reason: "补足未锁定的中间两字",
+                  constraintState: "valid",
+                  evidenceIds: [],
+                  isAiAssociation: false
+                }
+              ]
+            }
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          }
+        )
+    );
+    render(
+      <WorkspaceAiPanel
+        project={selectedProject}
+        targetLineIndex={0}
+        selection={{ start: 6, end: 7 }}
+        fetchImpl={fetchImpl}
+        onAdopt={onAdopt}
+      />
+    );
+
+    await screen.findByText("DeepSeek 已配置");
+    expect(screen.getByText(/候选范围：第 5–6 字“风铃”/)).toBeTruthy();
+    expect(
+      screen.getByText(/当前选区已锁定，已自动改为最近的未锁定部分/)
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
+
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
+    const requestBody = JSON.parse(
+      String(fetchImpl.mock.calls[1]?.[1]?.body)
+    ) as Record<string, unknown>;
+    expect(requestBody).toMatchObject({
+      level: "word",
+      currentText: "风铃",
+      locks: []
+    });
+    expect(requestBody.neighboringLines).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          "目标句（只改候选范围，锁定字必须保留）：忽闻檐角风铃语"
+        )
+      ])
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "采用此候选" })
+    );
+    expect(onAdopt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: "清寒",
+        start: 4,
+        end: 6
+      })
+    );
   });
 
   it("adopts a selected candidate back into the same range", async () => {

@@ -299,6 +299,70 @@
   font-size: 0.78rem;
 }
 
+.library-tabs,
+.allusion-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.library-tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-paper-raised);
+}
+
+.allusion-search-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.allusion-search-panel > label {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 36rem;
+}
+
+.allusion-card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+}
+
+.allusion-card-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.allusion-card h3,
+.allusion-details h4 {
+  margin: 0;
+  font-family: var(--font-serif);
+}
+
+.allusion-details {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.allusion-details blockquote {
+  margin: var(--space-2) 0;
+  font-family: var(--font-serif);
+  line-height: 1.8;
+}
+
+.allusion-details ul {
+  display: grid;
+  gap: var(--space-3);
+  padding-left: 1.25rem;
+}
+
 .web-evidence-dialog {
   margin-top: var(--space-5);
   padding: var(--space-4);

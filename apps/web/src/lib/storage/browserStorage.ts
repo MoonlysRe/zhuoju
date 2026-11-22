@@ -9,7 +9,8 @@ export const STORAGE_KEYS = {
   creationSession: "zhuoju.creationSession.v1",
   rejectedAiRoutes: "zhuoju.ai.rejectedRoutes",
   lastProjectId: "zhuoju.lastProjectId",
-  dataPackActiveVersion: "zhuoju.dataPack.activeVersion"
+  dataPackActiveVersion: "zhuoju.dataPack.activeVersion",
+  allusionPackManifest: "zhuoju.allusionPack.manifest"
 } as const;
 
 function browserStorage(): BrowserStorage | null {

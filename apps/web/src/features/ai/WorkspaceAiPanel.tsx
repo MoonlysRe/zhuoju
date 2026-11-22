@@ -20,7 +20,11 @@ interface WorkspaceAiPanelProps {
   onOpenSettings?: (() => void) | undefined;
   onTargetLineChange?: ((lineIndex: number) => void) | undefined;
   onGlobalAnalysisSynced?:
-    | ((kind: "drafts" | "critique", bodyRevision: number) => void)
+    | ((
+        kind: "drafts" | "critique",
+        bodyRevision: number,
+        contextRevision: number
+      ) => void)
     | undefined;
 }
 
@@ -53,6 +57,10 @@ export function WorkspaceAiPanel({
     globalAnalysisState,
     ignoredCandidateConstraints,
     validationRequest,
+    candidateRangeFullyLocked,
+    candidateRangeAdjusted,
+    candidateRange,
+    candidateText,
     rankedCandidates,
     displayedResult,
     loading,
@@ -142,6 +150,22 @@ export function WorkspaceAiPanel({
         当前处理：第 {targetLineIndex + 1} 句
         {targetLine ? `“${targetLine.text || "空白句"}”` : ""}
       </p>
+      {targetLine?.text ? (
+        <>
+          <p className="ai-range-note">
+            {candidateRangeFullyLocked
+              ? "候选范围：本句已全部锁定"
+              : candidateRange
+                ? `候选范围：第 ${candidateRange.start + 1}–${candidateRange.end} 字“${candidateText}”`
+                : "候选范围：整句"}
+          </p>
+          {candidateRangeAdjusted ? (
+            <p className="ai-range-note">
+              当前选区已锁定，已自动改为最近的未锁定部分。
+            </p>
+          ) : null}
+        </>
+      ) : null}
       {project.creationContext ? (
         <p className="ai-context-basis">
           正文第 {project.creationContext.bodyRevision ?? 0} 版 ·{" "}
@@ -155,7 +179,11 @@ export function WorkspaceAiPanel({
       <div className="ai-actions">
         <button
           className="secondary-action button-reset"
-          disabled={loading || configurationState !== "configured"}
+          disabled={
+            loading ||
+            configurationState !== "configured" ||
+            candidateRangeFullyLocked
+          }
           onClick={() => void requestCandidates()}
           type="button"
         >
@@ -187,6 +215,11 @@ export function WorkspaceAiPanel({
           </button>
         ) : null}
       </div>
+      {candidateRangeFullyLocked ? (
+        <p className="ai-constraint-note" role="status">
+          当前句已全部锁定，请先解除任意锁定再请求局部候选。
+        </p>
+      ) : null}
       {loading ? (
         <p className="ai-progress" role="status" aria-live="polite">
           DeepSeek 正在生成，已等待 {elapsedSeconds} 秒。
@@ -198,7 +231,9 @@ export function WorkspaceAiPanel({
           {cancelNotice}
         </p>
       ) : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {error && !candidateRangeFullyLocked ? (
+        <p role="alert">{error}</p>
+      ) : null}
 
       <LineSourceInspector project={project} lineIndex={targetLineIndex} />
       {displayedResult ? (

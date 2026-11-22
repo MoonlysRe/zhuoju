@@ -6,11 +6,15 @@ import {
 } from "@zhuoju/poetry-core";
 
 import {
+  addAllusionReference,
   addCorpusReferences,
   applyBriefRoutes,
   answerQuestion,
   createSeedContext,
+  markCreationContextDerivedStale,
+  removeAllusionReference,
   selectDirection,
+  setAllusionReferenceStatus,
   touchCreationContext
 } from "./creationContext.js";
 
@@ -245,6 +249,70 @@ describe("creation context builder", () => {
     expect(context.updatedAt).toBe(NOW);
   });
 
+  it("marks brief-derived directions and skeleton as stale", () => {
+    const routed = withRoutes(createSeedContext("孤灯", NOW));
+    const selected = selectDirection(
+      routed,
+      routed.directions[0]!.id,
+      "qijue",
+      NOW
+    );
+
+    const stale = markCreationContextDerivedStale(selected, LATER);
+
+    expect(stale).toMatchObject({
+      revision: selected.revision + 1,
+      updatedAt: LATER,
+      derivedStale: true
+    });
+  });
+
+  it("resets user directions and skeleton when routes are re-evaluated", () => {
+    const routed = withRoutes(createSeedContext("孤灯", NOW));
+    const selected = selectDirection(
+      routed,
+      routed.directions[0]!.id,
+      "qijue",
+      NOW
+    );
+    const refreshed = applyBriefRoutes(
+      selected,
+      [
+        {
+          kind: "safe",
+          title: "灯在旧城",
+          structure: "起灯，承旧城，转人事，合余温",
+          materialDirections: ["旧街", "窗灯"],
+          risk: "避免泛写怀旧。"
+        },
+        {
+          kind: "novel",
+          title: "灯是旧信",
+          structure: "起灯，承旧信，转时间，合现实",
+          materialDirections: ["信纸", "灯花"],
+          risk: "象征不能过重。"
+        },
+        {
+          kind: "contrarian",
+          title: "灭灯以后",
+          structure: "起守候，承灭灯，转自守，合天明",
+          materialDirections: ["灯油", "晨光"],
+          risk: "不要滑向说理。"
+        }
+      ],
+      LATER,
+      [],
+      { preserveSelections: false }
+    );
+
+    expect(refreshed.stage).toBe("intent");
+    expect(refreshed.derivedStale).toBe(false);
+    expect(refreshed.skeleton).toEqual([]);
+    expect(
+      refreshed.directions.some((direction) => direction.status === "selected")
+    ).toBe(false);
+  });
+
   it("produces a context that can be persisted with a project", () => {
     const routed = withRoutes(createSeedContext("孤灯", NOW));
     const selected = selectDirection(
@@ -284,7 +352,79 @@ describe("creation context builder", () => {
     expect(twice.references).toHaveLength(2);
     expect(twice.revision).toBe(once.revision);
   });
+
+  it("adds one verified allusion and preserves its source snapshot", () => {
+    const context = createSeedContext("孤灯", NOW);
+    const once = addAllusionReference(
+      context,
+      allusionFixture,
+      "匹配方向：等待、夜",
+      NOW
+    );
+    const twice = addAllusionReference(
+      once,
+      allusionFixture,
+      "匹配方向：等待、夜",
+      NOW
+    );
+
+    expect(once.references).toMatchObject([
+      {
+        kind: "verified_allusion",
+        referenceId: "allusion-zhuangzhou-mengdie",
+        text: "庄周梦蝶",
+        excerpt: "写梦境与物我难分。",
+        sourceTier: "primary",
+        status: "pinned",
+        dataVersion: "test-v1",
+        matchReason: "匹配方向：等待、夜"
+      }
+    ]);
+    expect(twice).toBe(once);
+  });
+
+  it("records rejection and removes an allusion reference idempotently", () => {
+    const added = addAllusionReference(
+      createSeedContext("孤灯", NOW),
+      allusionFixture,
+      "匹配方向：等待",
+      NOW
+    );
+    const rejected = setAllusionReferenceStatus(
+      added,
+      added.references[0]!.id,
+      "rejected",
+      NOW
+    );
+    const removed = removeAllusionReference(
+      rejected,
+      added.references[0]!.id,
+      NOW
+    );
+    const twice = removeAllusionReference(
+      removed,
+      added.references[0]!.id,
+      NOW
+    );
+
+    expect(rejected.references[0]?.status).toBe("rejected");
+    expect(removed.references).toHaveLength(0);
+    expect(removed.revision).toBe(rejected.revision + 1);
+    expect(twice).toBe(removed);
+  });
 });
+
+const allusionFixture = {
+  id: "allusion-zhuangzhou-mengdie",
+  headword: "庄周梦蝶",
+  aliases: ["梦蝶"],
+  summary: "写梦境与物我难分。",
+  sourceName: "庄子 · 齐物论",
+  sourceUrl: "https://ctext.org/zhuangzi/adjustment-of-controversies/zh",
+  sourceTier: "primary" as const,
+  status: "verified" as const,
+  dataVersion: "test-v1"
+};
 
 function corpusMatch(
   id: string,

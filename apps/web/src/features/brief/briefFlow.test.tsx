@@ -230,7 +230,7 @@ describe("brief creation flow", () => {
     expect(
       await screen.findByRole("button", { name: /灯在，人未归/ })
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "等未归的人" }));
+    await user.click(screen.getByRole("radio", { name: "等未归的人" }));
     await user.click(screen.getByRole("button", { name: /灯在，人未归/ }));
     expect(screen.getByRole("heading", { name: "骨架预览" })).toBeTruthy();
 
@@ -242,10 +242,9 @@ describe("brief creation flow", () => {
     ).toBeTruthy();
     expect(screen.getByText("“孤灯”")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "等未归的人" }).getAttribute(
-        "aria-pressed"
-      )
-    ).toBe("true");
+      (screen.getByRole("radio", { name: "等未归的人" }) as HTMLInputElement)
+        .checked
+    ).toBe(true);
     expect(screen.getByRole("heading", { name: "骨架预览" })).toBeTruthy();
   });
 
@@ -315,6 +314,18 @@ describe("brief creation flow", () => {
     ).toBeTruthy();
   });
 
+  it("groups optional and advanced brief fields behind clear disclosures", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.type(screen.getByLabelText("题意、笔记或已有草稿"), "孤灯");
+    await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
+    await user.click(screen.getByText("编辑简报字段"));
+
+    expect(screen.getByText("补充场景与情绪")).toBeTruthy();
+    expect(screen.getByText("高级限制与备注")).toBeTruthy();
+  });
+
   it("adds AI questions and routes without blocking the local seed context", async () => {
     const user = userEvent.setup();
     renderFlow();
@@ -337,7 +348,52 @@ describe("brief creation flow", () => {
         name: "这盏孤灯是在等一位未归的人，还是在守自己的光？"
       })
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "等未归的人" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "等未归的人" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "采用七绝，继续选择方向" })
+    ).toBeTruthy();
+  });
+
+  it("marks edited brief context stale and re-evaluates the directions", async () => {
+    const user = userEvent.setup();
+    let briefCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input) === "/v1/similarity") {
+          return fetchResponse({ data: { matches: [] } });
+        }
+        if (String(input) !== "/v1/brief") {
+          return fetchResponse({}, 404);
+        }
+        briefCalls += 1;
+        const payload = structuredClone(aiBriefPayload);
+        if (briefCalls > 1) {
+          payload.data.routes[0]!.title = "旧城灯火";
+        }
+        return fetchResponse(payload);
+      })
+    );
+    renderFlow();
+
+    await user.type(screen.getByLabelText("题意、笔记或已有草稿"), "孤灯");
+    await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
+    await screen.findByRole("button", { name: /灯在，人未归/ });
+
+    await user.click(screen.getByText("编辑简报字段"));
+    await user.clear(screen.getByLabelText("主题"));
+    await user.type(screen.getByLabelText("主题"), "旧城孤灯");
+
+    expect(
+      screen.getByText(/创作简报已修改.*方向和骨架.*过期/)
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "重新推演方向" }));
+
+    expect(
+      await screen.findByRole("button", { name: /旧城灯火/ })
+    ).toBeTruthy();
+    expect(screen.queryByText(/方向和骨架.*过期/)).toBeNull();
+    expect(briefCalls).toBe(2);
   });
 
   it("preserves a local choice when the AI brief arrives later", async () => {
@@ -362,7 +418,7 @@ describe("brief creation flow", () => {
 
     await user.type(screen.getByLabelText("题意、笔记或已有草稿"), "孤灯");
     await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
-    const localChoice = screen.getByRole("button", { name: "等待与未归" });
+    const localChoice = screen.getByRole("radio", { name: "等待与未归" });
     await user.click(localChoice);
 
     resolveBrief(fetchResponse(aiBriefPayload));
@@ -371,10 +427,9 @@ describe("brief creation flow", () => {
       expect(screen.getByText(/已保留你的选择/)).toBeTruthy()
     );
     expect(
-      screen.getByRole("button", { name: "等待与未归" }).getAttribute(
-        "aria-pressed"
-      )
-    ).toBe("true");
+      (screen.getByRole("radio", { name: "等待与未归" }) as HTMLInputElement)
+        .checked
+    ).toBe(true);
     expect(
       screen.getByRole("heading", {
         name: "你更想让这个念头朝哪种情绪和关系生长？"
@@ -444,7 +499,9 @@ describe("brief creation flow", () => {
     expect(screen.getByText(/可尝试七言绝句/)).toBeTruthy();
     expect((screen.getByLabelText("诗体") as HTMLSelectElement).value).toBe("");
 
-    await user.click(screen.getByRole("button", { name: "采用七绝建议" }));
+    await user.click(
+      screen.getByRole("button", { name: "采用七绝，继续选择方向" })
+    );
 
     expect((screen.getByLabelText("诗体") as HTMLSelectElement).value).toBe("qijue");
   });
@@ -460,7 +517,9 @@ describe("brief creation flow", () => {
     expect(
       await screen.findByRole("button", { name: /灯在，人未归/ })
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "采用七绝建议" }));
+    await user.click(
+      screen.getByRole("button", { name: "采用七绝，继续选择方向" })
+    );
     await user.click(screen.getByRole("button", { name: /灯在，人未归/ }));
     expect(screen.getByRole("heading", { name: "骨架预览" })).toBeTruthy();
     await user.click(
@@ -509,7 +568,9 @@ describe("brief creation flow", () => {
       expect(screen.getAllByText(line).length).toBeGreaterThan(0);
     }
 
-    await user.click(screen.getByRole("button", { name: "采用七绝建议" }));
+    await user.click(
+      screen.getByRole("button", { name: "采用七绝，继续选择方向" })
+    );
     await user.click(screen.getByRole("button", { name: "确认并进入工作台" }));
 
     for (const [index, line] of lines.entries()) {
@@ -536,7 +597,9 @@ describe("brief creation flow", () => {
       lines.join("\n")
     );
     await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
-    await user.click(screen.getByRole("button", { name: "采用七绝建议" }));
+    await user.click(
+      screen.getByRole("button", { name: "采用七绝，继续选择方向" })
+    );
     await user.click(screen.getByRole("button", { name: "确认并进入工作台" }));
 
     expect(await screen.findByRole("heading", { name: "创作工作台" })).toBeTruthy();
@@ -565,7 +628,9 @@ describe("brief creation flow", () => {
     );
     await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
     await screen.findByRole("heading", { name: "本地古句" });
-    await user.click(screen.getByRole("button", { name: "采用七绝建议" }));
+    await user.click(
+      screen.getByRole("button", { name: "采用七绝，继续选择方向" })
+    );
     await user.click(screen.getByRole("button", { name: "确认并进入工作台" }));
 
     expect(await screen.findByRole("heading", { name: "创作工作台" })).toBeTruthy();

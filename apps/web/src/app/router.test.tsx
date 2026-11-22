@@ -8,6 +8,7 @@ import { createBlankProject, updateLineText } from "@zhuoju/poetry-core";
 import { LAST_PROJECT_ID_KEY } from "../features/evidence/libraryReference";
 import type { SearchMaterial } from "../workers/search.types";
 import { App } from "./App";
+import { isCompactViewportWidth } from "./useViewport.js";
 
 const originalInnerWidth = window.innerWidth;
 const libraryMaterial: SearchMaterial = {
@@ -215,6 +216,12 @@ describe("application routes", () => {
       await screen.findByRole("heading", { name: "只读查看" })
     ).toBeTruthy();
     expect(screen.queryByText(/项目 ID/)).toBeNull();
+  });
+
+  it("does not treat a transient zero-width viewport as compact", () => {
+    expect(isCompactViewportWidth(0)).toBe(false);
+    expect(isCompactViewportWidth(959)).toBe(true);
+    expect(isCompactViewportWidth(960)).toBe(false);
   });
 
   it("renders a persisted poem in compact read-only mode", async () => {

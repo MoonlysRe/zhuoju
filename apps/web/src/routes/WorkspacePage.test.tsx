@@ -8,7 +8,7 @@ import {
   within
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 import {
   advanceCreationStage,
@@ -226,7 +226,52 @@ function createRepository(project: PoemProject) {
   };
 }
 
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <p data-testid="location-probe">
+      {location.pathname}
+      {location.search}
+    </p>
+  );
+}
+
 describe("WorkspacePage character locking", () => {
+  it("opens allusion search on the allusions tab with the current seed", async () => {
+    const project = createProjectWithContext();
+    const repository = createRepository(project);
+    const allusionLoader = vi.fn(async () => ({
+      version: "test-v1",
+      records: [],
+      loadDetails: vi.fn()
+    }));
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route
+              path="/workspace/:id"
+              element={<WorkspacePage allusionLoader={allusionLoader} />}
+            />
+            <Route path="/library" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    const disclosure = await screen.findByTestId(
+      "workspace-context-disclosure"
+    );
+    fireEvent.click(disclosure.querySelector("summary")!);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "查看更多典故" })
+    );
+
+    expect(
+      (await screen.findByTestId("location-probe")).textContent
+    ).toBe("/library?tab=allusions&q=%E7%81%AF");
+  });
+
   it("keeps the collapsed context and brief in the sidebar before the editor", async () => {
     const project = createProjectWithContext();
     const repository = createRepository(project);
@@ -246,11 +291,14 @@ describe("WorkspacePage character locking", () => {
     const contextSlot = screen.getByTestId("workspace-context-slot");
     const editorSlot = screen.getByTestId("workspace-editor-slot");
     const disclosure = screen.getByTestId("workspace-context-disclosure");
+    const contextScroll = screen.getByTestId("workspace-context-scroll");
     const briefPanel = screen.getByRole("complementary", {
       name: "创作简报"
     });
 
     expect(contextSlot.contains(contextHeading)).toBe(true);
+    expect(contextSlot.contains(contextScroll)).toBe(true);
+    expect(disclosure.contains(contextScroll)).toBe(true);
     expect(contextSlot.contains(disclosure)).toBe(true);
     expect(contextSlot.contains(briefPanel)).toBe(true);
     expect(editorSlot.contains(screen.getByLabelText("第 1 句，七言"))).toBe(
@@ -267,12 +315,72 @@ describe("WorkspacePage character locking", () => {
       `· ${project.creationContext!.references.length} 条材料`
     );
     expect(screen.getByText("当前阶段 · 全篇")).toBeTruthy();
-    expect(screen.getByText("灯在，人未归")).toBeTruthy();
+    expect(screen.getAllByText("灯在，人未归").length).toBeGreaterThan(0);
     for (const role of ["起", "承", "转", "合"]) {
       expect(screen.getAllByText(role).length).toBeGreaterThan(0);
     }
     expect(screen.getByRole("heading", { name: "本地古句" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "AI 联想" })).toBeTruthy();
+  });
+
+  it("shows local allusion recommendations and persists a pinned reference", async () => {
+    const project = createProjectWithContext();
+    const repository = createRepository(project);
+    const allusionLoader = vi.fn(async () => ({
+      version: "test-v1",
+      records: [
+        {
+          id: "allusion-lamp",
+          headword: "孤灯夜坐",
+          aliases: ["孤灯"],
+          category: "情思",
+          summary: "写独夜与等待。",
+          themes: ["等待", "夜"],
+          emotions: ["孤独"],
+          scenes: ["夜"],
+          status: "verified" as const,
+          sourceName: "测试原典",
+          sourceUrl: "https://example.org/allusion",
+          sourceTier: "secondary" as const,
+          creationMethod: "human_verified",
+          dataVersion: "test-v1"
+        }
+      ],
+      loadDetails: vi.fn()
+    }));
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route
+              path="/workspace/:id"
+              element={<WorkspacePage allusionLoader={allusionLoader} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "典故推荐" })
+    ).toBeTruthy();
+    expect(screen.getByText("孤灯夜坐")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "固定典故“孤灯夜坐”" })
+    );
+
+    await waitFor(() => expect(repository.saveProject).toHaveBeenCalled());
+    const saved = repository.saveProject.mock.calls.at(-1)?.[0] as PoemProject;
+    expect(saved.creationContext?.references).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "verified_allusion",
+          referenceId: "allusion-lamp",
+          status: "pinned"
+        })
+      ])
+    );
   });
 
   it("persists a user answer and a different selected direction once each", async () => {
@@ -296,13 +404,13 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    const answerButton = await screen.findByRole("button", {
+    const answerButton = await screen.findByRole("radio", {
       name: "等待与未归"
     });
     const directionButton = screen.getByRole("button", {
       name: /灯为旧证/
     });
-    expect((answerButton as HTMLButtonElement).disabled).toBe(false);
+    expect((answerButton as HTMLInputElement).disabled).toBe(false);
     expect((directionButton as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(answerButton);
@@ -604,6 +712,57 @@ describe("WorkspacePage character locking", () => {
       ).toMatchObject({
         level: "word",
         currentText: "又绿江",
+        locks: []
+      });
+    });
+  });
+
+  it("uses the unlocked middle when the selected character is locked", async () => {
+    const project = createProjectWithText();
+    project.lines[0] = {
+      ...project.lines[0]!,
+      text: "忽闻檐角风铃语",
+      locks: [
+        { start: 0, end: 4, level: "word" },
+        { start: 6, end: 7, level: "character" }
+      ]
+    };
+    const repository = createRepository(project);
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      if (String(input).endsWith("/assistant/config")) {
+        return Response.json({
+          data: { configured: true, model: "deepseek-v4-pro" }
+        });
+      }
+      return Response.json({ data: { candidates: [] } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route path="/workspace/:id" element={<WorkspacePage />} />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    fireEvent.click(
+      await screen.findByLabelText(/第 1 句第 7 字“语”/)
+    );
+    fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
+    await screen.findByText("DeepSeek 已配置");
+
+    fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
+
+    await waitFor(() => {
+      const candidateCall = fetchMock.mock.calls.find(([input]) =>
+        String(input).endsWith("/assist/candidates")
+      );
+      expect(candidateCall).toBeTruthy();
+      expect(JSON.parse(String(candidateCall?.[1]?.body))).toMatchObject({
+        level: "word",
+        currentText: "风铃",
         locks: []
       });
     });

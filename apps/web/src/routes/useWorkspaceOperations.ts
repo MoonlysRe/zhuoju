@@ -14,10 +14,12 @@ import {
 import type { AiAdoptionRequest } from "../features/ai/WorkspaceAiPanel.js";
 import { adoptAiText } from "../features/ai/aiController.js";
 import {
+  addAllusionReference,
   answerQuestion,
   selectDirection,
   touchCreationContext
 } from "../features/brief/creationContext.js";
+import type { AllusionRecommendation } from "../features/brief/allusionRecommendations.js";
 import {
   applyFormChange,
   applyRhymeChange,
@@ -147,6 +149,41 @@ export function useWorkspaceOperations({
         new Date().toISOString()
       ),
       "创作方向已保存。"
+    );
+  }
+
+  function pinAllusionRecommendation(
+    recommendation: AllusionRecommendation
+  ): void {
+    if (!project?.creationContext) {
+      return;
+    }
+    persistCreationContext(
+      addAllusionReference(
+        project.creationContext,
+        recommendation.allusion,
+        recommendation.reason,
+        new Date().toISOString()
+      ),
+      "典故已固定到创作上下文。"
+    );
+  }
+
+  function rejectAllusionRecommendation(
+    recommendation: AllusionRecommendation
+  ): void {
+    if (!project?.creationContext) {
+      return;
+    }
+    persistCreationContext(
+      addAllusionReference(
+        project.creationContext,
+        recommendation.allusion,
+        recommendation.reason,
+        new Date().toISOString(),
+        "rejected"
+      ),
+      "已记录不再推荐这条典故。"
     );
   }
 
@@ -345,14 +382,16 @@ export function useWorkspaceOperations({
 
   function syncGlobalAnalysis(
     kind: "drafts" | "critique",
-    bodyRevision: number
+    bodyRevision: number,
+    contextRevision: number
   ): void {
     const current = latestProjectRef.current;
     const context = current?.creationContext;
     if (
       !current ||
       !context ||
-      (context.bodyRevision ?? 0) !== bodyRevision
+      (context.bodyRevision ?? 0) !== bodyRevision ||
+      context.revision !== contextRevision
     ) {
       return;
     }
@@ -360,7 +399,8 @@ export function useWorkspaceOperations({
       context,
       kind,
       new Date().toISOString(),
-      bodyRevision
+      bodyRevision,
+      contextRevision
     );
     if (nextContext === context) {
       return;
@@ -383,6 +423,8 @@ export function useWorkspaceOperations({
     updateBrief,
     answerContextQuestion,
     selectContextDirection,
+    pinAllusionRecommendation,
+    rejectAllusionRecommendation,
     saveBrief,
     updateTitle,
     updateLines,

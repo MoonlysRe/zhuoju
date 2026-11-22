@@ -6,6 +6,7 @@ import {
   type CreationContext
 } from "@zhuoju/poetry-core";
 
+import { answerQuestion } from "../brief/creationContext.js";
 import {
   getGlobalAnalysisState,
   markGlobalAnalysisSynced
@@ -93,6 +94,7 @@ describe("creation body and global analysis versions", () => {
 
     expect(critiqued.globalAnalysis).toEqual({
       basisBodyRevision: 0,
+      basisContextRevision: 2,
       syncedAt: LATER,
       kinds: ["drafts", "critique"]
     });
@@ -104,8 +106,55 @@ describe("creation body and global analysis versions", () => {
     const resynced = markGlobalAnalysisSynced(newerBody, "critique", LATER);
     expect(resynced.globalAnalysis).toEqual({
       basisBodyRevision: 1,
+      basisContextRevision: 2,
       syncedAt: LATER,
       kinds: ["critique"]
     });
+  });
+
+  it("marks global analysis as stale after a question answer changes", () => {
+    const withQuestion: CreationContext = {
+      ...context(),
+      questions: [
+        {
+          id: "question-1",
+          prompt: "诗要落在什么时间视角？",
+          options: ["当下", "回望"],
+          whyItMatters: "决定整首诗的立意。",
+          status: "pending",
+          origin: "ai",
+          basisRevision: 2
+        }
+      ]
+    };
+    const synced = markGlobalAnalysisSynced(
+      withQuestion,
+      "critique",
+      NOW
+    );
+    expect(getGlobalAnalysisState(synced)).toBe("current");
+
+    const changed = answerQuestion(
+      synced,
+      "question-1",
+      "回望",
+      LATER
+    );
+
+    expect(changed.revision).toBe(synced.revision + 1);
+    expect(getGlobalAnalysisState(changed)).toBe("stale");
+  });
+
+  it("treats legacy analysis without a context revision as stale", () => {
+    const legacy: CreationContext = {
+      ...context(),
+      globalAnalysis: {
+        basisBodyRevision: 0,
+        syncedAt: NOW,
+        kinds: ["critique"]
+      }
+    };
+
+    expect(getGlobalAnalysisState(legacy)).toBe("stale");
   });
 });

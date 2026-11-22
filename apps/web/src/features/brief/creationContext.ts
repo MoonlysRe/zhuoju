@@ -34,6 +34,17 @@ export interface CorpusReferenceMatch {
   };
 }
 
+export interface AllusionReferenceLike {
+  id: string;
+  headword: string;
+  summary: string;
+  sourceName?: string | undefined;
+  sourceUrl?: string | undefined;
+  sourceTier?: "primary" | "secondary" | undefined;
+  status: "verified" | "candidate" | "ai_association";
+  dataVersion: string;
+}
+
 export const DIRECT_START_SEED_MARKER = "尚无种子，直接起句";
 
 function createId(prefix: string): string {
@@ -122,13 +133,31 @@ export function touchCreationContext(
   };
 }
 
+export function markCreationContextDerivedStale(
+  context: CreationContext,
+  now: string
+): CreationContext {
+  return {
+    ...context,
+    derivedStale: true,
+    revision: nextRevision(context),
+    updatedAt: now
+  };
+}
+
+interface ApplyBriefRoutesOptions {
+  preserveSelections?: boolean;
+}
+
 export function applyBriefRoutes(
   context: CreationContext,
   routes: BriefRouteLike[],
   now: string,
-  questions: BriefQuestionLike[] = []
+  questions: BriefQuestionLike[] = [],
+  options: ApplyBriefRoutesOptions = {}
 ): CreationContext {
   const revision = nextRevision(context);
+  const preserveSelections = options.preserveSelections !== false;
   const associations = routes
     .flatMap((route) => route.materialDirections)
     .slice(0, 3)
@@ -143,6 +172,7 @@ export function applyBriefRoutes(
   const nextDirections = routes.map((route, index) => {
     const currentDirection = context.directions[index];
     const preserveCurrent =
+      preserveSelections &&
       currentDirection &&
       (currentDirection.status === "selected" ||
         currentDirection.status === "rejected");
@@ -164,7 +194,7 @@ export function applyBriefRoutes(
     (question) => question.status === "answered"
   );
   const nextQuestions =
-    questions.length > 0 && !hasAnsweredQuestion
+    questions.length > 0 && (!hasAnsweredQuestion || !preserveSelections)
       ? questions.slice(0, 2).map((question, index) => ({
           id: context.questions[index]?.id ?? createId(`question-${index + 1}`),
           prompt: question.prompt,
@@ -177,14 +207,17 @@ export function applyBriefRoutes(
       : context.questions;
   return {
     ...context,
+    stage: preserveSelections ? context.stage : "intent",
     questions: nextQuestions,
     directions: nextDirections,
+    skeleton: preserveSelections ? context.skeleton : [],
     references: [
       ...context.references.filter(
         (reference) => reference.kind !== "ai_association"
       ),
       ...associations
     ],
+    derivedStale: false,
     revision,
     updatedAt: now
   };
@@ -274,6 +307,99 @@ export function addCorpusReferences(
     ...context,
     references: [...context.references, ...additions],
     revision,
+    updatedAt: now
+  };
+}
+
+export function addAllusionReference(
+  context: CreationContext,
+  allusion: AllusionReferenceLike,
+  reason: string,
+  now: string,
+  status: "pinned" | "rejected" = "pinned"
+): CreationContext {
+  if (
+    context.references.some(
+      (reference) =>
+        reference.referenceId === allusion.id
+    )
+  ) {
+    return context;
+  }
+
+  const revision = nextRevision(context);
+  const kind =
+    allusion.status === "verified"
+      ? "verified_allusion"
+      : allusion.status === "candidate"
+        ? "allusion_candidate"
+        : "ai_association";
+  const sourceTier =
+    allusion.sourceTier ??
+    (allusion.status === "ai_association" ? "ai_association" : "secondary");
+  return {
+    ...context,
+    references: [
+      ...context.references,
+      {
+        id: createId("reference-allusion"),
+        kind,
+        referenceId: allusion.id,
+        text: allusion.headword,
+        excerpt: allusion.summary,
+        sourceName: allusion.sourceName ?? "原典来源待补充",
+        ...(allusion.sourceUrl ? { sourceUrl: allusion.sourceUrl } : {}),
+        sourceTier,
+        status,
+        dataVersion: allusion.dataVersion,
+        matchReason: reason.trim()
+      }
+    ],
+    revision,
+    updatedAt: now
+  };
+}
+
+export function setAllusionReferenceStatus(
+  context: CreationContext,
+  referenceId: string,
+  status: "pinned" | "rejected",
+  now: string
+): CreationContext {
+  const target = context.references.find(
+    (reference) =>
+      reference.id === referenceId || reference.referenceId === referenceId
+  );
+  if (!target || target.status === status) {
+    return context;
+  }
+  const revision = nextRevision(context);
+  return {
+    ...context,
+    references: context.references.map((reference) =>
+      reference.id === target.id ? { ...reference, status } : reference
+    ),
+    revision,
+    updatedAt: now
+  };
+}
+
+export function removeAllusionReference(
+  context: CreationContext,
+  referenceId: string,
+  now: string
+): CreationContext {
+  const remaining = context.references.filter(
+    (reference) =>
+      reference.id !== referenceId && reference.referenceId !== referenceId
+  );
+  if (remaining.length === context.references.length) {
+    return context;
+  }
+  return {
+    ...context,
+    references: remaining,
+    revision: nextRevision(context),
     updatedAt: now
   };
 }

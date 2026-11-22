@@ -54,7 +54,7 @@ describe("CreationContextPanel", () => {
     expect(screen.getByText("“孤灯”")).toBeTruthy();
     expect(screen.getByText(/更想让这个念头/)).toBeTruthy();
     expect(
-      screen.getAllByRole("button", { name: /等待与未归|坚守与自照|追忆与物是人非/ })
+      screen.getAllByRole("radio", { name: /等待与未归|坚守与自照|追忆与物是人非/ })
     ).toHaveLength(3);
     for (const title of ["灯在，人未归", "灯为旧证", "并非为人守灯"]) {
       expect(screen.getByRole("button", { name: new RegExp(title) })).toBeTruthy();
@@ -69,6 +69,34 @@ describe("CreationContextPanel", () => {
     expect(screen.getAllByText("本地模板")).toHaveLength(3);
   });
 
+  it("exposes mutually exclusive question choices as radio groups", () => {
+    const context = routedContext();
+    render(<CreationContextPanel context={context} />);
+
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
+    expect(screen.getAllByRole("radio")).toHaveLength(
+      context.questions[0]!.options.length
+    );
+  });
+
+  it("shows a clear re-evaluate action when brief-derived context is stale", () => {
+    const onReevaluate = vi.fn();
+    render(
+      <CreationContextPanel
+        context={{ ...routedContext(), derivedStale: true }}
+        onReevaluate={onReevaluate}
+      />
+    );
+
+    expect(
+      screen.getByText(/创作简报已修改.*方向和骨架.*过期/)
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "重新推演方向" })
+    );
+    expect(onReevaluate).toHaveBeenCalledOnce();
+  });
+
   it("reports a selected answer and a selected direction", () => {
     const onAnswerQuestion = vi.fn();
     const onSelectDirection = vi.fn();
@@ -80,10 +108,9 @@ describe("CreationContextPanel", () => {
         onSelectDirection={onSelectDirection}
       />
     );
-
-    const answerButton = screen.getByRole("button", {
+    const answerButton = screen.getByRole("radio", {
       name: "等待与未归"
-    }) as HTMLButtonElement;
+    }) as HTMLInputElement;
     const directionButton = screen.getByRole("button", {
       name: /灯为旧证/
     }) as HTMLButtonElement;
@@ -118,6 +145,32 @@ describe("CreationContextPanel", () => {
     expect(screen.getByText("起灯", { selector: "ol span" })).toBeTruthy();
   });
 
+  it("collapses completed question and direction decisions after the skeleton appears", () => {
+    const routed = routedContext();
+    const answered = {
+      ...routed,
+      questions: routed.questions.map((question) => ({
+        ...question,
+        status: "answered" as const,
+        answer: "等待与未归",
+        origin: "user" as const
+      }))
+    };
+    const withSkeleton = selectDirection(
+      answered,
+      answered.directions[0]!.id,
+      "qijue",
+      NOW
+    );
+    render(<CreationContextPanel context={withSkeleton} />);
+
+    expect(
+      screen.getByText("方向问题").closest("details")?.open
+    ).toBe(false);
+    expect(screen.getByText("已选方向").closest("details")?.open).toBe(false);
+    expect(screen.getByRole("heading", { name: "骨架预览" })).toBeTruthy();
+  });
+
   it("shows the body version and whether global analysis is current", () => {
     const context = {
       ...routedContext(),
@@ -146,12 +199,73 @@ describe("CreationContextPanel", () => {
     expect(screen.getByText("正文第 4 版 · 全局理解需要同步")).toBeTruthy();
   });
 
+  it("marks global analysis stale when the creation context revision changes", () => {
+    const context = {
+      ...routedContext(),
+      bodyRevision: 3
+    };
+    const { rerender } = render(
+      <CreationContextPanel
+        context={{
+          ...context,
+          globalAnalysis: {
+            basisBodyRevision: 3,
+            basisContextRevision: context.revision,
+            syncedAt: NOW,
+            kinds: ["critique"]
+          }
+        }}
+      />
+    );
+
+    expect(screen.getByText("正文第 3 版 · 全局理解已同步")).toBeTruthy();
+
+    rerender(
+      <CreationContextPanel
+        context={{
+          ...context,
+          revision: context.revision + 1,
+          globalAnalysis: {
+            basisBodyRevision: 3,
+            basisContextRevision: context.revision,
+            syncedAt: NOW,
+            kinds: ["critique"]
+          }
+        }}
+      />
+    );
+
+    expect(screen.getByText("正文第 3 版 · 全局理解需要同步")).toBeTruthy();
+  });
+
+  it("opens the AI panel from the global analysis status", () => {
+    const onOpenAi = vi.fn();
+    const context = {
+      ...routedContext(),
+      bodyRevision: 3,
+      globalAnalysis: {
+        basisBodyRevision: 3,
+        basisContextRevision: routedContext().revision,
+        syncedAt: NOW,
+        kinds: ["critique" as const]
+      }
+    };
+    render(
+      <CreationContextPanel context={context} onOpenAi={onOpenAi} />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "在 AI 助手中查看理解" })
+    );
+    expect(onOpenAi).toHaveBeenCalledOnce();
+  });
+
   it("renders as read-only when interaction is disabled", () => {
     const context = routedContext();
     render(<CreationContextPanel context={context} interactive={false} />);
 
     expect(
-      (screen.getByRole("button", { name: "等待与未归" }) as HTMLButtonElement)
+      (screen.getByRole("radio", { name: "等待与未归" }) as HTMLInputElement)
         .disabled
     ).toBe(true);
     expect(
@@ -202,5 +316,86 @@ describe("CreationContextPanel", () => {
     expect(screen.getByText("孤灯不明思欲绝")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "AI 联想" })).toBeTruthy();
     expect(screen.getByText("非历史证据")).toBeTruthy();
+  });
+
+  it("shows a pinned verified allusion in the persisted reference list", () => {
+    const routed = routedContext();
+    render(
+      <CreationContextPanel
+        context={{
+          ...routed,
+          references: [
+            ...routed.references,
+            {
+              id: "reference-allusion-1",
+              kind: "verified_allusion",
+              referenceId: "allusion-zhuangzhou",
+              text: "庄周梦蝶",
+              excerpt: "写梦境与物我难分。",
+              sourceName: "庄子 · 齐物论",
+              sourceUrl: "https://example.org/zhuangzi",
+              sourceTier: "primary",
+              status: "pinned",
+              dataVersion: "test-v1"
+            }
+          ]
+        }}
+      />
+    );
+
+    expect(screen.getByRole("heading", { name: "正式典故" })).toBeTruthy();
+    expect(screen.getByText("有原典")).toBeTruthy();
+    expect(screen.getByText("庄周梦蝶")).toBeTruthy();
+    expect(screen.getByText("庄子 · 齐物论")).toBeTruthy();
+  });
+
+  it("shows contextual allusion recommendations with pin and reject actions", () => {
+    const onPinAllusion = vi.fn();
+    const onRejectAllusion = vi.fn();
+    render(
+      <CreationContextPanel
+        context={routedContext()}
+        allusionRecommendations={[
+          {
+            allusion: {
+              id: "allusion-zhuangzhou",
+              headword: "庄周梦蝶",
+              aliases: ["梦蝶"],
+              category: "人物",
+              summary: "写梦境与物我难分。",
+              themes: ["梦"],
+              emotions: ["惘然"],
+              scenes: ["夜"],
+              status: "verified",
+              sourceName: "庄子 · 齐物论",
+              sourceUrl: "https://example.org/zhuangzi",
+              sourceTier: "primary",
+              creationMethod: "human_verified",
+              dataVersion: "test-v1"
+            },
+            score: 180,
+            reason: "匹配：梦、夜"
+          }
+        ]}
+        onPinAllusion={onPinAllusion}
+        onRejectAllusion={onRejectAllusion}
+      />
+    );
+
+    expect(screen.getByRole("heading", { name: "典故推荐" })).toBeTruthy();
+    expect(screen.getByText("匹配：梦、夜")).toBeTruthy();
+    expect(screen.getByText("有原典")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "固定典故“庄周梦蝶”" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "拒绝典故“庄周梦蝶”" })
+    );
+
+    expect(onPinAllusion).toHaveBeenCalledWith(
+      expect.objectContaining({ allusion: expect.objectContaining({ id: "allusion-zhuangzhou" }) })
+    );
+    expect(onRejectAllusion).toHaveBeenCalledOnce();
   });
 });

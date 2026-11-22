@@ -23,6 +23,10 @@ import type {
   CandidateItem,
   CandidateValidationRequest
 } from "./candidateValidation.js";
+import {
+  findNearestUnlockedRange,
+  isRangeFullyLocked
+} from "./candidateValidation.js";
 import type { CritiqueReport } from "./CritiquePanel.js";
 import type {
   DraftLineAdoption,
@@ -110,7 +114,11 @@ interface UseWorkspaceAiOptions {
   open?: boolean;
   onTargetLineChange?: ((lineIndex: number) => void) | undefined;
   onGlobalAnalysisSynced?:
-    | ((kind: "drafts" | "critique", bodyRevision: number) => void)
+    | ((
+        kind: "drafts" | "critique",
+        bodyRevision: number,
+        contextRevision: number
+      ) => void)
     | undefined;
 }
 
@@ -168,31 +176,66 @@ export function useWorkspaceAi({
     selection,
     targetLine?.text.length ?? 0
   );
+  const fullLineLocks = targetLine?.locks ?? [];
+  const lockSignature = fullLineLocks
+    .map((lock) => `${lock.start}:${lock.end}:${lock.level}`)
+    .join("|");
   const selectionSignature = selectionRange
-    ? `${selectionRange.start}:${selectionRange.end}`
-    : "whole-line";
+    ? `${selectionRange.start}:${selectionRange.end}@${lockSignature}`
+    : `whole-line@${lockSignature}`;
+  const requestedRange: TextRange | null =
+    selectionRange ?? {
+      start: 0,
+      end: targetLine?.text.length ?? 0
+    };
+  const requestedRangeFullyLocked =
+    requestedRange.end > requestedRange.start &&
+    isRangeFullyLocked(
+      fullLineLocks,
+      targetLine?.text.length ?? 0,
+      requestedRange
+    );
+  const nearestUnlockedRange = requestedRangeFullyLocked
+    ? findNearestUnlockedRange(
+        fullLineLocks,
+        targetLine?.text.length ?? 0,
+        requestedRange
+      )
+    : null;
+  const candidateRange = requestedRangeFullyLocked
+    ? nearestUnlockedRange
+    : selectionRange;
+  const candidateRangeFullyLocked =
+    requestedRangeFullyLocked && candidateRange === null;
+  const candidateRangeAdjusted =
+    selectionRange !== null &&
+    candidateRange !== null &&
+    (candidateRange.start !== selectionRange.start ||
+      candidateRange.end !== selectionRange.end);
   const candidateLevel = candidateLevelForSelection(
     targetLine?.text ?? "",
-    selectionRange
+    candidateRange
   );
-  const candidateText = selectionRange
-    ? targetLine!.text.slice(selectionRange.start, selectionRange.end)
+  const candidateStart = candidateRange?.start ?? 0;
+  const candidateEnd =
+    candidateRange?.end ?? targetLine?.text.length ?? 0;
+  const candidateText = candidateRange
+    ? targetLine!.text.slice(candidateRange.start, candidateRange.end)
     : targetLine?.text ?? "";
-  const candidateLocks: CandidateValidationRequest["locks"] = selectionRange
-    ? (targetLine?.locks ?? []).flatMap((lock) => {
-        const start = Math.max(lock.start, selectionRange.start);
-        const end = Math.min(lock.end, selectionRange.end);
+  const candidateLocks: CandidateValidationRequest["locks"] =
+    fullLineLocks.flatMap((lock) => {
+        const start = Math.max(lock.start, candidateStart);
+        const end = Math.min(lock.end, candidateEnd);
         return end > start
           ? [
               {
-                start: start - selectionRange.start,
-                end: end - selectionRange.start,
+                start: start - candidateStart,
+                end: end - candidateStart,
                 level: lock.level
               }
             ]
           : [];
-      })
-    : targetLine?.locks ?? [];
+      });
   const expectedLength =
     candidateLevel === "line" ? lineLayoutLength : candidateText.length;
   const candidateMustInclude = literalPoemConstraints(
@@ -437,6 +480,11 @@ export function useWorkspaceAi({
   }
 
   async function requestCandidates(): Promise<void> {
+    if (candidateRangeFullyLocked) {
+      setCancelNotice(null);
+      setError("当前句已全部锁定，请先解除任意锁定再请求局部候选。");
+      return;
+    }
     setAvoidRoutesCompatibilityNotice(false);
     await runAction("candidates", async (signal) => {
       const data = await request<CandidateResponse>("/v1/assist/candidates", {
@@ -444,9 +492,16 @@ export function useWorkspaceAi({
         form: project.form!.type,
         lineIndex: targetLineIndex,
         currentText: candidateText,
-        neighboringLines: project.lines
-          .filter((_, index) => index !== targetLineIndex)
-          .map((line) => line.text),
+        neighboringLines: [
+          `目标句（只改候选范围，锁定字必须保留）：${targetLine?.text ?? ""}${
+            candidateRange
+              ? `；候选范围：第 ${candidateRange.start + 1}–${candidateRange.end} 字“${candidateText}”`
+              : "；候选范围：整句"
+          }`,
+          ...project.lines
+            .filter((_, index) => index !== targetLineIndex)
+            .map((line) => line.text)
+        ],
         locks: candidateLocks,
         mustInclude: candidateMustInclude,
         forbidden: candidateForbidden,
@@ -478,6 +533,7 @@ export function useWorkspaceAi({
     await runAction("drafts", async (signal) => {
       const requestSignature = resultSignature;
       const requestBodyRevision = project.creationContext?.bodyRevision ?? 0;
+      const requestContextRevision = project.creationContext?.revision ?? 0;
       const data = await request<DraftResponse>("/v1/assist/drafts", {
         form: project.form!.type,
         currentLines: project.lines.map((line) => line.text),
@@ -500,7 +556,11 @@ export function useWorkspaceAi({
       setDrafts(data.variants);
       setResultsStale(false);
       setActiveResult("drafts");
-      onGlobalAnalysisSynced?.("drafts", requestBodyRevision);
+      onGlobalAnalysisSynced?.(
+        "drafts",
+        requestBodyRevision,
+        requestContextRevision
+      );
     });
   }
 
@@ -508,6 +568,7 @@ export function useWorkspaceAi({
     await runAction("critique", async (signal) => {
       const requestSignature = resultSignature;
       const requestBodyRevision = project.creationContext?.bodyRevision ?? 0;
+      const requestContextRevision = project.creationContext?.revision ?? 0;
       const data = await request<CritiqueReport>("/v1/assist/critique", {
         lines: project.lines.map((line) => line.text),
         selectedEvidenceIds: project.sourcesUsed.map((source) => source.id),
@@ -523,7 +584,11 @@ export function useWorkspaceAi({
       setCritique(data);
       setResultsStale(false);
       setActiveResult("critique");
-      onGlobalAnalysisSynced?.("critique", requestBodyRevision);
+      onGlobalAnalysisSynced?.(
+        "critique",
+        requestBodyRevision,
+        requestContextRevision
+      );
     });
   }
 
@@ -556,8 +621,8 @@ export function useWorkspaceAi({
     return onAdopt({
       lineIndex: targetLineIndex,
       text: candidate.text,
-      ...(selectionRange
-        ? { start: selectionRange.start, end: selectionRange.end }
+      ...(candidateRange
+        ? { start: candidateRange.start, end: candidateRange.end }
         : {}),
       mode: "adopt",
       provider: "deepseek",
@@ -585,6 +650,10 @@ export function useWorkspaceAi({
     globalAnalysisState,
     ignoredCandidateConstraints,
     validationRequest,
+    candidateRangeFullyLocked,
+    candidateRangeAdjusted,
+    candidateRange,
+    candidateText,
     rankedCandidates,
     displayedResult,
     loading,

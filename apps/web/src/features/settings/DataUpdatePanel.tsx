@@ -3,8 +3,26 @@ import { useEffect, useState } from "react";
 import {
   DataPackHashError,
   browserDataPackService,
-  type DataPackManifest
+  type DataPackManifest,
+  type DataPackStorageUsage
 } from "../../lib/data/dataPackService.js";
+
+function formatMegabytes(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(bytes > 0 && bytes < 1024 * 1024 ? 1 : 0)} MB`;
+}
+
+function manifestSize(manifest: DataPackManifest): number {
+  if (manifest.totalSize !== undefined) {
+    return manifest.totalSize;
+  }
+  if (manifest.format === "legacy-single-file") {
+    return manifest.files.reduce((total, file) => total + file.size, 0);
+  }
+  return [...manifest.catalogs, ...manifest.shards].reduce(
+    (total, file) => total + file.size,
+    0
+  );
+}
 
 export function DataUpdatePanel() {
   const [currentVersion, setCurrentVersion] = useState<string | null>(null);
@@ -12,18 +30,22 @@ export function DataUpdatePanel() {
   const [state, setState] = useState("正在读取本地数据版本…");
   const [downloading, setDownloading] = useState(false);
   const [stagedVersion, setStagedVersion] = useState<string | null>(null);
+  const [fullOffline, setFullOffline] = useState(false);
+  const [usage, setUsage] = useState<DataPackStorageUsage | null>(null);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       browserDataPackService.getCurrentVersion(),
-      browserDataPackService.listStagedVersions()
+      browserDataPackService.listStagedVersions(),
+      browserDataPackService.getStorageUsage()
     ])
-      .then(([version, stagedVersions]) => {
+      .then(([version, stagedVersions, storageUsage]) => {
         if (!active) {
           return;
         }
         setCurrentVersion(version);
+        setUsage(storageUsage);
         const recovered = stagedVersions[0] ?? null;
         setStagedVersion(recovered);
         setState(
@@ -43,6 +65,10 @@ export function DataUpdatePanel() {
       active = false;
     };
   }, []);
+
+  async function refreshUsage(): Promise<void> {
+    setUsage(await browserDataPackService.getStorageUsage());
+  }
 
   async function checkForUpdate(): Promise<void> {
     setState("正在检查更新…");
@@ -73,11 +99,20 @@ export function DataUpdatePanel() {
     }
     setDownloading(true);
     try {
-      await browserDataPackService.downloadUpdate(pending, (completed, total) => {
-        setState(`正在校验并保存 ${completed}/${total} 个文件…`);
+      await browserDataPackService.downloadUpdate(pending, {
+        fullOffline:
+          pending.format === "sharded-v1" ? fullOffline : true,
+        onProgress: (completed, total) => {
+          setState(`正在校验并保存 ${completed}/${total} 个文件…`);
+        }
       });
       setStagedVersion(pending.version);
-      setState("数据包已下载并通过哈希校验，等待你启用。");
+      setState(
+        pending.format === "sharded-v1" && !fullOffline
+          ? "目录与检索索引已下载并通过校验；冷门正文会在检索时按需获取。"
+          : "完整数据包已下载并通过哈希校验，等待你启用。"
+      );
+      await refreshUsage();
     } catch (error) {
       setState(
         error instanceof DataPackHashError
@@ -109,8 +144,23 @@ export function DataUpdatePanel() {
       );
       setPending(null);
       setStagedVersion(null);
+      await refreshUsage();
     } catch (error) {
       setState(error instanceof Error ? error.message : "数据包启用失败。");
+    }
+  }
+
+  async function cleanup(version: string): Promise<void> {
+    try {
+      await browserDataPackService.removeVersion(version);
+      setState(`已清理数据版本 ${version}。`);
+      await refreshUsage();
+    } catch (error) {
+      setState(
+        error instanceof Error
+          ? error.message
+          : `无法清理数据版本 ${version}。`
+      );
     }
   }
 
@@ -130,8 +180,26 @@ export function DataUpdatePanel() {
       {pending || stagedVersion ? (
         <p>
           可用版本：{pending?.version ?? stagedVersion}
-          {pending?.releasedAt ? ` · ${pending.releasedAt}` : ""}
+          {pending?.format === "legacy-single-file" && pending.releasedAt
+            ? ` · ${pending.releasedAt}`
+            : ""}
         </p>
+      ) : null}
+      {pending ? (
+        <div className="field-readout">
+          <p>无总容量上限；预计占用 {formatMegabytes(manifestSize(pending))}。</p>
+          {pending.format === "sharded-v1" &&
+          pending.capabilities.fullOfflineDownload ? (
+            <label>
+              <input
+                checked={fullOffline}
+                onChange={(event) => setFullOffline(event.target.checked)}
+                type="checkbox"
+              />{" "}
+              下载完整离线资料库
+            </label>
+          ) : null}
+        </div>
       ) : null}
       <div className="composer-actions">
         <button
@@ -162,6 +230,36 @@ export function DataUpdatePanel() {
         ) : null}
       </div>
       <p className="field-readout">当前版本：{currentVersion ?? "未安装"}</p>
+      {usage ? (
+        <>
+          <p className="field-readout">
+            已用空间：{formatMegabytes(usage.usedBytes)} · 可清理：
+            {formatMegabytes(usage.cleanableBytes)}
+          </p>
+          {usage.versions.length > 0 ? (
+            <ul aria-label="已安装数据版本">
+              {usage.versions.map((entry) => (
+                <li key={entry.version}>
+                  <span>{entry.version}</span>
+                  {entry.current ? (
+                    <span> · 当前启用</span>
+                  ) : entry.referenced ? (
+                    <span> · 仍被草稿引用，暂不能清理</span>
+                  ) : (
+                    <button
+                      className="secondary-action button-reset"
+                      onClick={() => void cleanup(entry.version)}
+                      type="button"
+                    >
+                      清理 {entry.version}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
     </section>
   );
 }

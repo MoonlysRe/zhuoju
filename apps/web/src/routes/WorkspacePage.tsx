@@ -28,7 +28,18 @@ import { WorkspaceLayout } from "../features/editor/WorkspaceLayout";
 import { WorkspaceStatusBar } from "../features/editor/WorkspaceStatusBar";
 import { useSimilarityCheck } from "../features/editor/useSimilarityCheck";
 import { MeterPanel } from "../features/meter/MeterPanel";
+import { recommendAllusions } from "../features/brief/allusionRecommendations";
+import type {
+  AllusionCatalogRecord,
+  AllusionDetail
+} from "../features/evidence/allusionTypes";
+import {
+  buildAllusionSearchQuery,
+  buildLibraryPath
+} from "../features/evidence/libraryNavigation";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
+import { loadBundledAllusions, type LoadedAllusionPack } from "../lib/data/allusionPack";
+import { browserPackFileStorage } from "../lib/data/packFileStorage";
 import { WorkspaceContextSidebar } from "./WorkspaceContextSidebar";
 import { useWorkspaceOperations } from "./useWorkspaceOperations";
 import { useWorkspaceProject } from "./useWorkspaceProject";
@@ -49,9 +60,13 @@ const workspaceFormTargetLabels: Record<Form, string> = {
 
 interface WorkspacePageProps {
   similarityFetchImpl?: typeof fetch;
+  allusionLoader?: () => Promise<LoadedAllusionPack>;
 }
 
-export function WorkspacePage({ similarityFetchImpl }: WorkspacePageProps = {}) {
+export function WorkspacePage({
+  similarityFetchImpl,
+  allusionLoader
+}: WorkspacePageProps = {}) {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const repository = useProjectRepository();
@@ -80,6 +95,12 @@ export function WorkspacePage({ similarityFetchImpl }: WorkspacePageProps = {}) 
   } | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [allusionCatalog, setAllusionCatalog] = useState<
+    AllusionCatalogRecord[]
+  >([]);
+  const [, setAllusionDetails] = useState<
+    ((id: string) => Promise<AllusionDetail>) | null
+  >(null);
   const similarityButtonRef = useRef<HTMLButtonElement>(null);
   const selectedCharacter = lineSelection
     ? {
@@ -99,6 +120,30 @@ export function WorkspacePage({ similarityFetchImpl }: WorkspacePageProps = {}) 
     selectedCharacter?.lineIndex ?? null,
     similarityFetchImpl
   );
+  const currentLine = useMemo(() => {
+    const lineIndex =
+      lineSelection?.lineIndex ??
+      project?.lines.findIndex((line) => line.text.trim().length > 0) ??
+      0;
+    return project?.lines[lineIndex]?.text ?? "";
+  }, [lineSelection?.lineIndex, project?.lines]);
+  const analogyRecommendations = useMemo(
+    () =>
+      project?.creationContext
+        ? recommendAllusions({
+            context: project.creationContext,
+            brief: project.brief,
+            currentLine,
+            catalog: allusionCatalog,
+            limit: 5
+          })
+        : [],
+    [allusionCatalog, currentLine, project?.brief, project?.creationContext]
+  );
+  const allusionSearchQuery =
+    buildAllusionSearchQuery(
+      project?.creationContext?.seed || project?.title || ""
+    );
   const {
     updateBrief,
     answerContextQuestion,
@@ -111,7 +156,9 @@ export function WorkspacePage({ similarityFetchImpl }: WorkspacePageProps = {}) 
     previewRhymeBookChange,
     confirmChange,
     adoptAi,
-    syncGlobalAnalysis
+    syncGlobalAnalysis,
+    pinAllusionRecommendation,
+    rejectAllusionRecommendation
   } = useWorkspaceOperations({
     project,
     latestProjectRef,
@@ -123,6 +170,33 @@ export function WorkspacePage({ similarityFetchImpl }: WorkspacePageProps = {}) 
     reportSaveError,
     setChangePreview
   });
+
+  useEffect(() => {
+    let active = true;
+    const loadAllusions =
+      allusionLoader ??
+      (() =>
+        loadBundledAllusions({
+          storage: browserPackFileStorage
+        }));
+    void loadAllusions()
+      .then((pack) => {
+        if (!active) {
+          return;
+        }
+        setAllusionCatalog(pack.records);
+        setAllusionDetails(() => pack.loadDetails);
+      })
+      .catch(() => {
+        if (active) {
+          setAllusionCatalog([]);
+          setAllusionDetails(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [allusionLoader]);
 
   useEffect(() => {
     if (project) {
@@ -291,8 +365,17 @@ export function WorkspacePage({ similarityFetchImpl }: WorkspacePageProps = {}) 
             contextPanel={
               <>
                 <WorkspaceContextSidebar
+                  allusionRecommendations={analogyRecommendations}
+                  onFindMoreAllusions={() =>
+                    navigate(
+                      buildLibraryPath("allusions", allusionSearchQuery)
+                    )
+                  }
+                  onPinAllusion={pinAllusionRecommendation}
+                  onRejectAllusion={rejectAllusionRecommendation}
                   onAnswerQuestion={answerContextQuestion}
                   onOpenChange={setContextOpen}
+                  onOpenAi={() => setAiOpen(true)}
                   onSelectDirection={selectContextDirection}
                   open={contextOpen}
                   project={project}

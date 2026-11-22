@@ -18,10 +18,29 @@ export interface StoredTrashedProject {
   project: PoemProject;
 }
 
+export interface StoredPackFile {
+  key: string;
+  version: string;
+  path: string;
+  size: number;
+  sha256: string;
+  installedAt: string;
+  lastAccessedAt: string;
+}
+
+export interface StoredPackVersion {
+  version: string;
+  installedAt: string;
+  format: "legacy-single-file" | "sharded-v1";
+  complete: boolean;
+}
+
 export class ZhuojuDatabase extends Dexie {
   projects!: Table<PoemProject, string>;
   snapshots!: Table<StoredProjectSnapshot, string>;
   trashedProjects!: Table<StoredTrashedProject, string>;
+  packFiles!: Table<StoredPackFile, string>;
+  packVersions!: Table<StoredPackVersion, string>;
 
   constructor(name = "zhuoju") {
     super(name);
@@ -29,5 +48,7 @@ export class ZhuojuDatabase extends Dexie {
     this.projects = this.table("projects");
     this.snapshots = this.table("snapshots");
     this.trashedProjects = this.table("trashedProjects");
+    this.packFiles = this.table("packFiles");
+    this.packVersions = this.table("packVersions");
   }
 }

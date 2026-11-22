@@ -22,11 +22,13 @@ import {
   answerQuestion,
   applyBriefRoutes,
   createSeedContext,
+  markCreationContextDerivedStale,
   selectDirection,
   type CorpusReferenceMatch
 } from "./creationContext.js";
 import {
   type BriefApiData,
+  defaultProjectTitle,
   readStoredSkill,
   storeSkill
 } from "./creationComposerModel.js";
@@ -302,21 +304,27 @@ export function useCreationComposer() {
               ? nextSuggestion
               : { form: data.suggestedForm, reason: data.formReason }
           );
-          setCreationContext((current) =>
-            current
-              ? applyBriefRoutes(
-                  current,
-                  data.routes,
-                  now,
-                  data.questions ?? []
-                )
-              : current
-          );
+          setCreationContext((current) => {
+            if (!current) {
+              return current;
+            }
+            const merged = applyBriefRoutes(
+              current,
+              data.routes,
+              now,
+              data.questions ?? []
+            );
+            return briefFieldsEditedRef.current
+              ? markCreationContextDerivedStale(merged, now)
+              : merged;
+          });
           setSessionAiState("settled");
           setBriefAiNotice(
-            briefInteractionRef.current
-              ? "已保留你的选择，并补充 AI 理解、问题和方向。"
-              : null
+            briefFieldsEditedRef.current
+              ? "AI 已补充初步内容；由于简报已修改，请按当前简报重新推演。"
+              : briefInteractionRef.current
+                ? "已保留你的选择，并补充 AI 理解、问题和方向。"
+                : null
           );
         })
         .catch((requestError: unknown) => {
@@ -351,6 +359,109 @@ export function useCreationComposer() {
     briefInteractionRef.current = true;
     briefFieldsEditedRef.current = true;
     setBrief(nextBrief);
+    setCreationContext((current) =>
+      current
+        ? markCreationContextDerivedStale(
+            current,
+            new Date().toISOString()
+          )
+        : current
+    );
+  }
+
+  function briefContextInput(currentBrief: CreationBrief): string {
+    return [
+      `原始输入：${currentBrief.rawInputs.join("\n")}`,
+      currentBrief.theme ? `主题：${currentBrief.theme}` : "",
+      currentBrief.scene ? `场景：${currentBrief.scene}` : "",
+      currentBrief.emotion ? `情绪：${currentBrief.emotion}` : "",
+      currentBrief.audience ? `受众：${currentBrief.audience}` : "",
+      currentBrief.season ? `节令：${currentBrief.season}` : "",
+      currentBrief.mustInclude.length > 0
+        ? `必含词：${currentBrief.mustInclude.join("、")}`
+        : "",
+      currentBrief.forbidden.length > 0
+        ? `禁用词：${currentBrief.forbidden.join("、")}`
+        : "",
+      currentBrief.notes ? `备注：${currentBrief.notes}` : ""
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  async function refreshCreationContext(): Promise<void> {
+    if (!brief || !creationContext) {
+      return;
+    }
+    briefAbortRef.current?.abort();
+    const controller = new AbortController();
+    briefAbortRef.current = controller;
+    briefFieldsEditedRef.current = false;
+    setBriefAiLoading(true);
+    setSessionAiState("loading");
+    setBriefAiNotice(null);
+    try {
+      const data = await postApiData<BriefApiData>(
+        "/v1/brief",
+        {
+          input: briefContextInput(brief),
+          suggestedForm: form
+        },
+        { signal: controller.signal }
+      );
+      if (data.routes.length !== 3) {
+        throw new Error("AI 简报结果格式不正确。");
+      }
+      if (controller.signal.aborted) {
+        return;
+      }
+      const now = new Date().toISOString();
+      const editedDuringRefresh = briefFieldsEditedRef.current;
+      setCreationContext((current) => {
+        if (!current) {
+          return current;
+        }
+        const refreshed = applyBriefRoutes(
+          current,
+          data.routes,
+          now,
+          data.questions ?? [],
+          { preserveSelections: false }
+        );
+        return editedDuringRefresh
+          ? markCreationContextDerivedStale(refreshed, now)
+          : refreshed;
+      });
+      if (!form && data.suggestedForm) {
+        setSuggestion({
+          form: data.suggestedForm,
+          reason: data.formReason
+        });
+      }
+      setSessionAiState("settled");
+      setBriefAiNotice(
+        editedDuringRefresh
+          ? "重新推演期间简报又发生变化；请按最新简报再次推演。"
+          : "已按修改后的简报重新推演方向与骨架。"
+      );
+    } catch (requestError) {
+      if (
+        controller.signal.aborted ||
+        (requestError instanceof Error &&
+          requestError.name === "AbortError")
+      ) {
+        return;
+      }
+      setSessionAiState("failed");
+      setBriefAiNotice(
+        "重新推演未完成；当前方向和骨架仍标记为过期，请稍后重试。"
+      );
+    } finally {
+      if (briefAbortRef.current === controller) {
+        briefAbortRef.current = null;
+        setBriefAiLoading(false);
+      }
+    }
   }
 
   function chooseForm(nextForm: Form | null): void {
@@ -429,7 +540,7 @@ export function useCreationComposer() {
       }
 
       let project: PoemProject = await repository.createProject({
-        title: brief.theme?.trim() || "未命名诗稿",
+        title: defaultProjectTitle(brief),
         skillLevel,
         brief,
         form,
@@ -577,6 +688,7 @@ export function useCreationComposer() {
     chooseSkill,
     prepareBrief,
     updateBrief,
+    refreshCreationContext,
     chooseForm,
     createProject,
     startDirectProject,

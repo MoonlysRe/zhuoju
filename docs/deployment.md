@@ -78,3 +78,17 @@ $env:TEST_DATABASE_URL=$env:DATABASE_URL
 注意：schema 集成测试使用 `checkfirst=False`，同一实例重复运行前需要
 `DROP DATABASE zhuoju_test WITH (FORCE)` 后重建。该实例仅用于取证，
 不参与内测启动器，也不作为产品部署形态。
+
+### 中文检索对 locale 的硬要求
+
+pg_trgm 只对"数据库 locale 认为是字母"的字符生成三元组。在 Windows 上：
+
+- 纯 C locale + UTF-8 编码的构建**不生成 CJK 三元组**
+  （`show_trgm('空山新雨后')` 返回空数组），相似度恒为 0；
+- 需要 **ICU**：`initdb --locale-provider=icu --icu-locale=zh-CN --locale=C -E UTF8`。
+- conda-forge 的 win-64 `postgresql` 构建不含 ICU，所以便携实例只能验证 ASCII
+  路径；官方 Windows 安装包与 `pgvector/pgvector` 容器带 ICU。
+
+集成测试里有一条 `test_cjk_trigrams_are_available`（`xfail(strict=True)`）专门守这条：
+在 ICU 实例上它会 XPASS 并让测试变红，提示移除标记——避免再用"SQL 能跑"冒充
+"中文能匹配"。

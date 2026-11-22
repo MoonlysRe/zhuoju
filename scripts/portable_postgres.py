@@ -128,7 +128,7 @@ def run(
     return subprocess.run(command, check=check, **kwargs)  # type: ignore[call-overload]
 
 
-def setup(prefix: Path, data: Path) -> int:
+def setup(prefix: Path, data: Path, icu_locale: str | None = None) -> int:
     require_ascii(prefix, "prefix")
     require_ascii(data, "data directory")
     cache = prefix.parent / "zj-pg-cache"
@@ -138,7 +138,17 @@ def setup(prefix: Path, data: Path) -> int:
         extract(download(entry, cache), prefix)
     if not (data / "PG_VERSION").is_file():
         environment = {**os.environ, "LC_ALL": "C", "LANG": "C"}
-        run(
+        locale_flags = ["--no-locale"]
+        if icu_locale:
+            # pg_trgm needs a locale that recognises CJK as alphabetic. The
+            # conda-forge Windows build has no ICU, so this only works on an
+            # ICU-capable PostgreSQL (official installer or pgvector image).
+            locale_flags = [
+                "--locale-provider=icu",
+                f"--icu-locale={icu_locale}",
+                "--locale=C",
+            ]
+        completed = subprocess.run(
             [
                 str(binary(prefix, "initdb")),
                 "-D",
@@ -149,10 +159,22 @@ def setup(prefix: Path, data: Path) -> int:
                 "trust",
                 "-E",
                 "UTF8",
-                "--no-locale",
+                *locale_flags,
             ],
             env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
         )
+        if completed.returncode != 0:
+            message = (completed.stderr or "") + (completed.stdout or "")
+            if "ICU is not supported" in message:
+                raise SystemExit(
+                    "This PostgreSQL build has no ICU. Chinese trigram matching "
+                    "needs an ICU-capable build (official Windows installer or "
+                    "the pgvector/pgvector image)."
+                )
+            raise SystemExit(f"initdb failed:\n{message}")
     print(f"prefix: {prefix}\ndata:   {data}")
     return start(prefix, data, DEFAULT_PORT)
 
@@ -234,10 +256,15 @@ def main() -> int:
     parser.add_argument("--prefix", type=Path, default=default_prefix())
     parser.add_argument("--data", type=Path, default=default_data())
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument(
+        "--icu-locale",
+        default=None,
+        help="Initialize with ICU, e.g. zh-CN, for CJK trigram matching.",
+    )
     arguments = parser.parse_args()
 
     if arguments.action == "setup":
-        return setup(arguments.prefix, arguments.data)
+        return setup(arguments.prefix, arguments.data, arguments.icu_locale)
     if arguments.action == "start":
         return start(arguments.prefix, arguments.data, arguments.port)
     if arguments.action == "stop":

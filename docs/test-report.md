@@ -303,7 +303,7 @@ python -m pytest apps/api/tests/integration -q
 |---|---|
 | `test_postgres_schema.py` | `CREATE EXTENSION pg_trgm/vector`、`metadata.create_all`、六张表齐备 |
 | `test_search_postgres.py`（3 条） | 真实库上的检索 SQL、字段完整性、标题/作者命中、ASCII 三元组打分与排序 |
-| `test_similarity_postgres.py` | pg_trgm 查询路径可执行（弱：只断言返回列表） |
+| `test_similarity_postgres.py` | pg_trgm 查询路径可执行；另有 `test_cjk_trigrams_are_available` 以 `xfail(strict=True)` 守住中文三元组能力 |
 
 ## 真实数据导入
 
@@ -328,3 +328,5 @@ python -m pytest apps/api/tests/integration -q
   没有证明中文能匹配——按"证据要能证明行为"的标准不成立。
 - 任务 **18 保持 `BLOCKED_EXTERNAL`**：外部环境已具备，但向量生成与
   `degraded` 降级仍未实现。
+- 新增 `test_cjk_trigrams_are_available`：当前环境 `xfailed`（C locale 无 ICU），
+  在 ICU 实例上会 XPASS 并失败，强制删除标记——把"环境不满足"变成显式信号。

@@ -64,6 +64,7 @@ describe("PoemSimilarityReport", () => {
         onMarkQuote={vi.fn()}
         onMarkAdaptation={vi.fn()}
         onContinueEditing={vi.fn()}
+        onClose={vi.fn()}
       />
     );
 
@@ -92,7 +93,8 @@ describe("PoemSimilarityReport", () => {
         onKeepOriginal: vi.fn(),
         onMarkQuote: vi.fn(),
         onMarkAdaptation: vi.fn(),
-        onContinueEditing: vi.fn()
+        onContinueEditing: vi.fn(),
+        onClose: vi.fn()
       };
       render(
         <PoemSimilarityReport
@@ -124,6 +126,7 @@ describe("PoemSimilarityReport", () => {
         onMarkQuote={vi.fn()}
         onMarkAdaptation={vi.fn()}
         onContinueEditing={vi.fn()}
+        onClose={vi.fn()}
       />
     );
 
@@ -141,5 +144,23 @@ describe("PoemSimilarityReport", () => {
     expect(
       within(secondGroup).queryByText("当前句已变化，结果已过期")
     ).toBeNull();
+  });
+
+  it("lets the reader close the whole-poem report", () => {
+    const onClose = vi.fn();
+    render(
+      <PoemSimilarityReport
+        lineResults={lineResults}
+        onKeepOriginal={vi.fn()}
+        onMarkQuote={vi.fn()}
+        onMarkAdaptation={vi.fn()}
+        onContinueEditing={vi.fn()}
+        onClose={onClose}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "关闭检查结果" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

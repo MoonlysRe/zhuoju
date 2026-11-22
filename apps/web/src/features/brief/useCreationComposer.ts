@@ -13,7 +13,7 @@ import {
   type SkillLevel
 } from "@zhuoju/poetry-core";
 
-import { postApiData } from "../../lib/api/client.js";
+import { getApiData, postApiData } from "../../lib/api/client.js";
 import { resolveMaterialDataVersion } from "../../lib/data/materialPack.js";
 import { useProjectRepository } from "../../lib/db/ProjectRepositoryContext.js";
 import type { ProjectSummary } from "../../lib/db/projectRepository.js";
@@ -46,8 +46,19 @@ import {
   type FormSuggestion
 } from "./localBriefParser.js";
 
+const AI_UNCONFIGURED_NOTICE =
+  "AI 尚未配置：以下为本地理解与本地方向；配置后台 Key 后会补充 AI 问题与方向。";
+
+class AiUnconfiguredError extends Error {
+  constructor() {
+    super("AI_UNCONFIGURED");
+    this.name = "AiUnconfiguredError";
+  }
+}
+
 export function useCreationComposer() {
   const repository = useProjectRepository();
+  const briefAiConfigRef = useRef<boolean | null>(null);
   const navigate = useNavigate();
   const restoredSessionRef = useRef<CreationSessionV1 | null | undefined>(
     undefined
@@ -238,6 +249,33 @@ export function useCreationComposer() {
     }
   }
 
+  /**
+   * A missing backend key makes /v1/brief answer 503, which only shows up as a
+   * red console entry while the UI silently keeps the local brief. Probe the
+   * config once and raise a typed error so the view can explain why.
+   */
+  async function requestBrief(
+    payload: { input: string; suggestedForm: null },
+    options: { signal: AbortSignal }
+  ): Promise<BriefApiData> {
+    if (briefAiConfigRef.current === null) {
+      try {
+        const config = await getApiData<{ configured?: boolean }>(
+          "/v1/assistant/config"
+        );
+        // Only an explicit "not configured" skips the request; an unknown
+        // answer must still let /v1/brief report its own state.
+        briefAiConfigRef.current = config.configured !== false;
+      } catch {
+        briefAiConfigRef.current = true;
+      }
+    }
+    if (briefAiConfigRef.current === false) {
+      throw new AiUnconfiguredError();
+    }
+    return postApiData<BriefApiData>("/v1/brief", payload, options);
+  }
+
   function prepareBrief(): void {
     try {
       const nextBrief = parseBriefLocally(rawInput);
@@ -274,8 +312,7 @@ export function useCreationComposer() {
         );
       }
 
-      void postApiData<BriefApiData>(
-        "/v1/brief",
+      void requestBrief(
         { input: rawInput.trim(), suggestedForm: null },
         { signal: controller.signal }
       )
@@ -337,7 +374,9 @@ export function useCreationComposer() {
           }
           setSessionAiState("failed");
           setBriefAiNotice(
-            "AI 方向暂时没有更新，本地理解、方向问题和参考骨架仍可使用。"
+            requestError instanceof AiUnconfiguredError
+              ? AI_UNCONFIGURED_NOTICE
+              : "AI 方向暂时没有更新，本地理解、方向问题和参考骨架仍可使用。"
           );
         })
         .finally(() => {
@@ -401,11 +440,10 @@ export function useCreationComposer() {
     setSessionAiState("loading");
     setBriefAiNotice(null);
     try {
-      const data = await postApiData<BriefApiData>(
-        "/v1/brief",
+      const data = await requestBrief(
         {
           input: briefContextInput(brief),
-          suggestedForm: form
+          suggestedForm: form as null
         },
         { signal: controller.signal }
       );
@@ -454,7 +492,9 @@ export function useCreationComposer() {
       }
       setSessionAiState("failed");
       setBriefAiNotice(
-        "重新推演未完成；当前方向和骨架仍标记为过期，请稍后重试。"
+        requestError instanceof AiUnconfiguredError
+          ? AI_UNCONFIGURED_NOTICE
+          : "重新推演未完成；当前方向和骨架仍标记为过期，请稍后重试。"
       );
     } finally {
       if (briefAbortRef.current === controller) {

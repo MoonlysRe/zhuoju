@@ -31,6 +31,7 @@ interface SimilarityDialogProps {
   onMarkQuote: (match: SimilarityMatch) => void;
   onMarkAdaptation: (match: SimilarityMatch) => void;
   onContinueEditing: (match: SimilarityMatch) => void;
+  onClose: () => void;
 }
 
 const levelLabels: Record<SimilarityLevel, string> = {
@@ -46,7 +47,8 @@ export function SimilarityDialog({
   onKeepOriginal,
   onMarkQuote,
   onMarkAdaptation,
-  onContinueEditing
+  onContinueEditing,
+  onClose
 }: SimilarityDialogProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const previousMatchCount = useRef(matches.length);
@@ -67,7 +69,16 @@ export function SimilarityDialog({
 
   return (
     <section className="similarity-dialog" aria-labelledby="similarity-title">
-      <h2 id="similarity-title">相似古句检查</h2>
+      <div className="similarity-dialog-heading">
+        <h2 id="similarity-title">相似古句检查</h2>
+        <button
+          className="secondary-action button-reset"
+          onClick={onClose}
+          type="button"
+        >
+          关闭检查结果
+        </button>
+      </div>
       <p>检查不会自动触发或替换正文。每条命中都需要你选择处理方式。</p>
       <p className="similarity-target" aria-live="polite">
         正在处理第 {target.lineNumber} 句：“{target.text}”

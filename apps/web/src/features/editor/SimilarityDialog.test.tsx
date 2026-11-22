@@ -36,6 +36,7 @@ describe("SimilarityDialog", () => {
         onMarkQuote={onMarkQuote}
         onMarkAdaptation={vi.fn()}
         onContinueEditing={vi.fn()}
+        onClose={vi.fn()}
       />
     );
 
@@ -65,6 +66,7 @@ describe("SimilarityDialog", () => {
         onMarkQuote={vi.fn()}
         onMarkAdaptation={vi.fn()}
         onContinueEditing={vi.fn()}
+        onClose={vi.fn()}
       />
     );
 
@@ -72,5 +74,28 @@ describe("SimilarityDialog", () => {
     expect(
       (screen.getByRole("button", { name: "标为明示集句" }) as HTMLButtonElement).disabled
     ).toBe(true);
+  });
+
+  it("lets the reader close the whole result list", () => {
+    const onClose = vi.fn();
+    render(
+      <SimilarityDialog
+        matches={[match]}
+        target={{
+          lineId: "line-1",
+          lineNumber: 1,
+          text: "秋色满江天欲暮"
+        }}
+        onKeepOriginal={vi.fn()}
+        onMarkQuote={vi.fn()}
+        onMarkAdaptation={vi.fn()}
+        onContinueEditing={vi.fn()}
+        onClose={onClose}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "关闭检查结果" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

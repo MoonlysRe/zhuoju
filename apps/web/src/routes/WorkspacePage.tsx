@@ -567,6 +567,7 @@ export function WorkspacePage({
                       "已关闭这条结果，可以继续修改正文。"
                     )
                   }
+                  onClose={() => similarity.invalidate()}
                 />
               ) : null}
               {similarity.state.status === "ready" &&
@@ -594,6 +595,7 @@ export function WorkspacePage({
                       target
                     )
                   }
+                  onClose={() => similarity.invalidate()}
                 />
               ) : null}
             </div>

@@ -643,4 +643,39 @@ describe("brief creation flow", () => {
       project?.lines.map((line) => line.spans[0]?.origin)
     ).toEqual(["exact_quote", "exact_quote", "exact_quote", "exact_quote"]);
   });
+
+  it("skips the AI brief request when the backend has no key and says so", async () => {
+    const user = userEvent.setup();
+    const briefCalls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input);
+        if (url === "/v1/assistant/config") {
+          return fetchResponse({
+            data: {
+              provider: "deepseek",
+              baseUrl: "https://api.deepseek.com",
+              model: "deepseek-flash",
+              configured: false,
+              searchMode: "web_search"
+            }
+          });
+        }
+        if (url === "/v1/brief") {
+          briefCalls.push(url);
+        }
+        return fetchResponse({}, 404);
+      }) as unknown as typeof fetch
+    );
+    renderFlow();
+
+    await user.click(screen.getByRole("button", { name: "跳过，按入门开始" }));
+    await user.type(screen.getByLabelText("题意、笔记或已有草稿"), "孤灯");
+    await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
+
+    expect(await screen.findByText(/AI 尚未配置/)).toBeTruthy();
+    expect(briefCalls).toEqual([]);
+    expect(screen.getByRole("heading", { name: "确认创作简报" })).toBeTruthy();
+  });
 });

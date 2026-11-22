@@ -20,6 +20,7 @@ interface PoemSimilarityReportProps {
   onMarkQuote: (action: SimilarityAction) => void;
   onMarkAdaptation: (action: SimilarityAction) => void;
   onContinueEditing: (action: SimilarityAction) => void;
+  onClose: () => void;
 }
 
 export function PoemSimilarityReport({
@@ -28,14 +29,24 @@ export function PoemSimilarityReport({
   onKeepOriginal,
   onMarkQuote,
   onMarkAdaptation,
-  onContinueEditing
+  onContinueEditing,
+  onClose
 }: PoemSimilarityReportProps) {
   return (
     <section
       aria-labelledby="poem-similarity-title"
       className="poem-similarity-report"
     >
-      <h2 id="poem-similarity-title">全篇相似古句检查结果</h2>
+      <div className="similarity-dialog-heading">
+        <h2 id="poem-similarity-title">全篇相似古句检查结果</h2>
+        <button
+          className="secondary-action button-reset"
+          onClick={onClose}
+          type="button"
+        >
+          关闭检查结果
+        </button>
+      </div>
       <p>结果按句显示，正文不会自动变化。每条命中都需要你选择处理方式。</p>
       <div className="poem-similarity-groups">
         {lineResults.map(({ target, matches }, index) => {

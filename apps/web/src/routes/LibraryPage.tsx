@@ -30,6 +30,10 @@ import {
 } from "../lib/data/materialPack";
 import { loadBundledAllusions } from "../lib/data/allusionPack";
 import { browserPackFileStorage } from "../lib/data/packFileStorage";
+import {
+  DataPackHashError,
+  browserDataPackService
+} from "../lib/data/dataPackService";
 import type { SearchMaterial } from "../workers/search.types";
 import { useProjectRepository } from "../lib/db/ProjectRepositoryContext";
 import {
@@ -52,6 +56,8 @@ export function LibraryPage() {
     ((id: string) => Promise<AllusionDetail>) | null
   >(null);
   const [allusionNotice, setAllusionNotice] = useState<string | null>(null);
+  const [installingPack, setInstallingPack] = useState(false);
+  const [installNotice, setInstallNotice] = useState<string | null>(null);
   const [activeLibrary, setActiveLibrary] = useState<LibraryTab>(
     requestedNavigation.tab
   );
@@ -156,6 +162,34 @@ export function LibraryPage() {
       active = false;
     };
   }, [repository]);
+
+  async function installOfflinePack(): Promise<void> {
+    setInstallingPack(true);
+    setInstallNotice("正在检查数据版本…");
+    try {
+      const result = await browserDataPackService.checkForUpdate();
+      await browserDataPackService.downloadUpdate(result.manifest, {
+        fullOffline: result.manifest.format === "sharded-v1",
+        onProgress: (completed, total) => {
+          setInstallNotice(`正在校验并保存 ${completed}/${total} 个文件…`);
+        }
+      });
+      await browserDataPackService.activateVersion(result.manifest.version);
+      setInstallNotice(
+        `已安装并启用离线数据包 ${result.manifest.version}，断网后仍可使用。`
+      );
+    } catch (error) {
+      setInstallNotice(
+        error instanceof DataPackHashError
+          ? "数据包哈希不匹配，旧版本保持不变。"
+          : error instanceof Error
+            ? `安装失败：${error.message}`
+            : "安装失败。"
+      );
+    } finally {
+      setInstallingPack(false);
+    }
+  }
 
   async function addMaterial(material: SearchMaterial): Promise<void> {
     if (!currentProject) {
@@ -270,10 +304,21 @@ export function LibraryPage() {
         </p>
       ) : null}
       {availability?.kind === "bundled" ? (
-        <p className="notice">
-          当前使用随站点发布的本地语料索引，可以离线查询已加载内容；
-          但尚未安装到浏览器缓存。请在设置页手动下载并启用离线数据包。
-        </p>
+        <div className="notice">
+          <p>
+            当前使用随站点发布的本地语料索引，可以离线查询已加载内容；
+            尚未安装到浏览器缓存。
+          </p>
+          <button
+            className="primary-action button-reset"
+            disabled={installingPack}
+            onClick={() => void installOfflinePack()}
+            type="button"
+          >
+            {installingPack ? "正在安装离线数据包…" : "安装离线数据包"}
+          </button>
+          {installNotice ? <p role="status">{installNotice}</p> : null}
+        </div>
       ) : availability?.kind === "installed" ? (
         <p className="notice">已安装离线数据包，断网后仍可使用。</p>
       ) : null}

@@ -23,9 +23,14 @@
 
 - 3 个集成测试默认因缺少 `TEST_DATABASE_URL` 而跳过。
 - 2026-11-22 已在本机便携实例（PostgreSQL 16.16 + pgvector 0.8.6 + pg_trgm 1.6）
-  上跑通：schema 创建与表清单、混合检索 SQL、pg_trgm 相似度查询。
-- 仍未接入**生产托管实例**，也未把 562k 语料导入该实例；检索延迟、HNSW recall
-  与真实命中质量仍未测量。
+  上跑通 5 条集成测试：schema/扩展创建、混合检索 SQL 与字段、ASCII 三元组打分。
+- **中文 trigram 不可用**：该便携实例用 C locale 且构建不含 ICU，
+  `show_trgm('空山新雨后')` 返回空数组，pg_trgm 对 CJK 不生成三元组；ASCII
+  文本正常（`similarity('autumn river','autumn rive')` = 0.79）。官方 Windows
+  安装包与 `pgvector/pgvector` 容器带 ICU，需在那种实例上复验中文匹配。
+- 562k 语料已导入本机实例（136,304 首诗、562,479 行，约 45 秒），但受上一条
+  限制，中文相似度仍拿不到候选；生产托管实例、语料导入生产库、检索延迟与
+  HNSW recall 仍未验证。
 - 无 PostgreSQL 时，服务端原本用本地二元词索引兜底；分片包（`sharded-v1`）上线后该兜底暂时不可用，`POST /v1/similarity` 会明确返回 503，不会返回空结果冒充“没有相似句”。恢复条件是补一份轻量诗词索引（见“解除阻塞条件”）。
 - 服务端普通检索 P95 `<2s`、HNSW recall 和生产数据库延迟均未测量。
 - 前端另有真实本地语料 E2E；PostgreSQL 命中质量仍未验证。

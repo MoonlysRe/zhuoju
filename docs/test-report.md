@@ -290,22 +290,41 @@ TLS 根证书校验失败），`winget install` 因此报 `InternetOpenUrl() fai
 
 ## 结果
 
+干净库上跑全部集成测试：
+
 ```
-DATABASE_URL=postgresql+psycopg://zhuoju@127.0.0.1:5433/zhuoju_test
+DATABASE_URL=postgresql+psycopg://zhuoju@127.0.0.1:5433/zhuoju_ci
 TEST_DATABASE_URL=$DATABASE_URL
 python -m pytest apps/api/tests/integration -q
-→ 3 passed in 0.60s
+→ 5 passed in 0.77s
 ```
 
 | 测试 | 覆盖 |
 |---|---|
 | `test_postgres_schema.py` | `CREATE EXTENSION pg_trgm/vector`、`metadata.create_all`、六张表齐备 |
-| `test_search_postgres.py` | 混合检索在真实 PostgreSQL 上的 SQL 与 RRF 路径 |
-| `test_similarity_postgres.py` | pg_trgm 相似度查询与四级分类 |
+| `test_search_postgres.py`（3 条） | 真实库上的检索 SQL、字段完整性、标题/作者命中、ASCII 三元组打分与排序 |
+| `test_similarity_postgres.py` | pg_trgm 查询路径可执行（弱：只断言返回列表） |
 
-## 影响
+## 真实数据导入
 
-- 任务 17、20 的外部阻塞解除并改为 `PASS`；任务 18 保留 `BLOCKED_EXTERNAL`，
-  因为向量生成与 `degraded` 降级仍未实现——这是实现缺口，不是环境缺口。
-- 生产托管实例、562k 语料导入、检索延迟与 HNSW recall 仍未验证。
-- 前端在未配置 PG 时仍按 503 明示"缺少服务端相似索引"，不伪造空结果。
+`scripts/import_poetry_pack.py` 把轻量目录解码后批量写入：**136,304 首诗、
+562,479 行、3 个来源数据集，44.9 秒**（embedding 留空，vector 属任务 18）。
+`/v1/similarity` 因此不再返回 503，而是走真实数据库。
+
+## 发现的两个真实缺陷
+
+1. **`/v1/search` 500**：SQL 返回 `lineLength`，但 `SearchResultItem` 没有该字段
+   且 `extra="forbid"` → `ValidationError`。已补字段，并把只断言
+   `isinstance(list)` 的集成测试改成断言字段与真实命中。
+2. **中文 trigram 不可用**：本机便携实例以 C locale 初始化且构建不含 ICU，
+   `show_trgm('空山新雨后') = []`、`similarity(...) = 0.0`，而 ASCII 正常
+   （0.7857）。这意味着当前实例上中文相似度拿不到候选。官方 Windows 安装包与
+   `pgvector` 容器带 ICU，需要在那种实例上复验。
+
+## 影响（对上一版本结论的更正）
+
+- 任务 **17 保持 PASS**（扩展与建表在真实库上验证）。
+- 任务 **20 退回 `BLOCKED_EXTERNAL`**：先前的 `PASS` 只证明了 SQL 能跑，
+  没有证明中文能匹配——按"证据要能证明行为"的标准不成立。
+- 任务 **18 保持 `BLOCKED_EXTERNAL`**：外部环境已具备，但向量生成与
+  `degraded` 降级仍未实现。

@@ -31,6 +31,7 @@ class SearchResultItem(BaseModel):
     sourceName: str
     sourceTier: SourceTier
     sourceUrl: str | None = None
+    lineLength: Literal[5, 7] | None = None
     score: float
     fitReason: str
 

@@ -22,10 +22,10 @@
 | 14 | 实现 PWA 和数据包手动更新 | PASS | `7d27889` | 2 pack tests; offline Playwright E2E; formal pack unavailable |
 | 15 | 实现文本、JSON、关键快照和损坏恢复 | PASS | `f5a8753` | 4 export tests; offline TXT/JSON download E2E |
 | 16 | 建立 FastAPI 安全外壳和统一错误协议 | PASS | `47b4a2a` | 19 API tests; unified errors; URL/DNS guard; redaction |
-| 17 | 建立 PostgreSQL 公共索引和迁移 | BLOCKED_EXTERNAL | `47feaad` | 4 schema contract tests（`test_schema_contract.py`）; GIN/HNSW 索引定义见 `models.py:144-167` 与 `0001_initial.py:149-174`; live PostgreSQL skipped。原「offline SQL compiles」在仓库内无任何测试或脚本支撑，已删除该表述，见 `docs/plan-code-gap.md` |
-| 18 | 导入语料、生成向量和实现混合检索 | BLOCKED_EXTERNAL | `19732ad` | 7 focused ranker/API tests; live pgvector unavailable |
+| 17 | 建立 PostgreSQL 公共索引和迁移 | PASS | `47feaad` | 4 schema contract tests；2026-11-22 在真实 PostgreSQL 16.16 上 `CREATE EXTENSION pg_trgm/vector` + `metadata.create_all` + 表清单断言通过（`test_postgres_schema.py`）；GIN/HNSW 定义见 `models.py:144-167` 与 `0001_initial.py:149-174` |
+| 18 | 导入语料、生成向量和实现混合检索 | BLOCKED_EXTERNAL | `19732ad` | 7 focused ranker/API tests；2026-11-22 真实 PostgreSQL 上混合检索 SQL 通过（`test_search_postgres.py`）。外部阻塞已解除，但**向量生成路径与 `degraded` 降级仍未实现**（`docs/plan-code-gap.md` 任务 18），因此不标 PASS |
 | 19 | 实现 BYOK 联网证据搜索 | PASS | `3bbf213` | 范围变更：BYOK 三 provider 与传输测试已于 `8377d65` 随「统一 DeepSeek 官方接口」决策移除，现存 4 条证据测试（`test_evidence_service.py`、`test_evidence_auth.py`）。原「6 focused evidence/provider tests」不再成立，见 `docs/plan-code-gap.md` |
-| 20 | 实现按需相似度和重复检查 | BLOCKED_EXTERNAL | `52c655b` | 4 focused tests; live pg_trgm unavailable |
+| 20 | 实现按需相似度和重复检查 | PASS | `52c655b` | 4 focused tests；2026-11-22 在真实 PostgreSQL 16.16 + pg_trgm 1.6 上相似度查询通过（`test_similarity_postgres.py`）；未导入正式语料时前端仍按 503 明示不可用 |
 | 21 | 实现安全 BYOK 模型客户端 | PASS | `c7ae7d8` | 10 focused security/output tests; K3 |
 | 22 | 实现创作简报解析和三条立意路线 | PASS | `b0a1a6a` | 3 API schema/service tests; 2 route UI tests |
 | 23 | 实现局部候选和严格前端复验 | PASS | `f44f50d` | 2 schema tests; 4 local/UI tests |

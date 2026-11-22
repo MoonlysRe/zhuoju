@@ -270,3 +270,42 @@ Gate A 新增覆盖包括：
 - 正式来源只允许 `primary` 或 `secondary`；AI 联想与 AI 摘要不得进入正式证据层。
 - `primary` 记录必须有原文、来源名、HTTP(S) URL、核对时间和 64 位小写 SHA-256。
 - 2026-11-17 当时正式典故为 0 条，因此不会把空数据或 fixture 冒充发布数据；当前已有 360 条二级 `verified` 典故，人工纸本核验仍为 0 条（见 `docs/data-provenance.md`）。
+
+## 2026-11-22 PostgreSQL 集成验证（便携实例）
+
+本机没有 Docker、没有 PostgreSQL 服务，也没有管理员权限；Docker Desktop 的
+下载域名在本机被解析到不可信地址（`desktop.docker.com` → 205.164.50.x，
+TLS 根证书校验失败），`winget install` 因此报 `InternetOpenUrl() failed` 而中止。
+改用 conda-forge 的便携二进制在用户目录内直接跑一个临时实例，取得真实证据。
+
+## 环境
+
+- PostgreSQL **16.16**、pg_trgm **1.6**、pgvector **0.8.6**，端口 `5433`。
+- 来源：conda-forge 的 win-64 包（`postgresql`、`libpq`、`openssl`、`krb5`、
+  `libxml2-16`、`libzlib`、`libiconv`、`vc14_runtime`、`ucrt`、`pgvector`），
+  解压到同一个前缀后 `initdb`，不安装 Windows 服务、不写注册表。
+- 复现脚本：`scripts/portable_postgres.py`（开发者工具，不进入产品与启动器）。
+  注意：`initdb` 不接受含中文的数据目录路径（会以 GBK 字节写入 UTF-8 库导致
+  `invalid byte sequence`），前缀与数据目录必须是纯 ASCII 路径。
+
+## 结果
+
+```
+DATABASE_URL=postgresql+psycopg://zhuoju@127.0.0.1:5433/zhuoju_test
+TEST_DATABASE_URL=$DATABASE_URL
+python -m pytest apps/api/tests/integration -q
+→ 3 passed in 0.60s
+```
+
+| 测试 | 覆盖 |
+|---|---|
+| `test_postgres_schema.py` | `CREATE EXTENSION pg_trgm/vector`、`metadata.create_all`、六张表齐备 |
+| `test_search_postgres.py` | 混合检索在真实 PostgreSQL 上的 SQL 与 RRF 路径 |
+| `test_similarity_postgres.py` | pg_trgm 相似度查询与四级分类 |
+
+## 影响
+
+- 任务 17、20 的外部阻塞解除并改为 `PASS`；任务 18 保留 `BLOCKED_EXTERNAL`，
+  因为向量生成与 `degraded` 降级仍未实现——这是实现缺口，不是环境缺口。
+- 生产托管实例、562k 语料导入、检索延迟与 HNSW recall 仍未验证。
+- 前端在未配置 PG 时仍按 503 明示"缺少服务端相似索引"，不伪造空结果。

@@ -54,3 +54,27 @@ docker build -f apps/api/Dockerfile -t zhuoju-api apps/api
 ## 当前阻塞
 
 当前环境没有 Docker、腾讯云凭据或托管 PostgreSQL，因此没有执行真实部署。
+
+## 本地 PostgreSQL 验证（无 Docker / 无管理员权限）
+
+正式环境仍使用托管 PostgreSQL 16 + pgvector。若只是想跑
+`apps/api/tests/integration`，可以在用户目录内起一个临时实例，不装服务、不改注册表：
+
+1. 取一个**纯 ASCII** 且可写的位置作为前缀与数据目录。`initdb` 不接受含中文的
+   数据目录路径（会以 GBK 字节写入 UTF-8 集群，报 `invalid byte sequence`）。
+2. 用 `scripts/portable_postgres.py setup --prefix <ascii> --data <ascii>` 下载
+   conda-forge 的 `postgresql`/`libpq`/`openssl`/`krb5`/`libxml2-16`/`libzlib`/
+   `libiconv`/`vc14_runtime`/`ucrt`/`pgvector` 并完成 `initdb`。
+3. `start` / `status` / `stop` 分别启动、查看和停止；脚本会创建 `zhuoju_test`
+   并启用 `pg_trgm` 与 `vector`。
+4. 运行：
+
+```powershell
+$env:DATABASE_URL="postgresql+psycopg://zhuoju@127.0.0.1:5433/zhuoju_test"
+$env:TEST_DATABASE_URL=$env:DATABASE_URL
+.\.venv\Scripts\python -m pytest apps/api/tests/integration -q
+```
+
+注意：schema 集成测试使用 `checkfirst=False`，同一实例重复运行前需要
+`DROP DATABASE zhuoju_test WITH (FORCE)` 后重建。该实例仅用于取证，
+不参与内测启动器，也不作为产品部署形态。

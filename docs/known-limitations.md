@@ -21,8 +21,11 @@
 
 ## PostgreSQL 与检索
 
-- 3 个集成测试因缺少 `TEST_DATABASE_URL` 而跳过。
-- 未验证 PostgreSQL 16 + pgvector + pg_trgm 的真实 schema、混合检索和相似度查询。
+- 3 个集成测试默认因缺少 `TEST_DATABASE_URL` 而跳过。
+- 2026-11-22 已在本机便携实例（PostgreSQL 16.16 + pgvector 0.8.6 + pg_trgm 1.6）
+  上跑通：schema 创建与表清单、混合检索 SQL、pg_trgm 相似度查询。
+- 仍未接入**生产托管实例**，也未把 562k 语料导入该实例；检索延迟、HNSW recall
+  与真实命中质量仍未测量。
 - 无 PostgreSQL 时，服务端原本用本地二元词索引兜底；分片包（`sharded-v1`）上线后该兜底暂时不可用，`POST /v1/similarity` 会明确返回 503，不会返回空结果冒充“没有相似句”。恢复条件是补一份轻量诗词索引（见“解除阻塞条件”）。
 - 服务端普通检索 P95 `<2s`、HNSW recall 和生产数据库延迟均未测量。
 - 前端另有真实本地语料 E2E；PostgreSQL 命中质量仍未验证。

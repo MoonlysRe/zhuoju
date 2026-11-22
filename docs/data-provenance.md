@@ -1,12 +1,20 @@
 # 数据来源与正式材料门槛
 
-## 当前状态
+## 当前状态（2026-11-22 扩充本地构建）
 
-- Task 12：本地内测诗词库已建立；正式 300 条人工核验典故仍为 `BLOCKED_EXTERNAL`。
-- 公版诗词材料：90,108 条，全部标为 `secondary`。
-- 其中包含 24 首教材级核心名篇的自动导入记录，来源链接指向维基文库对应作品页。
-- 离线数据包：版本 `2026.11.21.2`，48.8MB，manifest 校验通过。
-- 人工核验典故：0 条。
+- 诗词材料：562,479 条唯一诗句，全部标为 `secondary`。
+- 五言诗句 306,579 条，七言诗句 255,900 条。
+- 诗句来源：`palemoky/chinese-poetry` 的 30 个固定文件，加上
+  `Werneror/Poetry` 的 33 个固定 CSV 文件。
+- 典故：360 条 `verified`、`secondary` 材料，覆盖 314 个不同原典题名。
+- 典故生成方式：`machine_extracted_verified`，即从许可证明确的固定结构化
+  数据源逐条提取原典引文、题名和独立用例；没有把 AI 生成内容当作原典。
+- 分片包：版本 `2026.11.22`，113 个诗词分片、4 个典故分片，总大小
+  558,077,342 字节（约 532.2 MiB）。
+- manifest 与每个文件的大小、SHA-256 已校验。
+
+本批正式典故是合法的二级资料库转引，并未逐条对照纸本或影印善本。界面必须
+保留 `secondary` 标识，不能宣称“人工核验古籍原本”。
 
 ## 已固定的来源
 
@@ -14,6 +22,7 @@
 
 - `palemoky/chinese-poetry`
 - `Werneror/Poetry`
+- `mapull/chinese-dictionary`
 - `charlesix59/chinese_word_rhyme`
 - `MonoKelvin/cn-poetry-meter-check`
 - `BAAI/bge-small-zh-v1.5`
@@ -23,7 +32,8 @@
 | 来源 | 固定 commit | 当前状态 |
 | --- | --- | --- |
 | `palemoky/chinese-poetry` | `a905560ff0655b5464debd688d3830722cf080d1` | 已下载 30 个确定性文件子集；归档 hash 为 null，逐文件哈希见 `data/manifests/poetry-source-manifest.json` |
-| `Werneror/Poetry` | `4cfe49c06858e00d15f84d192fe5294295f79689` | 未下载，hash 为 null |
+| `Werneror/Poetry` | `4cfe49c06858e00d15f84d192fe5294295f79689` | 33 个 CSV 的 Git blob SHA-1 与 SHA-256 已核对；原始 ZIP 流在中央目录前截断，因此归档 hash 保持 null |
+| `mapull/chinese-dictionary` | `e804ada333b68afddfdccbe8dcc938a72da157a7` | 固定 `idiom/idiom.json`，SHA-256 `54f0cefb5b7d3ea9a3b357bcd7d53877f5a4c11d1c68ff1790f831800c000ace` |
 | `charlesix59/chinese_word_rhyme` | `ff0e9c13fb037c43e0eaa5dc929c0fe4fa2ffb18` | 未下载，hash 为 null |
 | `MonoKelvin/cn-poetry-meter-check` | `75683f3f356d4319543c788fc4cac02ebbab5fb8` | 已本地 vendor，归档 hash 仍为 null |
 | `BAAI/bge-small-zh-v1.5` | `7999e1d3359715c523056ef9478215996d62a620` | 未下载，hash 为 null |
@@ -55,21 +65,38 @@ AI 未核验候选不得进入正式证据层。候选脚本只输出 `ai_associ
 
 ## 恢复步骤
 
-1. 人工批准指定来源的下载预算和最大文件大小。
-2. 使用 `scripts/fetch_sources.py --download` 获取固定 commit 归档，计算并写回 SHA-256。
-3. 运行 `scripts/build_corpus.py`，只保留先秦至清并记录 `dataVersion`。
-4. 从公版原文、可靠影印或明确二手来源绑定至少 300 条典故；AI 候选必须重新核源。
-5. 运行：
+1. 按 `data/manifests/werneror-poetry-source-manifest.json` 核对 33 个固定
+   CSV 的 Git blob SHA-1 和 SHA-256。
+2. 把固定 CSV 放入 `data/raw/werneror-poetry/`，运行：
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\verify_allusions.py --strict
-.\.venv\Scripts\python.exe scripts\build_offline_pack.py --version <version>
-.\.venv\Scripts\python.exe scripts\build_offline_pack.py --check
+.\.venv\Scripts\python.exe scripts\build_local_poetry_library.py `
+  --version 2026.11.22 --max-materials 0 --werner-max-materials 300000
 ```
 
-6. 导入通过后，将 Task 12 从 `BLOCKED_EXTERNAL` 更新为 `PASS`。
+3. 从固定 `mapull/chinese-dictionary` 数据重新生成 360 条典故：
 
-本地公版诗词检索和相似句回退已可验收；人工核验典故、完整归档哈希和正式生产检索仍保持阻塞。
+```powershell
+.\.venv\Scripts\python.exe scripts\import_mapull_allusions.py `
+  --input data\raw\mapull-chinese-dictionary-idiom-e804ada3.json `
+  --output data\curated\allusions.jsonl --limit 360 --version 2026.11.22
+```
+
+4. 生成并验证分片包：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_sharded_pack.py `
+  --materials data\generated\pack\materials.json `
+  --allusions data\curated\allusions.jsonl `
+  --output data\generated\sharded-pack --version 2026.11.22
+.\.venv\Scripts\python.exe scripts\verify_allusions.py --strict
+.\.venv\Scripts\python.exe scripts\build_offline_pack.py `
+  --input data\generated\sharded-pack `
+  --manifest data\generated\sharded-pack\manifest.json --check
+```
+
+5. 若之后获得完整 ZIP，可计算并写回归档 SHA-256；当前固定文件清单已经
+   足以复现本批语料。
 
 ## 禁止做法
 

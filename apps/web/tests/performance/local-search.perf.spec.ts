@@ -42,10 +42,11 @@ test("local search stays below 300ms P95 with 10,000 materials", () => {
   for (let iteration = 0; iteration < 50; iteration += 1) {
     const query = queries[iteration % queries.length]!;
     const started = performance.now();
-    const results = engine.search(query);
+    const resultPage = engine.search(query);
     durations.push(performance.now() - started);
-    expect(results.length).toBeGreaterThan(0);
-    expect(results.length).toBeLessThanOrEqual(20);
+    expect(resultPage.results.length).toBeGreaterThan(0);
+    expect(resultPage.results.length).toBeLessThanOrEqual(20);
+    expect(resultPage.total).toBeGreaterThan(0);
   }
 
   durations.sort((left, right) => left - right);

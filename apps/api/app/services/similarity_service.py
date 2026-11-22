@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import json
+from collections import Counter, defaultdict
+from collections.abc import Callable
 from difflib import SequenceMatcher
+from functools import lru_cache
+from pathlib import Path
 
+from opencc import OpenCC
 from sqlalchemy import text
 
 from app.db.session import get_engine
@@ -17,8 +23,16 @@ class SimilarityUnavailableError(RuntimeError):
     pass
 
 
+SIMPLIFIED = OpenCC("t2s")
+
+
 def _normalize(value: str) -> str:
-    return "".join(value.split())
+    return "".join(
+        character
+        for character in value
+        if not character.isspace()
+        and character not in "，。！？；：、,.!?;:"
+    )
 
 
 def classify_similarity(
@@ -46,11 +60,26 @@ def classify_similarity(
 
 
 class SimilarityService:
+    def __init__(
+        self,
+        *,
+        local_index: LocalPoetrySimilarityIndex | None = None,
+        engine_factory: Callable[[], object] = get_engine,
+    ) -> None:
+        self.local_index = local_index
+        self.engine_factory = engine_factory
+
     async def check(self, request: SimilarityRequest) -> SimilarityResponse:
         try:
-            engine = get_engine()
-        except RuntimeError as error:
-            raise SimilarityUnavailableError("Similarity database is not configured.") from error
+            engine = self.engine_factory()
+        except RuntimeError:
+            try:
+                index = self.local_index or load_default_local_similarity_index()
+            except (OSError, ValueError) as local_error:
+                raise SimilarityUnavailableError(
+                    "Similarity database and local corpus are not configured."
+                ) from local_error
+            return index.check(request.text, request.limit)
 
         statement = text(
             """
@@ -84,3 +113,93 @@ class SimilarityService:
                         SimilarityMatch(level=level, score=score, source=source)
                     )
         return SimilarityResponse(matches=matches[: request.limit])
+
+
+class LocalPoetrySimilarityIndex:
+    def __init__(self, materials: list[dict[str, object]]) -> None:
+        self.materials = materials
+        self.bigrams: dict[str, list[int]] = defaultdict(list)
+        for index, material in enumerate(materials):
+            search_text = _normalize(
+                str(material.get("searchText") or material.get("lineText") or "")
+            )
+            for bigram in {
+                search_text[offset : offset + 2]
+                for offset in range(max(0, len(search_text) - 1))
+            }:
+                self.bigrams[bigram].append(index)
+
+    @classmethod
+    def from_path(cls, path: Path) -> LocalPoetrySimilarityIndex:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, list):
+            raise TypeError("local poetry materials must be a JSON array")
+        return cls(payload)
+
+    def check(self, query: str, limit: int) -> SimilarityResponse:
+        normalized = _normalize(SIMPLIFIED.convert(query))
+        candidates: Counter[int] = Counter()
+        for bigram in {
+            normalized[offset : offset + 2]
+            for offset in range(max(0, len(normalized) - 1))
+        }:
+            candidates.update(self.bigrams.get(bigram, ()))
+
+        candidate_indices = [
+            index
+            for index, _ in candidates.most_common(5000)
+        ]
+        if not candidate_indices:
+            return SimilarityResponse(matches=[])
+
+        matches: list[SimilarityMatch] = []
+        for index in candidate_indices:
+            material = self.materials[index]
+            candidate_text = _normalize(
+                str(material.get("searchText") or material.get("lineText") or "")
+            )
+            classified = classify_similarity(normalized, candidate_text)
+            if not classified:
+                continue
+            level, score = classified
+            source = SimilaritySource(
+                id=str(material["id"]),
+                lineText=str(material["lineText"]),
+                title=str(material.get("title") or ""),
+                author=str(material.get("author") or ""),
+                dynasty=str(material.get("dynasty") or ""),
+                sourceName=str(material.get("sourceName") or ""),
+                sourceUrl=(
+                    str(material["sourceUrl"])
+                    if material.get("sourceUrl")
+                    else None
+                ),
+            )
+            matches.append(
+                SimilarityMatch(level=level, score=score, source=source)
+            )
+
+        matches.sort(key=lambda item: (-item.score, item.source.id))
+        return SimilarityResponse(matches=matches[:limit])
+
+
+@lru_cache(maxsize=1)
+def load_default_local_similarity_index() -> LocalPoetrySimilarityIndex:
+    project_root = Path(__file__).resolve().parents[4]
+    manifest_path = project_root / "apps/web/public/data-packs/latest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    version = str(manifest["version"])
+    material_file = next(
+        file
+        for file in manifest["files"]
+        if file.get("path") == "materials.json"
+    )
+    path = (
+        project_root
+        / "apps/web/public/data-packs"
+        / version
+        / str(material_file["path"])
+    )
+    if not path.is_file():
+        raise OSError("local poetry materials are not available")
+    return LocalPoetrySimilarityIndex.from_path(path)

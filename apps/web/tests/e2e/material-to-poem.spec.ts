@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { collectPageErrors, createQijueProject } from "./testProject";
 
-test("shows the formal corpus blocker without fabricating material cards", async ({
+test("loads local poetry materials and keeps web evidence separate", async ({
   page
 }) => {
   let deepSeekBody: Record<string, unknown> | null = null;
@@ -41,19 +41,49 @@ test("shows the formal corpus blocker without fabricating material cards", async
   await page.getByRole("link", { name: "资料库" }).click();
   await expect(page.getByRole("heading", { name: "资料库" })).toBeVisible();
   await expect(
-    page.getByText("正式离线数据包仍被数据来源与核验任务阻塞", { exact: false })
+    page.getByText("已加载 90,108 条诗词材料。", { exact: true })
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByText("其中不包含人工核验典故", { exact: false })
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "检索本地材料" })).toBeVisible();
-  await expect(page.locator(".material-card")).toHaveCount(0);
+  await page.getByLabel("关键词").fill("空山新雨后");
+  await expect(page.getByRole("heading", { name: "山居秋暝" })).toBeVisible();
+  await page.getByRole("button", { name: /^加入《.*》$/ }).click();
+  await expect(
+    page.getByText(/已将“空山新雨后”加入/)
+  ).toBeVisible();
+  await expect(
+    page.locator(".local-search-panel").getByText("空山新雨后", { exact: true })
+  ).toBeVisible();
+  await page.getByLabel("关键词").fill("");
+  await page.getByRole("button", { name: "浏览样例" }).click();
+  await expect(page.locator(".local-search-panel .material-card").first()).toBeVisible();
   await page.getByText("DeepSeek 联网搜索").click();
   await page.getByLabel("查询").fill("秋江 归雁");
   await page.getByRole("button", { name: "请求 DeepSeek 搜索" }).click();
   await expect(page.getByText("秋江古诗材料")).toBeVisible();
-  await expect(page.getByText("待核实网页线索", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator(".web-evidence-dialog")
+      .getByText("待核实网页线索", { exact: true })
+  ).toBeVisible();
   expect(deepSeekBody).toEqual({ query: "秋江 归雁", limit: 8 });
   expect(searchKeyHeader).toBeUndefined();
 
   await page.goto(workspaceUrl);
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue("秋色满江天欲暮");
+  const disclosure = page.getByTestId("workspace-context-disclosure");
+  await expect(disclosure).not.toHaveAttribute("open", "");
+  await expect(disclosure).toContainText(/· [1-9]\d* 条材料/);
+  await disclosure.locator("summary").click();
+  await expect(disclosure).toHaveAttribute("open", "");
+  await expect(page.getByText("空山新雨后", { exact: true })).toBeVisible();
+  await expect(
+    disclosure.getByRole("heading", { name: "本地古句" })
+  ).toBeVisible();
+  await expect(
+    disclosure.getByRole("heading", { name: "AI 联想" })
+  ).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

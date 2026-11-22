@@ -1,5 +1,7 @@
 import type { CreationBrief, Form } from "@zhuoju/poetry-core";
 
+import { planDraftImport } from "./draftParser";
+
 export interface FormSuggestion {
   form: Form | null;
   reason: string;
@@ -8,10 +10,7 @@ export interface FormSuggestion {
 const seasonKeywords = ["春", "夏", "秋", "冬"] as const;
 
 export function splitDraftIntoLines(raw: string): string[] {
-  return raw
-    .split(/\r?\n|[。！？；;]/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  return planDraftImport(raw).lines;
 }
 
 function extractLabeledValue(raw: string, labels: string[]): string | undefined {

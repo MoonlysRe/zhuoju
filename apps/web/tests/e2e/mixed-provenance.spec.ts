@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createQijueProject, qijueLines } from "./testProject";
+import { createQijueProject, openAiPanel, qijueLines } from "./testProject";
 
 test("keeps original, exact quotation, adaptation, and AI provenance distinct", async ({
   page
@@ -70,6 +70,8 @@ test("keeps original, exact quotation, adaptation, and AI provenance distinct", 
     page.locator(".poem-line-group").nth(2).locator(".source-badge-row")
   ).toContainText("化用");
 
+  await page.getByLabel("第 1 句，七言").click();
+  await openAiPanel(page);
   await page.getByRole("button", { name: "请求局部候选" }).click();
   await page.getByRole("button", { name: "采用此候选" }).first().click();
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue("风清月白一江秋");

@@ -17,6 +17,13 @@ class FakeLlm:
             },
             "suggestedForm": "qijue",
             "formReason": "四句七言更舒展",
+            "questions": [
+                {
+                    "prompt": "秋江晚归更要写归舟，还是写岸边等候？",
+                    "options": ["归舟", "岸边等候"],
+                    "whyItMatters": "它决定诗的主体位置和情绪距离。",
+                }
+            ],
             "routes": [
                 {
                     "kind": "safe",
@@ -44,6 +51,25 @@ class FakeLlm:
         }
 
 
+class FakeConstraintLlm(FakeLlm):
+    async def complete_json(self, config, *, messages, schema, timeout=90.0):
+        output = await super().complete_json(
+            config,
+            messages=messages,
+            schema=schema,
+            timeout=timeout,
+        )
+        output["brief"].update(
+            {
+                "mustInclude": [
+                    "保留“平地—碧霄”的上下空间对照、围绕仰望与被仰望的关系展开"
+                ],
+                "forbidden": ["不得伪造作者、篇名、卷次或伪原文"],
+            }
+        )
+        return output
+
+
 @pytest.mark.asyncio
 async def test_brief_service_returns_routes_without_poem_lines() -> None:
     service = BriefService(llm=FakeLlm())
@@ -53,5 +79,18 @@ async def test_brief_service_returns_routes_without_poem_lines() -> None:
 
     assert isinstance(response, BriefResponse)
     assert len(response.routes) == 3
+    assert response.questions[0].options == ["归舟", "岸边等候"]
     assert not hasattr(response, "lines")
     assert "text" not in response.model_dump()
+
+
+@pytest.mark.asyncio
+async def test_brief_service_moves_unrequested_constraints_out_of_literal_fields() -> None:
+    service = BriefService(llm=FakeConstraintLlm())
+    response = await service.parse(
+        BriefRequest(input="几人平地上，看我碧霄中", suggestedForm="wujue")
+    )
+
+    assert response.brief.mustInclude == []
+    assert response.brief.forbidden == []
+    assert "保留“平地—碧霄”" in response.brief.notes

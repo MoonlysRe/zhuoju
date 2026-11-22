@@ -6,6 +6,7 @@ export type LineOrigin = "user" | "exact_quote" | "adaptation" | "ai" | "ai_edit
 export type SnapshotReason = "form_change" | "rhyme_change" | "ai_adoption" | "finalize";
 export type IssueState = "ok" | "warning" | "uncertain";
 export type LockLevel = "character" | "word" | "line" | "couplet";
+export type CreationStage = "seed" | "intent" | "skeleton" | "partial" | "full";
 
 export interface TextRange {
   start: number;
@@ -44,6 +45,69 @@ export interface CreationBrief {
   notes: string;
 }
 
+export interface CreationQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  whyItMatters: string;
+  status: "pending" | "answered" | "skipped";
+  answer?: string | undefined;
+  origin: "local" | "ai" | "user";
+  basisRevision: number;
+}
+
+export interface CreationDirection {
+  id: string;
+  title: string;
+  structure: string;
+  materialDirections: string[];
+  risk: string;
+  status: "suggested" | "selected" | "rejected";
+  origin: "local" | "ai" | "user";
+  basisRevision: number;
+}
+
+export interface CreationReference {
+  id: string;
+  kind: "corpus_line" | "allusion_candidate" | "web_evidence" | "ai_association";
+  text: string;
+  sourceName: string;
+  sourceUrl?: string | undefined;
+  sourceTier: "primary" | "secondary" | "web" | "ai_association";
+  status: "suggested" | "pinned" | "rejected";
+}
+
+export interface CreationSkeletonSlot {
+  id: string;
+  role: string;
+  purpose: string;
+  materialDirection?: string | undefined;
+  selected: boolean;
+}
+
+export type GlobalAnalysisKind = "drafts" | "critique";
+
+export interface CreationGlobalAnalysis {
+  basisBodyRevision: number;
+  syncedAt: string;
+  kinds: GlobalAnalysisKind[];
+}
+
+export interface CreationContext {
+  schemaVersion: 1;
+  stage: CreationStage;
+  seed: string;
+  questions: CreationQuestion[];
+  directions: CreationDirection[];
+  skeleton: CreationSkeletonSlot[];
+  references: CreationReference[];
+  revision: number;
+  updatedAt: string;
+  bodyRevision?: number | undefined;
+  bodyFingerprint?: string | undefined;
+  globalAnalysis?: CreationGlobalAnalysis | undefined;
+}
+
 export interface FormConfig {
   type: Form;
   rhymeBook: RhymeBook;
@@ -63,11 +127,19 @@ export interface EvidenceItem {
   explanation?: string | undefined;
 }
 
+export interface AiPromptSnapshot {
+  schemaVersion: 1;
+  revision: number;
+  seedHash: string;
+  briefTheme: string;
+}
+
 export interface AiGenerationRecord {
   id: string;
   provider: string;
   model: string;
-  promptSnapshot: string;
+  promptSnapshot: string | AiPromptSnapshot;
+  evidenceIds?: string[] | undefined;
   generatedAt: string;
   adoptedText: string;
   adoptedLineId: string;
@@ -94,6 +166,7 @@ export interface PoemProject {
   sourcesUsed: EvidenceItem[];
   snapshots: ProjectSnapshot[];
   adoptedAiRecords: AiGenerationRecord[];
+  creationContext?: CreationContext | undefined;
   dataVersion: string;
   coreVersion: string;
   createdAt: string;

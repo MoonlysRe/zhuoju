@@ -1,4 +1,11 @@
-import { PoemProjectSchema, type PoemProject } from "@zhuoju/poetry-core";
+import {
+  PoemProjectSchema,
+  type CreationContext,
+  type LineSpan,
+  type PoemProject
+} from "@zhuoju/poetry-core";
+
+import { hashProject } from "../editor/snapshots.js";
 
 export interface ProjectImportIssue {
   path: string;
@@ -42,4 +49,206 @@ export function importProjectJson(raw: string): PoemProject {
     ]);
   }
   return recoverProjectFromRaw(value);
+}
+
+interface CloneContext {
+  usedIds: Set<string>;
+}
+
+function collectIds(project: PoemProject, ids: Set<string>): void {
+  ids.add(project.id);
+  for (const source of project.sourcesUsed) {
+    ids.add(source.id);
+  }
+  for (const line of project.lines) {
+    ids.add(line.id);
+  }
+  for (const record of project.adoptedAiRecords) {
+    ids.add(record.id);
+  }
+  for (const snapshot of project.snapshots) {
+    ids.add(snapshot.id);
+    collectIds(snapshot.project, ids);
+  }
+
+  if (project.creationContext) {
+    for (const item of [
+      ...project.creationContext.questions,
+      ...project.creationContext.directions,
+      ...project.creationContext.skeleton,
+      ...project.creationContext.references
+    ]) {
+      ids.add(item.id);
+    }
+  }
+}
+
+function nextId(context: CloneContext): string {
+  let id = crypto.randomUUID();
+  while (context.usedIds.has(id)) {
+    id = crypto.randomUUID();
+  }
+  context.usedIds.add(id);
+  return id;
+}
+
+function remapId(
+  id: string,
+  mapping: ReadonlyMap<string, string>,
+  label: string
+): string {
+  const remapped = mapping.get(id);
+  if (!remapped) {
+    throw new Error(`Cannot clone project: unknown ${label} '${id}'.`);
+  }
+  return remapped;
+}
+
+function cloneSpan(
+  span: LineSpan,
+  sourceIds: ReadonlyMap<string, string>,
+  aiRecordIds: ReadonlyMap<string, string>
+): LineSpan {
+  return {
+    ...span,
+    ...(span.sourceId
+      ? {
+          sourceId: remapId(span.sourceId, sourceIds, "sourceId")
+        }
+      : {}),
+    ...(span.aiRecordId
+      ? {
+          aiRecordId: remapId(span.aiRecordId, aiRecordIds, "aiRecordId")
+        }
+      : {})
+  };
+}
+
+function cloneCreationContext(
+  context: CreationContext,
+  cloneContext: CloneContext
+): CreationContext {
+  return {
+    ...context,
+    questions: context.questions.map((question) => ({
+      ...question,
+      id: nextId(cloneContext),
+      options: [...question.options]
+    })),
+    directions: context.directions.map((direction) => ({
+      ...direction,
+      id: nextId(cloneContext),
+      materialDirections: [...direction.materialDirections]
+    })),
+    skeleton: context.skeleton.map((slot) => ({
+      ...slot,
+      id: nextId(cloneContext)
+    })),
+    references: context.references.map((reference) => ({
+      ...reference,
+      id: nextId(cloneContext)
+    }))
+  };
+}
+
+function cloneProject(
+  project: PoemProject,
+  cloneContext: CloneContext,
+  timestamps?: { createdAt: string; updatedAt: string }
+): PoemProject {
+  const sourceIds = new Map(
+    project.sourcesUsed.map((source) => [source.id, nextId(cloneContext)])
+  );
+  const lineIds = new Map(
+    project.lines.map((line) => [line.id, nextId(cloneContext)])
+  );
+  const aiRecordIds = new Map(
+    project.adoptedAiRecords.map((record) => [
+      record.id,
+      nextId(cloneContext)
+    ])
+  );
+
+  const snapshots = project.snapshots.map((snapshot) => {
+    const clonedSnapshotProject = cloneProject(snapshot.project, cloneContext);
+    return {
+      ...snapshot,
+      id: nextId(cloneContext),
+      projectHash: hashProject(clonedSnapshotProject),
+      project: clonedSnapshotProject
+    };
+  });
+
+  return {
+    ...project,
+    id: nextId(cloneContext),
+    brief: {
+      ...project.brief,
+      rawInputs: [...project.brief.rawInputs],
+      mustInclude: [...project.brief.mustInclude],
+      forbidden: [...project.brief.forbidden]
+    },
+    form: project.form ? { ...project.form } : null,
+    sourcesUsed: project.sourcesUsed.map((source) => ({
+      ...source,
+      id: remapId(source.id, sourceIds, "source id"),
+      ...(source.variants ? { variants: [...source.variants] } : {})
+    })),
+    lines: project.lines.map((line) => ({
+      ...line,
+      id: remapId(line.id, lineIds, "line id"),
+      locks: line.locks.map((lock) => ({ ...lock })),
+      spans: line.spans.map((span) =>
+        cloneSpan(span, sourceIds, aiRecordIds)
+      ),
+      tonePattern: [...line.tonePattern]
+    })),
+    adoptedAiRecords: project.adoptedAiRecords.map((record) => ({
+      ...record,
+      id: remapId(record.id, aiRecordIds, "AI record id"),
+      promptSnapshot:
+        typeof record.promptSnapshot === "string"
+          ? record.promptSnapshot
+          : { ...record.promptSnapshot },
+      ...(record.evidenceIds
+        ? {
+            evidenceIds: record.evidenceIds.map((sourceId) =>
+              remapId(sourceId, sourceIds, "evidence source id")
+            )
+          }
+        : {}),
+      adoptedLineId: remapId(
+        record.adoptedLineId,
+        lineIds,
+        "adopted line id"
+      ),
+      adoptedRange: cloneSpan(record.adoptedRange, sourceIds, aiRecordIds)
+    })),
+    snapshots,
+    ...(project.creationContext
+      ? {
+          creationContext: cloneCreationContext(
+            project.creationContext,
+            cloneContext
+          )
+        }
+      : {}),
+    createdAt: timestamps?.createdAt ?? project.createdAt,
+    updatedAt: timestamps?.updatedAt ?? project.updatedAt
+  };
+}
+
+export function cloneProjectWithNewIds(
+  project: PoemProject,
+  now: string
+): PoemProject {
+  const cloneContext: CloneContext = {
+    usedIds: new Set()
+  };
+  collectIds(project, cloneContext.usedIds);
+
+  return cloneProject(project, cloneContext, {
+    createdAt: now,
+    updatedAt: now
+  });
 }

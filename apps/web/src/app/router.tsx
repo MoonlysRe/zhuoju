@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useParams } from "react-router-dom";
 
 import { AppShell } from "./AppShell";
 import { useIsCompactViewport } from "./useViewport";
+import { DraftLibraryPage } from "../routes/DraftLibraryPage";
 import { HomePage } from "../routes/HomePage";
 import { LibraryPage } from "../routes/LibraryPage";
 import { NotFoundPage } from "../routes/NotFoundPage";
@@ -25,6 +26,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
+        <Route path="drafts" element={<DraftLibraryPage />} />
         <Route path="workspace/:id" element={<WorkspaceRoute />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="settings" element={<SettingsPage />} />

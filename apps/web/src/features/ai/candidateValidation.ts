@@ -23,6 +23,7 @@ export interface CandidateValidationRequest {
   locks: CandidateLock[];
   mustInclude: string[];
   forbidden: string[];
+  ignoredConstraints?: string[];
 }
 
 export function validateCandidateLocally(

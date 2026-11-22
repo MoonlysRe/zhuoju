@@ -84,6 +84,29 @@ class OpenAICompatibleClient:
         schema: type[OutputModel],
         timeout: float = 90.0,
     ) -> dict[str, object]:
+        try:
+            return await self._complete_json_once(
+                config,
+                messages=messages,
+                schema=schema,
+                timeout=timeout,
+            )
+        except ModelOutputInvalid:
+            return await self._complete_json_once(
+                config,
+                messages=messages,
+                schema=schema,
+                timeout=timeout,
+            )
+
+    async def _complete_json_once(
+        self,
+        config: LlmConfig,
+        *,
+        messages: list[dict[str, str]],
+        schema: type[OutputModel],
+        timeout: float = 90.0,
+    ) -> dict[str, object]:
         validated_messages = [LlmMessage.model_validate(message) for message in messages]
         try:
             validate_provider_base_url(config.baseUrl, resolver=self.resolver)

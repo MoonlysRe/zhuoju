@@ -81,4 +81,40 @@ describe("provenance transitions", () => {
     expect(ORIGIN_LABELS.exact_quote).toBe("明示集句");
     expect(ORIGIN_LABELS.adaptation).toBe("化用");
   });
+
+  it("keeps a whole-line AI adoption editable when its length changes", () => {
+    const adopted = makeLine({
+      text: "秋色满江天欲暮",
+      spans: [
+        {
+          start: 0,
+          end: 7,
+          origin: "ai",
+          aiRecordId: "ai-1"
+        }
+      ]
+    });
+
+    const shortened = updateLineText(adopted, "秋色满江天欲");
+    expect(shortened.text).toBe("秋色满江天欲");
+    expect(shortened.spans).toEqual([
+      {
+        start: 0,
+        end: 6,
+        origin: "ai_edited",
+        aiRecordId: "ai-1"
+      }
+    ]);
+
+    const expanded = updateLineText(shortened, "秋色满江天欲晚");
+    expect(expanded.text).toBe("秋色满江天欲晚");
+    expect(expanded.spans).toEqual([
+      {
+        start: 0,
+        end: 7,
+        origin: "ai_edited",
+        aiRecordId: "ai-1"
+      }
+    ]);
+  });
 });

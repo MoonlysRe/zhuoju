@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DraftComparePanel } from "./DraftComparePanel.js";
@@ -27,7 +33,7 @@ const variants = [
 
 describe("DraftComparePanel", () => {
   it("shows all drafts separately and adopts only one clicked line", () => {
-    const onAdoptLine = vi.fn();
+    const onAdoptLine = vi.fn().mockResolvedValue(true);
     render(<DraftComparePanel variants={variants} onAdoptLine={onAdoptLine} />);
 
     expect(screen.getByRole("tab", { name: "稳妥稿" })).toBeTruthy();
@@ -43,5 +49,40 @@ describe("DraftComparePanel", () => {
         text: variants[0]!.lines[0]
       })
     );
+  });
+
+  it("marks a line adopted only after persistence succeeds", async () => {
+    let resolveAdoption!: (succeeded: boolean) => void;
+    const adoption = new Promise<boolean>((resolve) => {
+      resolveAdoption = resolve;
+    });
+    const onAdoptLine = vi.fn().mockReturnValue(adoption);
+    render(<DraftComparePanel variants={variants} onAdoptLine={onAdoptLine} />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "采用此句" })[1]!);
+
+    expect(onAdoptLine).toHaveBeenCalledOnce();
+    expect(screen.queryByText("已采用 · 稳妥稿")).toBeNull();
+
+    await act(async () => {
+      resolveAdoption(true);
+      await adoption;
+    });
+
+    expect(screen.getByRole("tab", { name: "稳妥稿" })).toBeTruthy();
+    expect(screen.getByText("已采用 · 稳妥稿")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "改用此句" })).toHaveLength(1);
+  });
+
+  it("keeps a failed line unadopted and offers a retry", async () => {
+    const onAdoptLine = vi.fn().mockResolvedValue(false);
+    render(<DraftComparePanel variants={variants} onAdoptLine={onAdoptLine} />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "采用此句" })[1]!);
+
+    expect(await screen.findByText("采用失败，请重试")).toBeTruthy();
+    expect(screen.queryByText("已采用 · 稳妥稿")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "采用此句" })).toHaveLength(4);
+    expect(onAdoptLine).toHaveBeenCalledOnce();
   });
 });

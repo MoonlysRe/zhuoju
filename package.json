@@ -1,16 +1,18 @@
 {
   "name": "zhuoju",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.4.2",
   "scripts": {
     "postinstall": "pnpm --filter cn-poetry-meter-check build",
+    "beta": "node scripts/beta-launcher.mjs",
     "dev:web": "pnpm --filter @zhuoju/web dev",
     "build": "pnpm --filter cn-poetry-meter-check build && pnpm --filter @zhuoju/poetry-core build && pnpm --filter @zhuoju/web build",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:launcher": "node --test scripts/beta-launcher.test.mjs",
     "test:e2e": "playwright test --config playwright.config.ts",
     "verify": "powershell -ExecutionPolicy Bypass -File scripts/verify.ps1"
   },

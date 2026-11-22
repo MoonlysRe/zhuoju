@@ -1,5 +1,6 @@
 import type {
   CreationBrief,
+  CreationContext,
   Form,
   FormConfig,
   PoemLine,
@@ -26,6 +27,7 @@ export interface CreateBlankProjectInput {
   skillLevel?: SkillLevel;
   brief?: CreationBrief;
   form?: Form | FormConfig | null;
+  creationContext?: CreationContext;
   now?: string;
   dataVersion?: string;
 }
@@ -60,6 +62,26 @@ function copyBrief(brief?: CreationBrief): CreationBrief {
   };
 }
 
+function copyCreationContext(context?: CreationContext): CreationContext | undefined {
+  if (!context) {
+    return undefined;
+  }
+
+  return {
+    ...context,
+    questions: context.questions.map((question) => ({
+      ...question,
+      options: [...question.options]
+    })),
+    directions: context.directions.map((direction) => ({
+      ...direction,
+      materialDirections: [...direction.materialDirections]
+    })),
+    skeleton: context.skeleton.map((slot) => ({ ...slot })),
+    references: context.references.map((reference) => ({ ...reference }))
+  };
+}
+
 function createBlankLine(
   projectId: string,
   index: number,
@@ -81,7 +103,7 @@ export function createBlankProject(input: CreateBlankProjectInput = {}): PoemPro
   const form = resolveFormConfig(input.form);
   const layout = form ? FORM_LAYOUTS[form.type] : null;
 
-  return {
+  const project: PoemProject = {
     schemaVersion: 1,
     id,
     title: input.title?.trim() || "未命名诗稿",
@@ -102,4 +124,7 @@ export function createBlankProject(input: CreateBlankProjectInput = {}): PoemPro
     createdAt: now,
     updatedAt: now
   };
+
+  const creationContext = copyCreationContext(input.creationContext);
+  return creationContext ? { ...project, creationContext } : project;
 }

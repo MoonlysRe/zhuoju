@@ -117,6 +117,38 @@ async def test_json_output_accepts_markdown_fence() -> None:
 
 
 @pytest.mark.asyncio
+async def test_empty_json_response_is_retried_once() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        content = (
+            ""
+            if calls == 1
+            else json.dumps({"text": "第二次返回成功"})
+        )
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": content}}]},
+            request=request,
+        )
+
+    client = OpenAICompatibleClient(
+        resolver=resolver_for_public,
+        transport=httpx.MockTransport(handler),
+    )
+    output = await client.complete_json(
+        config(),
+        messages=[{"role": "user", "content": "test"}],
+        schema=CandidateOutput,
+    )
+
+    assert calls == 2
+    assert output == {"text": "第二次返回成功"}
+
+
+@pytest.mark.asyncio
 async def test_invalid_json_is_model_output_invalid() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

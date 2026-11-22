@@ -15,6 +15,7 @@ export interface DataPackStorage {
   getCurrentVersion(): Promise<string | null>;
   setCurrentVersion(version: string): Promise<void>;
   hasVersion(version: string): Promise<boolean>;
+  listVersions(): Promise<string[]>;
   writeVersion(
     version: string,
     files: Array<{ path: string; bytes: ArrayBuffer }>
@@ -42,7 +43,90 @@ async function webCryptoSha256(bytes: ArrayBuffer): Promise<string> {
 }
 
 function safeRelativePath(path: string): boolean {
-  return !path.startsWith("/") && !path.includes("..") && !path.includes("\\");
+  return (
+    path.length > 0 &&
+    !path.startsWith("/") &&
+    !path.includes("..") &&
+    !path.includes("\\")
+  );
+}
+
+function safeVersion(version: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version);
+}
+
+function validateManifest(manifest: DataPackManifest): void {
+  if (!manifest || typeof manifest.version !== "string") {
+    throw new Error("数据更新清单格式不正确。");
+  }
+  if (!safeVersion(manifest.version)) {
+    throw new Error("数据版本名称不安全。");
+  }
+  if (!Array.isArray(manifest.files) || manifest.files.length === 0) {
+    throw new Error("数据更新清单没有文件。");
+  }
+  const paths = new Set<string>();
+  for (const file of manifest.files) {
+    if (
+      !file ||
+      typeof file.path !== "string" ||
+      !safeRelativePath(file.path) ||
+      !Number.isInteger(file.size) ||
+      file.size < 0 ||
+      typeof file.sha256 !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(file.sha256)
+    ) {
+      throw new Error("数据更新清单包含无效文件。");
+    }
+    if (paths.has(file.path)) {
+      throw new Error(`数据更新清单重复文件：${file.path}`);
+    }
+    paths.add(file.path);
+  }
+  if (!paths.has("materials.json")) {
+    throw new Error("数据更新清单缺少 materials.json。");
+  }
+}
+
+function validateMaterialContents(
+  files: Array<{ path: string; bytes: ArrayBuffer }>
+): void {
+  const materialFile = files.find((file) => file.path === "materials.json");
+  if (!materialFile) {
+    throw new Error("本地资料格式不正确：缺少 materials.json。");
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(
+      new TextDecoder().decode(materialFile.bytes)
+    ) as unknown;
+  } catch {
+    throw new Error("本地资料格式不正确：materials.json 不是有效 JSON。");
+  }
+  if (!Array.isArray(payload) || payload.length === 0) {
+    throw new Error("本地资料格式不正确：materials.json 必须是非空数组。");
+  }
+  for (const item of payload) {
+    if (!item || typeof item !== "object") {
+      throw new Error("本地资料格式不正确：存在无效材料记录。");
+    }
+    const material = item as Record<string, unknown>;
+    if (
+      typeof material.id !== "string" ||
+      !material.id.trim() ||
+      typeof material.lineText !== "string" ||
+      typeof material.title !== "string" ||
+      typeof material.author !== "string" ||
+      typeof material.dynasty !== "string" ||
+      (material.lineLength !== 5 && material.lineLength !== 7) ||
+      typeof material.sourceName !== "string" ||
+      !["primary", "secondary", "web", "ai_association"].includes(
+        String(material.sourceTier)
+      )
+    ) {
+      throw new Error("本地资料格式不正确：材料字段不完整。");
+    }
+  }
 }
 
 export class DataPackService {
@@ -52,7 +136,7 @@ export class DataPackService {
 
   constructor(options: DataPackServiceOptions) {
     this.storage = options.storage;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.sha256 = options.sha256 ?? webCryptoSha256;
   }
 
@@ -71,6 +155,7 @@ export class DataPackService {
       throw new Error(`数据更新清单不可用（${response.status}）。`);
     }
     const manifest = (await response.json()) as DataPackManifest;
+    validateManifest(manifest);
     const current = await this.storage.getCurrentVersion();
     return {
       available: manifest.version !== current,
@@ -82,6 +167,7 @@ export class DataPackService {
     manifest: DataPackManifest,
     onProgress?: (completed: number, total: number) => void
   ): Promise<void> {
+    validateManifest(manifest);
     const files: Array<{ path: string; bytes: ArrayBuffer }> = [];
     let totalBytes = 0;
 
@@ -108,19 +194,46 @@ export class DataPackService {
       onProgress?.(index + 1, manifest.files.length);
     }
 
+    validateMaterialContents(files);
     await this.storage.writeVersion(manifest.version, files);
   }
 
   async activateUpdate(manifest: DataPackManifest): Promise<void> {
-    if (!(await this.storage.hasVersion(manifest.version))) {
+    await this.activateVersion(manifest.version);
+  }
+
+  async listStagedVersions(): Promise<string[]> {
+    const [current, versions] = await Promise.all([
+      this.storage.getCurrentVersion(),
+      this.storage.listVersions()
+    ]);
+    return versions
+      .filter((version) => version !== current)
+      .sort((left, right) => right.localeCompare(left));
+  }
+
+  async activateVersion(version: string): Promise<void> {
+    if (!safeVersion(version)) {
+      throw new Error("待启用数据版本名称不安全。");
+    }
+    if (!(await this.storage.hasVersion(version))) {
       throw new Error("待启用数据包尚未完整下载。");
     }
-    await this.storage.setCurrentVersion(manifest.version);
+    await this.storage.setCurrentVersion(version);
   }
 }
 
 const ACTIVE_VERSION_KEY = "zhuoju.dataPack.activeVersion";
 const CACHE_PREFIX = "zhuoju-data-";
+const COMPLETE_MARKER = "__complete__.json";
+
+function versionCacheName(version: string): string {
+  return `${CACHE_PREFIX}${version}`;
+}
+
+function completionRequest(version: string): Request {
+  return new Request(`/data-packs/${version}/${COMPLETE_MARKER}`);
+}
 
 export function createBrowserDataPackStorage(): DataPackStorage {
   return {
@@ -135,16 +248,50 @@ export function createBrowserDataPackStorage(): DataPackStorage {
       localStorage.setItem(ACTIVE_VERSION_KEY, version);
     },
     async hasVersion(version) {
-      return caches.has(`${CACHE_PREFIX}${version}`);
+      if (!(await caches.has(versionCacheName(version)))) {
+        return false;
+      }
+      const cache = await caches.open(versionCacheName(version));
+      return (await cache.match(completionRequest(version)))?.ok === true;
+    },
+    async listVersions() {
+      const keys = await caches.keys();
+      const candidates = keys
+        .filter((key) => key.startsWith(CACHE_PREFIX))
+        .map((key) => key.slice(CACHE_PREFIX.length));
+      const completed = await Promise.all(
+        candidates.map(async (version) => {
+          const cache = await caches.open(versionCacheName(version));
+          return (await cache.match(completionRequest(version)))?.ok === true
+            ? version
+            : null;
+        })
+      );
+      return completed.filter((version): version is string => version !== null);
     },
     async writeVersion(version, files) {
-      const cache = await caches.open(`${CACHE_PREFIX}${version}`);
+      const cacheName = versionCacheName(version);
+      await caches.delete(cacheName);
+      const cache = await caches.open(cacheName);
       for (const file of files) {
         await cache.put(
           new Request(`/data-packs/${version}/${file.path}`),
           new Response(file.bytes)
         );
       }
+      await cache.put(
+        completionRequest(version),
+        new Response(
+          JSON.stringify({
+            version,
+            completedAt: new Date().toISOString(),
+            files: files.map((file) => file.path)
+          }),
+          {
+            headers: { "Content-Type": "application/json" }
+          }
+        )
+      );
     }
   };
 }

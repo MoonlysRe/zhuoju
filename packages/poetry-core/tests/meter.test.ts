@@ -74,8 +74,28 @@ describe("checkPoem", () => {
     const report = checkPoem(project);
 
     expect(report.issues.some((issue) => issue.category === "lineLength")).toBe(true);
+    expect(
+      report.issues.some(
+        (issue) =>
+          issue.category === "unsupported" &&
+          issue.message.includes("canLevel")
+      )
+    ).toBe(false);
     expect(report.issues.every((issue) => issue.state !== "ok")).toBe(true);
     expect(report.blocking).toBe(false);
+  });
+
+  it("keeps short input readable while a patterned poem is incomplete", () => {
+    const report = checkPoem(projectFromLines("wujue", ["高飞", "", "", ""]));
+
+    expect(
+      report.issues.filter((issue) => issue.category === "lineLength")
+    ).toHaveLength(1);
+    expect(report.issues.some((issue) => issue.category === "unsupported")).toBe(false);
+    expect(report.characters[0]?.map((character) => character.char)).toEqual([
+      "高",
+      "飞"
+    ]);
   });
 
   it("reports a dropped rhyme while leaving the poem editable", () => {

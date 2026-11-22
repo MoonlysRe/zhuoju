@@ -10,6 +10,7 @@ import { CharacterInspector } from "./CharacterInspector.js";
 interface MeterPanelProps {
   report: ConstraintReport;
   selectedCharacter?: MeterCharacter | undefined;
+  emptyDraft?: boolean;
 }
 
 const categoryLabels: Record<MeterIssueCategory, string> = {
@@ -27,7 +28,11 @@ const stateLabels: Record<IssueState, string> = {
   uncertain: "需人工判断"
 };
 
-export function MeterPanel({ report, selectedCharacter }: MeterPanelProps) {
+export function MeterPanel({
+  report,
+  selectedCharacter,
+  emptyDraft = false
+}: MeterPanelProps) {
   return (
     <section className="meter-panel" aria-labelledby="meter-title">
       <div className="meter-heading">
@@ -35,8 +40,12 @@ export function MeterPanel({ report, selectedCharacter }: MeterPanelProps) {
           <p className="eyebrow">确定性规则</p>
           <h2 id="meter-title">格律与韵书</h2>
         </div>
-        <span className={`issue-state state-${report.overallState}`}>
-          {stateLabels[report.overallState]}
+        <span
+          className={`issue-state ${
+            emptyDraft ? "state-empty" : `state-${report.overallState}`
+          }`}
+        >
+          {emptyDraft ? "尚未开始" : stateLabels[report.overallState]}
         </span>
       </div>
 
@@ -45,7 +54,11 @@ export function MeterPanel({ report, selectedCharacter }: MeterPanelProps) {
         {report.inferredRhymeGroup ? ` · 推断韵部：${report.inferredRhymeGroup}` : ""}
       </p>
 
-      {report.issues.length === 0 ? (
+      {emptyDraft ? (
+        <p className="meter-empty-guide">
+          诗稿尚未开始。写入第一句后再检查格律，当前不会为空白句位报错。
+        </p>
+      ) : report.issues.length === 0 ? (
         <p className="meter-clear">当前规则未发现问题。</p>
       ) : (
         <ul className="meter-issues">

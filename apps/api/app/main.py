@@ -29,12 +29,12 @@ class HealthResponse(BaseModel):
 
 def create_app() -> FastAPI:
     settings = load_settings()
-    app = FastAPI(title="Zhuoju API", version="0.1.0")
+    app = FastAPI(title="Zhuoju API", version="0.2.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "OPTIONS"],
         allow_headers=["Content-Type", "X-Request-ID", "Authorization"],
     )
 

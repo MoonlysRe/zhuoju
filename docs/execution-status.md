@@ -2,11 +2,13 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASS`、`BLOCKED_EXTERNAL`。
 
+> 2026-11-17 计划 × 代码差异复核（30/30 覆盖）见 [`docs/plan-code-gap.md`](./plan-code-gap.md)。状态列由 `scripts/verify_acceptance.py` 锁定为上述四值，因此任务级差异（11 VERIFIED / 18 PARTIAL / 1 FALSE-CLAIM）只登记在该报告内，不进入本表状态列。
+
 | Task | 名称 | 状态 | Commit | 证据 |
 | --- | --- | --- | --- | --- |
 | 1 | 初始化独立仓库和项目治理 | PASS | `1a21374` | `scripts/verify.ps1`; `pnpm verify` |
 | 2 | 建立 Web、Core、API 三工程骨架 | PASS | `1918440` | `pnpm build`; `pnpm test`; API health test |
-| 3 | 实现领域类型、Zod Schema 和形式定义 | PASS | `88b26f1` | `poetry-core` 26 tests; `pnpm typecheck`; `pnpm build` |
+| 3 | 实现领域类型、Zod Schema 和形式定义 | PASS | `88b26f1` | `poetry-core` 55 tests（2026-11-22 当前）；`pnpm typecheck`; `pnpm build` |
 | 4 | 实现 IndexedDB 项目仓库和本地恢复 | PASS | `2fc1b30` | `projectRepository` 6 tests; upgrade-retention test |
 | 5 | 实现项目命令、撤销重做和关键快照 | PASS | `81201fd` | `projectStore` 8 tests; `snapshots` 1 test |
 | 6 | 实现应用壳、路由、设计 token 和只读降级 | PASS | `1fee220` | route/error tests; 2 screenshots; console errors 0 |
@@ -20,9 +22,9 @@
 | 14 | 实现 PWA 和数据包手动更新 | PASS | `7d27889` | 2 pack tests; offline Playwright E2E; formal pack unavailable |
 | 15 | 实现文本、JSON、关键快照和损坏恢复 | PASS | `f5a8753` | 4 export tests; offline TXT/JSON download E2E |
 | 16 | 建立 FastAPI 安全外壳和统一错误协议 | PASS | `47b4a2a` | 19 API tests; unified errors; URL/DNS guard; redaction |
-| 17 | 建立 PostgreSQL 公共索引和迁移 | BLOCKED_EXTERNAL | `47feaad` | 4 schema tests; offline SQL compiles; live PostgreSQL skipped |
+| 17 | 建立 PostgreSQL 公共索引和迁移 | BLOCKED_EXTERNAL | `47feaad` | 4 schema contract tests（`test_schema_contract.py`）; GIN/HNSW 索引定义见 `models.py:144-167` 与 `0001_initial.py:149-174`; live PostgreSQL skipped。原「offline SQL compiles」在仓库内无任何测试或脚本支撑，已删除该表述，见 `docs/plan-code-gap.md` |
 | 18 | 导入语料、生成向量和实现混合检索 | BLOCKED_EXTERNAL | `19732ad` | 7 focused ranker/API tests; live pgvector unavailable |
-| 19 | 实现 BYOK 联网证据搜索 | PASS | `3bbf213` | 6 focused evidence/provider tests; fake search only |
+| 19 | 实现 BYOK 联网证据搜索 | PASS | `3bbf213` | 范围变更：BYOK 三 provider 与传输测试已于 `8377d65` 随「统一 DeepSeek 官方接口」决策移除，现存 4 条证据测试（`test_evidence_service.py`、`test_evidence_auth.py`）。原「6 focused evidence/provider tests」不再成立，见 `docs/plan-code-gap.md` |
 | 20 | 实现按需相似度和重复检查 | BLOCKED_EXTERNAL | `52c655b` | 4 focused tests; live pg_trgm unavailable |
 | 21 | 实现安全 BYOK 模型客户端 | PASS | `c7ae7d8` | 10 focused security/output tests; K3 |
 | 22 | 实现创作简报解析和三条立意路线 | PASS | `b0a1a6a` | 3 API schema/service tests; 2 route UI tests |
@@ -32,7 +34,7 @@
 | 26 | 实现 PNG 诗笺和完整来源声明 | PASS | `960705d` | 2 PoemCard tests; PNG download E2E |
 | 27 | 实现匿名事件和隐私控制 | BLOCKED_EXTERNAL | `de79d4a` | 3 API tests; 2 telemetry tests; DB persistence unverified |
 | 28 | 完成 CI、Docker 和腾讯云部署配置 | BLOCKED_EXTERNAL | `fb41a18` | 3 config tests; live Tencent deployment unavailable |
-| 29 | 完成全量 E2E、可访问性和性能验收 | PASS | `58ee552` | 14 Playwright tests; Axe 0 critical/serious; local search P95 10.27ms |
+| 29 | 完成全量 E2E、可访问性和性能验收 | PASS | `58ee552` | 24 Playwright tests（2026-11-22 实测 `24 passed`）；Axe 0 critical/serious；local search P95 3.34ms |
 | 30 | 最终 AI 自验收和交付 | BLOCKED_EXTERNAL | `2200857` | K5; DeepSeek Web settings; formal corpus/manifest/database/deploy/user test blocked |
 
 ## K1–K5
@@ -44,3 +46,29 @@
 | K3 检索与证据 | BLOCKED_EXTERNAL | `docs/self-acceptance/K3-retrieval.md` |
 | K4 AI 协作 | PASS | `docs/self-acceptance/K4-ai.md` |
 | K5 发布 | BLOCKED_EXTERNAL | `docs/self-acceptance/K5-release.md` |
+
+## Gate A 本地正确性闭环（2026-11-21）
+
+- 状态：`PASS`。
+- 范围：相似句目标绑定、无诗体恢复、全部草稿库、统一整稿解析、窄屏只读正文、浏览器数据包更新、AI 配置状态和全量本地闸门。
+- 自动化：`pnpm verify` 退出码 0；Web 244、Core 55、API/脚本 109 通过，Playwright 23/23 通过，PostgreSQL 3 项按原因跳过。
+- 真实 Edge：完整主路径已执行，见 `docs/audit/2026-11-21-edge-manual-acceptance.md`。
+- 生长式上下文：种子、关键问题、三条方向、起承转合骨架和分层参考资料已持久化到项目；工作台可折叠显示，旧项目显示简报兼容回退。
+- 真实 DeepSeek：已配置 API 下完成局部候选、三稿、单句采用、整体鉴赏和上下文失效复测。
+- 即时修复：短种子误报、删除弹窗焦点、Service Worker 拦截 `/v1/`、正文变化后旧 AI 结果未失效。
+- 体验优化：草稿检索/筛选/排序、工作台标题编辑、空稿中性提示、资料库显式样例、AI 等待秒数、SPA 设置返回和相似句完整来源。
+- 锁定短句 AI：模型空输出自动重试、锁定约束拦截说明、候选/初稿/鉴赏单结果切换。
+- 后续体验项：`docs/audit/2026-11-21-edge-optimization-backlog.md`；AI 候选/三稿/鉴赏请求继续携带完整创作上下文仍待下一批接入。
+- 外部发布状态不变：正式典故 0/300、真实 PostgreSQL、生产部署和 10 人外部用户测试仍未完成。
+
+## 0.2 收尾：会话、同步与离线可靠性（2026-11-22）
+
+- 状态：`PASS`（本地产品范围）；发布结论仍为 `BLOCKED_EXTERNAL`。
+- 创建前会话：原始输入、简报、问题答案、方向、骨架、导入选择及 AI 中断状态通过版本化本地快照恢复；成功创建后清除。
+- 正文版本：新增可选 `bodyRevision/bodyFingerprint/globalAnalysis`，旧项目按需迁移；正文写入、改体、改韵、撤销和快照恢复会推进版本。
+- 全局理解：三份初稿和整体鉴赏成功后才更新理解基准；请求期间正文变化会丢弃旧响应，不把旧结果写回新正文。
+- 首访离线：Vite 生产构建生成 `sw-precache.json`，Service Worker 预缓存 HTML、JS、CSS 和 search worker；真实 Microsoft Edge 已通过“首次安装 → 直接断网刷新”。
+- 数据包：SHA-256 之后增加材料结构校验和完成标记；真实 Edge 已下载 `2026.11.21.2`，刷新设置页后仍显示并允许启用暂存版本。
+- 项目数据版本：无项目版本优先使用当前草稿建档版本；历史版本不可用时显式回退。真实 Edge 资料库显示“数据版本 2026.11.21.2 / 当前草稿建档版本 2026.11.21.2”。
+- 自动化闸门：`pnpm verify` 退出码 `0`；Web 50 文件 262 通过，Core 55，vendor 58，API/脚本 109，Playwright 24/24。
+- Edge 证据：`docs/audit/2026-11-22-edge-final-acceptance.md` 与 `docs/audit/2026-11-22-round/15-18` 截图。

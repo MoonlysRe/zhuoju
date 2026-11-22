@@ -135,6 +135,7 @@ try {
     Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("lint") -Description "Lint"
     Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("typecheck") -Description "Typecheck"
     Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("test", "--", "--run") -Description "JavaScript tests"
+    Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("test:launcher") -Description "Beta launcher tests"
     Invoke-VerificationCommand -FilePath "pnpm" -Arguments @("build") -Description "Build"
     Invoke-VerificationCommand -FilePath $pythonPath -Arguments @(
         "-m", "ruff", "check", "apps/api", "scripts"

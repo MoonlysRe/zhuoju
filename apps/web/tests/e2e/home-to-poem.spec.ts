@@ -1,16 +1,18 @@
 import { expect, test } from "@playwright/test";
 
-import { collectPageErrors } from "./testProject";
+import { collectPageErrors, mockBriefApi } from "./testProject";
 
 test("turns a theme brief into an editable seven-character poem", async ({ page }) => {
   const pageErrors = collectPageErrors(page);
   const idea = "深秋傍晚，在江边送别故人。想写得克制、清冷，避免口号。";
 
+  await mockBriefApi(page, "qijue");
   await page.goto("/");
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(idea);
   await page.getByRole("button", { name: "整理为创作简报" }).click();
   await expect(page.getByRole("heading", { name: "确认创作简报" })).toBeVisible();
+  await page.getByText("编辑简报字段", { exact: true }).click();
   await page.getByLabel("诗体").selectOption("qijue");
   await page.getByRole("button", { name: "确认并进入工作台" }).click();
 

@@ -2,10 +2,11 @@
 
 ## 当前状态
 
-- Task 12：`BLOCKED_EXTERNAL`
-- 正式典故：0 条
-- 离线数据包：未生成
-- 原因：尚未在受控下载预算内获取固定语料，也没有完成 300 条可追溯材料的来源绑定与人工/规则复核。
+- Task 12：本地内测诗词库已建立；正式 300 条人工核验典故仍为 `BLOCKED_EXTERNAL`。
+- 公版诗词材料：90,108 条，全部标为 `secondary`。
+- 其中包含 24 首教材级核心名篇的自动导入记录，来源链接指向维基文库对应作品页。
+- 离线数据包：版本 `2026.11.21.2`，48.8MB，manifest 校验通过。
+- 人工核验典故：0 条。
 
 ## 已固定的来源
 
@@ -21,7 +22,7 @@
 
 | 来源 | 固定 commit | 当前状态 |
 | --- | --- | --- |
-| `palemoky/chinese-poetry` | `a905560ff0655b5464debd688d3830722cf080d1` | 未下载，hash 为 null |
+| `palemoky/chinese-poetry` | `a905560ff0655b5464debd688d3830722cf080d1` | 已下载 30 个确定性文件子集；归档 hash 为 null，逐文件哈希见 `data/manifests/poetry-source-manifest.json` |
 | `Werneror/Poetry` | `4cfe49c06858e00d15f84d192fe5294295f79689` | 未下载，hash 为 null |
 | `charlesix59/chinese_word_rhyme` | `ff0e9c13fb037c43e0eaa5dc929c0fe4fa2ffb18` | 未下载，hash 为 null |
 | `MonoKelvin/cn-poetry-meter-check` | `75683f3f356d4319543c788fc4cac02ebbab5fb8` | 已本地 vendor，归档 hash 仍为 null |
@@ -68,7 +69,7 @@ AI 未核验候选不得进入正式证据层。候选脚本只输出 `ai_associ
 
 6. 导入通过后，将 Task 12 从 `BLOCKED_EXTERNAL` 更新为 `PASS`。
 
-完成以上步骤前，K2、K3、Task 12 和最终 K5 都必须保持 `BLOCKED_EXTERNAL`。
+本地公版诗词检索和相似句回退已可验收；人工核验典故、完整归档哈希和正式生产检索仍保持阻塞。
 
 ## 禁止做法
 

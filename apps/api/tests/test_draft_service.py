@@ -23,6 +23,26 @@ class FakeLlm:
         }
 
 
+class SequenceLlm:
+    def __init__(self, outputs: list[list[str]]) -> None:
+        self.outputs = outputs
+        self.calls = 0
+
+    async def complete_json(self, config, *, messages, schema, timeout=90.0):
+        lines = self.outputs[min(self.calls, len(self.outputs) - 1)]
+        self.calls += 1
+        return {
+            "variants": [
+                {
+                    "kind": kind,
+                    "lines": lines,
+                    "rationale": kind,
+                }
+                for kind in ("safe", "novel", "contrarian")
+            ]
+        }
+
+
 def request() -> DraftRequest:
     return DraftRequest(
         form="qijue",
@@ -72,6 +92,56 @@ async def test_draft_service_accepts_complete_three_drafts() -> None:
         "novel",
         "contrarian",
     }
+
+
+@pytest.mark.asyncio
+async def test_draft_service_removes_poem_punctuation_before_layout_validation() -> None:
+    service = DraftService(FakeLlm(["一二三四五六七，"] * 4))
+
+    result = await service.generate(request())
+
+    assert result.variants[0].lines == ["一二三四五六七"] * 4
+
+
+@pytest.mark.asyncio
+async def test_draft_service_retries_once_when_form_layout_is_invalid() -> None:
+    llm = SequenceLlm(
+        [
+            ["一二三四五", "一二三四五", "一二三四五"],
+            ["一二三四五六七"] * 4,
+        ]
+    )
+    service = DraftService(llm)
+
+    result = await service.generate(request())
+
+    assert llm.calls == 2
+    assert result.variants[0].lines == ["一二三四五六七"] * 4
+
+
+@pytest.mark.asyncio
+async def test_draft_service_ignores_constraints_that_cannot_fit_a_line() -> None:
+    legacy_request = request().model_copy(
+        update={
+            "mustInclude": [
+                "保留“平地—碧霄”的上下空间对照、围绕仰望与被仰望的关系展开"
+            ]
+        }
+    )
+    service = DraftService(FakeLlm(["一二三四五六七"] * 4))
+
+    result = await service.generate(legacy_request)
+
+    assert len(result.variants) == 3
+
+
+@pytest.mark.asyncio
+async def test_draft_service_reports_missing_literal_constraint_in_chinese() -> None:
+    constrained_request = request().model_copy(update={"mustInclude": ["明月"]})
+    service = DraftService(FakeLlm(["一二三四五六七"] * 4))
+
+    with pytest.raises(ModelOutputInvalid, match="必含词"):
+        await service.generate(constrained_request)
 
 
 @pytest.mark.asyncio

@@ -6,6 +6,11 @@ import {
   type PoemProject
 } from "@zhuoju/poetry-core";
 
+import {
+  buildSourceArchive,
+  formatSourceArchiveRange
+} from "./toText.js";
+
 interface PoemCardProps {
   project: PoemProject;
   signature: string;
@@ -13,9 +18,7 @@ interface PoemCardProps {
 
 export const PoemCard = forwardRef<HTMLDivElement, PoemCardProps>(
   function PoemCard({ project, signature }, ref) {
-    const origins = new Set(
-      project.lines.flatMap((line) => line.spans.map((span) => ORIGIN_LABELS[span.origin]))
-    );
+    const archive = buildSourceArchive(project);
     const usedAi =
       project.adoptedAiRecords.length > 0 ||
       project.lines.some((line) =>
@@ -33,18 +36,36 @@ export const PoemCard = forwardRef<HTMLDivElement, PoemCardProps>(
         <p className="poem-card-signature">{signature.trim() || "佚名"}</p>
         <footer className="poem-card-sources">
           <strong>来源声明</strong>
-          {project.sourcesUsed.length > 0 ? (
-            <ul>
-              {project.sourcesUsed.map((source) => (
-                <li key={source.id}>
-                  {source.sourceName} · {SOURCE_TIER_LABELS[source.sourceTier]}
-                </li>
-              ))}
-            </ul>
+          {archive.length > 0 ? (
+            <section aria-label="逐句来源档案">
+              <h3>逐句来源档案</h3>
+              <ol>
+                {archive.map((entry) => (
+                  <li
+                    key={`${entry.kind}-${entry.lineNumber}-${entry.start}-${entry.end}-${entry.sourceId ?? entry.aiRecordId}`}
+                  >
+                    <strong>{`第 ${entry.lineNumber} 句 · ${ORIGIN_LABELS[entry.origin]}`}</strong>
+                    <p>{`字符范围：${formatSourceArchiveRange(entry)}`}</p>
+                    <p>{`${entry.dynasty} · ${entry.author} · 《${entry.title}》`}</p>
+                    <p>{`来源：${entry.sourceName} · ${SOURCE_TIER_LABELS[entry.sourceTier]}`}</p>
+                    <p>
+                      URL：
+                      {entry.sourceUrl ? (
+                        <a href={entry.sourceUrl}>{entry.sourceUrl}</a>
+                      ) : (
+                        "未登记"
+                      )}
+                    </p>
+                    <p>{`检索时间：${entry.retrievedAt ?? "未登记"}`}</p>
+                    <p>{`原文：${entry.originalText}`}</p>
+                    <p>{`数据版本：${entry.dataVersion}`}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
           ) : (
-            <p>正文由用户输入或组织；未引用已登记来源。</p>
+            <p>正文由用户输入或组织；未登记逐句来源。</p>
           )}
-          {origins.size > 0 ? <p>来源身份：{[...origins].join("、")}</p> : null}
           {usedAi ? <p className="ai-disclosure">AI 参与声明：本诗包含已采用的 AI 草稿或 AI 后改写内容。</p> : null}
         </footer>
       </div>

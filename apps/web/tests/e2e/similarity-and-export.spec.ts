@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { createQijueProject } from "./testProject";
+
 const lines = [
   "秋色满江天欲暮",
   "孤帆一片日边来",
@@ -13,8 +15,20 @@ test("checks similarity only on request and records an exact quotation", async (
   let similarityRequests = 0;
 
   await page.route("**/v1/similarity", async (route) => {
+    const request = route.request().postDataJSON() as {
+      text: string;
+      limit: number;
+    };
+    if (request.limit !== 8) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { matches: [] } })
+      });
+      return;
+    }
     similarityRequests += 1;
-    expect(route.request().postDataJSON()).toEqual({
+    expect(request).toEqual({
       text: lines[0],
       limit: 8
     });
@@ -61,8 +75,58 @@ test("checks similarity only on request and records an exact quotation", async (
   await expect(page.getByLabel("当前句来源")).toContainText("公开测试索引");
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue(lines[0]);
 
-  await page.getByRole("button", { name: "PNG 诗笺" }).click();
-  const exportDialog = page.getByRole("dialog", { name: "PNG 诗笺" });
+  await page.getByRole("button", { name: "导出作品" }).click();
+  const exportDialog = page.getByRole("dialog", { name: "导出作品" });
   await expect(exportDialog).toContainText("公开测试索引");
   await expect(exportDialog).toContainText("明示集句");
+});
+
+test("retargets similarity only after a fresh request", async ({ page }) => {
+  const checkedTexts: string[] = [];
+
+  await page.route("**/v1/similarity", async (route) => {
+    const request = route.request().postDataJSON() as {
+      text: string;
+      limit: number;
+    };
+    if (request.limit === 8) {
+      checkedTexts.push(request.text);
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          matches: [
+            {
+              level: "exact",
+              score: 1,
+              source: {
+                  id: `source-${checkedTexts.length}-${request.text}`,
+                  lineText: request.text,
+                title: "测试来源",
+                author: "测试作者",
+                dynasty: "唐",
+                sourceName: "公开测试索引",
+                sourceUrl: null
+              }
+            }
+          ]
+        }
+      })
+    });
+  });
+
+  await createQijueProject(page);
+  await page.getByRole("button", { name: "相似古句检查" }).click();
+  await expect(page.getByText(/正在处理第 1 句/)).toBeVisible();
+
+  await page.getByLabel("第 2 句，七言").focus();
+  await expect(
+    page.getByRole("heading", { name: "相似古句检查" })
+  ).toBeHidden();
+
+  await page.getByRole("button", { name: "相似古句检查" }).click();
+  await expect(page.getByText(/正在处理第 2 句/)).toBeVisible();
+  expect(checkedTexts).toEqual([lines[0], lines[1]]);
 });

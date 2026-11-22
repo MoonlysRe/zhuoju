@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 const lines = [
@@ -7,6 +8,28 @@ const lines = [
   "长风吹起芦花雪",
   "归雁声声入客怀"
 ];
+
+test("reloads from a first-install shell without an extra online refresh", async ({
+  page,
+  context
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "琢句" })).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+
+  await context.setOffline(true);
+  await page.reload();
+
+  await expect(page.getByRole("heading", { name: "琢句" })).toBeVisible();
+  await page
+    .getByRole("button", { name: "跳过，按入门开始" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "跳过，按入门开始" })
+  ).toHaveCount(0);
+});
 
 test("installs the shell, reloads offline, edits, searches, and checks meter", async ({
   page,
@@ -64,8 +87,63 @@ test("installs the shell, reloads offline, edits, searches, and checks meter", a
     dataVersion: string;
   };
   expect(exportedProject.lines[0]?.text).toBe(lines[0]);
-  expect(exportedProject.dataVersion).toBe("none");
+  expect(exportedProject.dataVersion).toBe("2026.11.21.2");
 
   await page.goto(projectUrl);
   await expect(page.getByRole("heading", { name: "格律与韵书" })).toBeVisible();
+});
+
+test("checks, downloads, and activates a governed data-pack update", async ({
+  page
+}) => {
+  const payload = JSON.stringify([
+    {
+      id: "mock-update-line",
+      lineText: "空山新雨後",
+      title: "山居秋暝",
+      author: "王維",
+      dynasty: "唐",
+      lineLength: 5,
+      sourceName: "test-pack",
+      sourceTier: "secondary"
+    }
+  ]);
+  const bytes = Buffer.from(payload);
+  const manifest = {
+    version: "test-pack-2026.11",
+    files: [
+      {
+        path: "materials.json",
+        size: bytes.byteLength,
+        sha256: createHash("sha256").update(bytes).digest("hex")
+      }
+    ]
+  };
+
+  await page.route("**/data-packs/latest.json", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(manifest)
+    });
+  });
+  await page.route("**/data-packs/test-pack-2026.11/materials.json", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: payload
+    });
+  });
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "检查数据更新" }).click();
+  await expect(page.getByText(/发现数据版本 test-pack-2026\.11/)).toBeVisible();
+
+  await page.getByRole("button", { name: "下载并校验" }).click();
+  await expect(
+    page.getByText("数据包已下载并通过哈希校验，等待你启用。")
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "启用新数据" }).click();
+  await expect(page.getByText("当前版本：test-pack-2026.11")).toBeVisible();
 });

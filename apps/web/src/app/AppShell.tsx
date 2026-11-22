@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 
 const navigation = [
   { to: "/", label: "创作首页", end: true },
+  { to: "/drafts", label: "草稿", end: false },
   { to: "/library", label: "资料库", end: false },
   { to: "/settings", label: "设置", end: false }
 ];
@@ -35,13 +36,8 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      <aside className="context-panel" aria-label="创作上下文">
-        <h2>创作上下文</h2>
-        <p>选择诗体后，这里将显示题材、韵书、锁定范围和当前简报。</p>
-      </aside>
-
       <footer className="status-bar">
-        <span>版本 0.1</span>
+        <span>版本 0.2</span>
         <span>格律提示不阻止保存或导出</span>
       </footer>
     </div>

@@ -2,11 +2,16 @@ import Dexie, { type Transaction } from "dexie";
 
 import { ProjectRepositoryError } from "./errors.js";
 
-export const DATABASE_VERSION = 1;
+export const DATABASE_VERSION = 2;
 
-export const DATABASE_STORES = {
+export const DATABASE_STORES_V1 = {
   projects: "id,updatedAt,status",
   snapshots: "id,projectId,createdAt"
+} as const;
+
+export const DATABASE_STORES = {
+  ...DATABASE_STORES_V1,
+  trashedProjects: "id,projectId,deletedAt"
 } as const;
 
 export interface DatabaseMigrationOptions {
@@ -18,10 +23,11 @@ export function configureDatabase(
   database: Dexie,
   options: DatabaseMigrationOptions = {}
 ): void {
-  database.version(1).stores(DATABASE_STORES);
+  database.version(1).stores(DATABASE_STORES_V1);
+  database.version(2).stores(DATABASE_STORES);
 
   const targetVersion = options.version ?? DATABASE_VERSION;
-  if (targetVersion > 1) {
+  if (targetVersion > 2) {
     database
       .version(targetVersion)
       .stores(DATABASE_STORES)

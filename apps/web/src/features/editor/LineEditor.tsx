@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -7,10 +8,12 @@ import {
   type ClipboardEvent,
   type CompositionEvent,
   type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
   type SyntheticEvent
 } from "react";
 
-import type { PoemLine } from "@zhuoju/poetry-core";
+import type { PoemLine, TextRange } from "@zhuoju/poetry-core";
 
 import {
   characterLength,
@@ -26,6 +29,14 @@ interface LineEditorProps {
   onPasteLines: (startIndex: number, lines: string[]) => void;
   onKeyDown: (index: number, event: KeyboardEvent<HTMLInputElement>) => void;
   onSelectionChange: (index: number, range: { start: number; end: number }) => void;
+  onCharacterSelect: (
+    index: number,
+    charIndex: number,
+    options: { extend: boolean }
+  ) => void;
+  onQuickLock: (index: number, range: TextRange) => void;
+  structureRole?: string | undefined;
+  selection?: TextRange | undefined;
 }
 
 export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
@@ -37,16 +48,47 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
       onChange,
       onPasteLines,
       onKeyDown,
-      onSelectionChange
+      onSelectionChange,
+      onCharacterSelect,
+      onQuickLock,
+      structureRole,
+      selection
     },
     forwardedRef
   ) {
     const [compositionDraft, setCompositionDraft] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const skipNextChange = useRef(false);
+    const dragAnchor = useRef<number | null>(null);
+    const dragged = useRef(false);
+    const pendingPointerShift = useRef(false);
+    const suppressFocusSelection = useRef(false);
+    const characterButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+    const [activeCharacterIndex, setActiveCharacterIndex] = useState(0);
     const displayValue = compositionDraft ?? line.text;
     const characters = Array.from(displayValue);
     const lineLabel = charactersPerLine === 5 ? "五言" : "七言";
+
+    useEffect(() => {
+      function finishDragging(): void {
+        dragAnchor.current = null;
+        suppressFocusSelection.current = false;
+        queueMicrotask(() => {
+          dragged.current = false;
+        });
+      }
+
+      window.addEventListener("pointerup", finishDragging);
+      return () => {
+        window.removeEventListener("pointerup", finishDragging);
+      };
+    }, []);
+
+    useEffect(() => {
+      if (selection && selection.end > selection.start) {
+        setActiveCharacterIndex(selection.start);
+      }
+    }, [selection?.end, selection?.start]);
 
     function commit(rawValue: string): void {
       const sanitized = sanitizeLineText(rawValue, charactersPerLine);
@@ -105,10 +147,126 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
       });
     }
 
+    function handleCharacterPointerDown(
+      slotIndex: number,
+      event: PointerEvent<HTMLButtonElement>
+    ): void {
+      if (event.button !== 0 || !characters[slotIndex]) {
+        return;
+      }
+      suppressFocusSelection.current = true;
+      pendingPointerShift.current = event.shiftKey;
+      dragAnchor.current = slotIndex;
+      dragged.current = false;
+      onCharacterSelect(index, slotIndex, { extend: event.shiftKey });
+    }
+
+    function handleCharacterPointerEnter(
+      slotIndex: number,
+      event: PointerEvent<HTMLButtonElement>
+    ): void {
+      if (
+        dragAnchor.current === null ||
+        (event.buttons & 1) !== 1 ||
+        !characters[slotIndex]
+      ) {
+        return;
+      }
+      if (slotIndex !== dragAnchor.current) {
+        dragged.current = true;
+      }
+      onCharacterSelect(index, slotIndex, { extend: true });
+    }
+
+    function handleCharacterClick(
+      slotIndex: number,
+      event: MouseEvent<HTMLButtonElement>
+    ): void {
+      const extend = event.shiftKey || pendingPointerShift.current;
+      pendingPointerShift.current = false;
+      suppressFocusSelection.current = false;
+      if (dragged.current) {
+        event.preventDefault();
+        return;
+      }
+      if (!characters[slotIndex]) {
+        return;
+      }
+      onCharacterSelect(index, slotIndex, { extend });
+    }
+
+    function focusCharacter(slotIndex: number, extend: boolean): void {
+      if (!characters[slotIndex]) {
+        return;
+      }
+      setActiveCharacterIndex(slotIndex);
+      suppressFocusSelection.current = true;
+      characterButtonRefs.current[slotIndex]?.focus();
+      suppressFocusSelection.current = false;
+      onCharacterSelect(index, slotIndex, { extend });
+    }
+
+    function handleCharacterKeyDown(
+      slotIndex: number,
+      event: KeyboardEvent<HTMLButtonElement>
+    ): void {
+      if (
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowRight" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        event.preventDefault();
+        const direction = event.key === "ArrowLeft" ? -1 : 1;
+        let target =
+          event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? characters.length - 1
+              : slotIndex + direction;
+        while (
+          target >= 0 &&
+          target < characters.length &&
+          !characters[target]
+        ) {
+          target += direction;
+        }
+        if (target >= 0 && target < characters.length) {
+          focusCharacter(target, event.shiftKey);
+        }
+        return;
+      }
+
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        const range =
+          selection && selection.end > selection.start
+            ? selection
+            : { start: slotIndex, end: slotIndex + 1 };
+        onQuickLock(index, range);
+      }
+    }
+
+    function isSelected(slotIndex: number): boolean {
+      return Boolean(
+        selection &&
+          selection.end > selection.start &&
+          slotIndex >= selection.start &&
+          slotIndex < selection.end
+      );
+    }
+
+    function isLocked(slotIndex: number): boolean {
+      return line.locks.some(
+        (lock) => slotIndex >= lock.start && slotIndex < lock.end
+      );
+    }
+
     return (
       <div className="poem-line">
-        <span className="line-number" aria-hidden="true">
-          {String(index + 1).padStart(2, "0")}
+        <span className="line-number">
+          <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          {structureRole ? <small>{structureRole}</small> : null}
         </span>
         <div className="line-input-stack">
           <input
@@ -126,14 +284,57 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
             value={displayValue}
           />
           <div
+            aria-label={`第 ${index + 1} 句字位选择；方向键切换，Shift 加方向键扩展，回车或空格锁定`}
             className="character-slots"
-            aria-hidden="true"
+            role="group"
             style={{ "--slot-count": charactersPerLine } as CSSProperties}
           >
             {Array.from({ length: charactersPerLine }, (_, slotIndex) => (
-              <span className="character-slot" data-testid="character-slot" key={slotIndex}>
+              <button
+                aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space"
+                aria-label={
+                  characters[slotIndex]
+                    ? `第 ${index + 1} 句第 ${slotIndex + 1} 字“${characters[slotIndex]}”${isLocked(slotIndex) ? "，已锁定" : ""}`
+                    : `第 ${index + 1} 句第 ${slotIndex + 1} 字，空白字位`
+                }
+                aria-pressed={isSelected(slotIndex)}
+                className={[
+                  "character-slot",
+                  isSelected(slotIndex) ? "is-selected" : "",
+                  isLocked(slotIndex) ? "is-locked" : ""
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                data-testid="character-slot"
+                disabled={!characters[slotIndex]}
+                key={slotIndex}
+                onClick={(event) => handleCharacterClick(slotIndex, event)}
+                onFocus={() => {
+                  setActiveCharacterIndex(slotIndex);
+                  if (!suppressFocusSelection.current) {
+                    onCharacterSelect(index, slotIndex, { extend: false });
+                  }
+                }}
+                onKeyDown={(event) => handleCharacterKeyDown(slotIndex, event)}
+                onPointerDown={(event) =>
+                  handleCharacterPointerDown(slotIndex, event)
+                }
+                onPointerEnter={(event) =>
+                  handleCharacterPointerEnter(slotIndex, event)
+                }
+                ref={(element) => {
+                  characterButtonRefs.current[slotIndex] = element;
+                }}
+                tabIndex={
+                  characters[slotIndex] &&
+                  slotIndex === activeCharacterIndex
+                    ? 0
+                    : -1
+                }
+                type="button"
+              >
                 {characters[slotIndex] ?? "·"}
-              </span>
+              </button>
             ))}
           </div>
           {notice ? (

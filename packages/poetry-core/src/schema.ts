@@ -3,6 +3,13 @@ import { z } from "zod";
 import { FORM_LAYOUTS } from "./forms.js";
 import type {
   AiGenerationRecord,
+  AiPromptSnapshot,
+  CreationContext,
+  CreationDirection,
+  CreationGlobalAnalysis,
+  CreationQuestion,
+  CreationReference,
+  CreationSkeletonSlot,
   EvidenceItem,
   LineSpan,
   LockTarget,
@@ -35,6 +42,8 @@ const ToneSchema = z.enum(["ping", "ze", "free"]);
 const FormSchema = z.enum(["wujue", "qijue", "wulv", "qilv"]);
 const RhymeBookSchema = z.enum(["pingshui", "xinyun", "tongyun"]);
 const SkillLevelSchema = z.enum(["beginner", "intermediate", "advanced"]);
+const CreationStageSchema = z.enum(["seed", "intent", "skeleton", "partial", "full"]);
+const GlobalAnalysisKindSchema = z.enum(["drafts", "critique"]);
 
 const TextRangeSchema = z
   .object({
@@ -65,6 +74,136 @@ export const CreationBriefSchema = z
     notes: z.string()
   })
   .strict();
+
+export const CreationQuestionSchema: z.ZodType<CreationQuestion> = z
+  .object({
+    id: IdSchema,
+    prompt: z.string().min(1),
+    options: z.array(z.string().min(1)),
+    whyItMatters: z.string().min(1),
+    status: z.enum(["pending", "answered", "skipped"]),
+    answer: z.string().min(1).optional(),
+      origin: z.enum(["local", "ai", "user"]),
+    basisRevision: z.number().int().nonnegative()
+  })
+  .strict();
+
+export const CreationDirectionSchema: z.ZodType<CreationDirection> = z
+  .object({
+    id: IdSchema,
+    title: z.string().min(1),
+    structure: z.string().min(1),
+    materialDirections: z.array(z.string().min(1)),
+    risk: z.string().min(1),
+    status: z.enum(["suggested", "selected", "rejected"]),
+      origin: z.enum(["local", "ai", "user"]),
+    basisRevision: z.number().int().nonnegative()
+  })
+  .strict();
+
+export const CreationSkeletonSlotSchema: z.ZodType<CreationSkeletonSlot> = z
+  .object({
+    id: IdSchema,
+    role: z.string().min(1),
+    purpose: z.string().min(1),
+    materialDirection: z.string().min(1).optional(),
+    selected: z.boolean()
+  })
+  .strict();
+
+export const CreationGlobalAnalysisSchema: z.ZodType<CreationGlobalAnalysis> =
+  z
+    .object({
+      basisBodyRevision: z.number().int().nonnegative(),
+      syncedAt: IsoDateTimeSchema,
+      kinds: z.array(GlobalAnalysisKindSchema).min(1)
+    })
+    .strict();
+
+export const CreationReferenceSchema: z.ZodType<CreationReference> = z
+  .object({
+    id: IdSchema,
+    kind: z.enum([
+      "corpus_line",
+      "allusion_candidate",
+      "web_evidence",
+      "ai_association"
+    ]),
+    text: z.string().min(1),
+    sourceName: z.string().min(1),
+    sourceUrl: HttpUrlSchema.optional(),
+    sourceTier: SourceTierSchema,
+    status: z.enum(["suggested", "pinned", "rejected"])
+  })
+  .strict();
+
+export const CreationContextSchema: z.ZodType<CreationContext> = z
+  .object({
+    schemaVersion: z.literal(1),
+    stage: CreationStageSchema,
+    seed: z.string().min(1),
+    questions: z.array(CreationQuestionSchema),
+    directions: z.array(CreationDirectionSchema),
+    skeleton: z.array(CreationSkeletonSlotSchema),
+    references: z.array(CreationReferenceSchema),
+    revision: z.number().int().nonnegative(),
+    updatedAt: IsoDateTimeSchema,
+    bodyRevision: z.number().int().nonnegative().optional(),
+    bodyFingerprint: z.string().min(1).optional(),
+    globalAnalysis: CreationGlobalAnalysisSchema.optional()
+  })
+  .strict()
+  .superRefine((creation, context) => {
+    reportDuplicateIds(creation.questions, "questions", context);
+    reportDuplicateIds(creation.directions, "directions", context);
+    reportDuplicateIds(creation.skeleton, "skeleton", context);
+    reportDuplicateIds(creation.references, "references", context);
+
+    if (
+      creation.directions.filter((direction) => direction.status === "selected")
+        .length > 1
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "At most one creation direction may be selected.",
+        path: ["directions"]
+      });
+    }
+
+    for (const [index, reference] of creation.references.entries()) {
+      if (
+        reference.kind === "ai_association" &&
+        reference.sourceTier !== "ai_association"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "AI associations must remain AI associations.",
+          path: ["references", index, "sourceTier"]
+        });
+      }
+      if (
+        reference.kind === "web_evidence" &&
+        reference.sourceTier !== "web"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Web evidence must use the web source tier.",
+          path: ["references", index, "sourceTier"]
+        });
+      }
+      if (
+        (reference.kind === "corpus_line" ||
+          reference.kind === "allusion_candidate") &&
+        reference.sourceTier === "ai_association"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Historical references cannot use the AI-association tier.",
+          path: ["references", index, "sourceTier"]
+        });
+      }
+    }
+  });
 
 export const FormConfigSchema = z
   .object({
@@ -189,12 +328,22 @@ export const EvidenceItemSchema: z.ZodType<EvidenceItem> = z
   })
   .strict();
 
+export const AiPromptSnapshotSchema: z.ZodType<AiPromptSnapshot> = z
+  .object({
+    schemaVersion: z.literal(1),
+    revision: z.number().int().nonnegative(),
+    seedHash: z.string().min(1),
+    briefTheme: z.string()
+  })
+  .strict();
+
 export const AiGenerationRecordSchema: z.ZodType<AiGenerationRecord> = z
   .object({
     id: IdSchema,
     provider: z.string().min(1),
     model: z.string().min(1),
-    promptSnapshot: z.string(),
+    promptSnapshot: z.union([z.string(), AiPromptSnapshotSchema]),
+    evidenceIds: z.array(IdSchema).optional(),
     generatedAt: IsoDateTimeSchema,
     adoptedText: z.string().min(1),
     adoptedLineId: IdSchema,
@@ -246,6 +395,7 @@ const ProjectObjectSchema = z
     sourcesUsed: z.array(EvidenceItemSchema),
     snapshots: z.array(ProjectSnapshotSchema),
     adoptedAiRecords: z.array(AiGenerationRecordSchema),
+    creationContext: CreationContextSchema.optional(),
     dataVersion: z.string().min(1),
     coreVersion: z.string().min(1),
     createdAt: IsoDateTimeSchema,

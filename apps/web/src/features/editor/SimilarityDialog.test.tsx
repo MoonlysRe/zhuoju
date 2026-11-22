@@ -27,6 +27,11 @@ describe("SimilarityDialog", () => {
     render(
       <SimilarityDialog
         matches={[match]}
+        target={{
+          lineId: "line-1",
+          lineNumber: 1,
+          text: "秋色满江天欲暮"
+        }}
         onKeepOriginal={vi.fn()}
         onMarkQuote={onMarkQuote}
         onMarkAdaptation={vi.fn()}
@@ -35,6 +40,7 @@ describe("SimilarityDialog", () => {
     );
 
     expect(screen.getByText("完全一致")).toBeTruthy();
+    expect(screen.getByText(/宋 · 佚名 · 秋江 · 宋诗钞/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "标为明示集句" }));
     expect(onMarkQuote).toHaveBeenCalledWith(match);
   });
@@ -50,7 +56,11 @@ describe("SimilarityDialog", () => {
             source: { ...match.source, lineText: "秋色满江天欲晓" }
           }
         ]}
-        currentText="秋色满江天欲暮"
+        target={{
+          lineId: "line-1",
+          lineNumber: 1,
+          text: "秋色满江天欲暮"
+        }}
         onKeepOriginal={vi.fn()}
         onMarkQuote={vi.fn()}
         onMarkAdaptation={vi.fn()}

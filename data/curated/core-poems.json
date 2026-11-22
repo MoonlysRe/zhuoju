@@ -1,0 +1,296 @@
+[
+  {
+    "id": "core-wangwei-shanju-qiuming",
+    "title": "山居秋暝",
+    "author": "王维",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/山居秋暝",
+    "paragraphs": [
+      "空山新雨后，天气晚来秋。",
+      "明月松间照，清泉石上流。",
+      "竹喧归浣女，莲动下渔舟。",
+      "随意春芳歇，王孙自可留。"
+    ]
+  },
+  {
+    "id": "core-wanganshi-bochuan-guazhou",
+    "title": "泊船瓜洲",
+    "author": "王安石",
+    "dynasty": "宋",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/泊船瓜洲",
+    "paragraphs": [
+      "京口瓜洲一水间，钟山只隔数重山。",
+      "春风又绿江南岸，明月何时照我还。"
+    ]
+  },
+  {
+    "id": "core-wangzhihuan-deng-guanque-lou",
+    "title": "登鹳雀楼",
+    "author": "王之涣",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/登鹳雀楼",
+    "paragraphs": [
+      "白日依山尽，黄河入海流。",
+      "欲穷千里目，更上一层楼。"
+    ]
+  },
+  {
+    "id": "core-libai-jingyesi",
+    "title": "静夜思",
+    "author": "李白",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/静夜思",
+    "paragraphs": [
+      "床前明月光，疑是地上霜。",
+      "举头望明月，低头思故乡。"
+    ]
+  },
+  {
+    "id": "core-menghaoran-chunxiao",
+    "title": "春晓",
+    "author": "孟浩然",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/春曉",
+    "paragraphs": [
+      "春眠不觉晓，处处闻啼鸟。",
+      "夜来风雨声，花落知多少。"
+    ]
+  },
+  {
+    "id": "core-liuzongyuan-jiangxue",
+    "title": "江雪",
+    "author": "柳宗元",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/江雪",
+    "paragraphs": [
+      "千山鸟飞绝，万径人踪灭。",
+      "孤舟蓑笠翁，独钓寒江雪。"
+    ]
+  },
+  {
+    "id": "core-wangwei-xiangsi",
+    "title": "相思",
+    "author": "王维",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/相思",
+    "paragraphs": [
+      "红豆生南国，春来发几枝。",
+      "愿君多采撷，此物最相思。"
+    ]
+  },
+  {
+    "id": "core-wangwei-luzhai",
+    "title": "鹿柴",
+    "author": "王维",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/鹿柴",
+    "paragraphs": [
+      "空山不见人，但闻人语响。",
+      "返景入深林，复照青苔上。"
+    ]
+  },
+  {
+    "id": "core-lishangyin-yeyu-jibei",
+    "title": "夜雨寄北",
+    "author": "李商隐",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/夜雨寄北",
+    "paragraphs": [
+      "君问归期未有期，巴山夜雨涨秋池。",
+      "何当共剪西窗烛，却话巴山夜雨时。"
+    ]
+  },
+  {
+    "id": "core-dumu-shanxing",
+    "title": "山行",
+    "author": "杜牧",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/山行",
+    "paragraphs": [
+      "远上寒山石径斜，白云生处有人家。",
+      "停车坐爱枫林晚，霜叶红于二月花。"
+    ]
+  },
+  {
+    "id": "core-zhangji-fengqiao-yebo",
+    "title": "枫桥夜泊",
+    "author": "张继",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/楓橋夜泊",
+    "paragraphs": [
+      "月落乌啼霜满天，江枫渔火对愁眠。",
+      "姑苏城外寒山寺，夜半钟声到客船。"
+    ]
+  },
+  {
+    "id": "core-wangchangling-chusai",
+    "title": "出塞",
+    "author": "王昌龄",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/出塞",
+    "paragraphs": [
+      "秦时明月汉时关，万里长征人未还。",
+      "但使龙城飞将在，不教胡马度阴山。"
+    ]
+  },
+  {
+    "id": "core-sushi-ti-xilin-bi",
+    "title": "题西林壁",
+    "author": "苏轼",
+    "dynasty": "宋",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/題西林壁",
+    "paragraphs": [
+      "横看成岭侧成峰，远近高低各不同。",
+      "不识庐山真面目，只缘身在此山中。"
+    ]
+  },
+  {
+    "id": "core-sushi-yinhu-shang",
+    "title": "饮湖上初晴后雨",
+    "author": "苏轼",
+    "dynasty": "宋",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/飲湖上初晴後雨",
+    "paragraphs": [
+      "水光潋滟晴方好，山色空蒙雨亦奇。",
+      "欲把西湖比西子，淡妆浓抹总相宜。"
+    ]
+  },
+  {
+    "id": "core-yuqian-shihuiyin",
+    "title": "石灰吟",
+    "author": "于谦",
+    "dynasty": "明",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/石灰吟",
+    "paragraphs": [
+      "千锤万凿出深山，烈火焚烧若等闲。",
+      "粉骨碎身浑不怕，要留清白在人间。"
+    ]
+  },
+  {
+    "id": "core-zhengxie-zhushi",
+    "title": "竹石",
+    "author": "郑燮",
+    "dynasty": "清",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/竹石",
+    "paragraphs": [
+      "咬定青山不放松，立根原在破岩中。",
+      "千磨万击还坚劲，任尔东西南北风。"
+    ]
+  },
+  {
+    "id": "core-dufu-chunwang",
+    "title": "春望",
+    "author": "杜甫",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/春望",
+    "paragraphs": [
+      "国破山河在，城春草木深。",
+      "感时花溅泪，恨别鸟惊心。",
+      "烽火连三月，家书抵万金。",
+      "白头搔更短，浑欲不胜簪。"
+    ]
+  },
+  {
+    "id": "core-libai-wanglushan-pubu",
+    "title": "望庐山瀑布",
+    "author": "李白",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/望廬山瀑布",
+    "paragraphs": [
+      "日照香炉生紫烟，遥看瀑布挂前川。",
+      "飞流直下三千尺，疑是银河落九天。"
+    ]
+  },
+  {
+    "id": "core-libai-zaofa-baidicheng",
+    "title": "早发白帝城",
+    "author": "李白",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/早發白帝城",
+    "paragraphs": [
+      "朝辞白帝彩云间，千里江陵一日还。",
+      "两岸猿声啼不住，轻舟已过万重山。"
+    ]
+  },
+  {
+    "id": "core-wangwei-song-yuaner",
+    "title": "送元二使安西",
+    "author": "王维",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/送元二使安西",
+    "paragraphs": [
+      "渭城朝雨浥轻尘，客舍青青柳色新。",
+      "劝君更尽一杯酒，西出阳关无故人。"
+    ]
+  },
+  {
+    "id": "core-wangwei-jiuyue-jiuri",
+    "title": "九月九日忆山东兄弟",
+    "author": "王维",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/九月九日憶山東兄弟",
+    "paragraphs": [
+      "独在异乡为异客，每逢佳节倍思亲。",
+      "遥知兄弟登高处，遍插茱萸少一人。"
+    ]
+  },
+  {
+    "id": "core-lishangyin-wuti",
+    "title": "无题",
+    "author": "李商隐",
+    "dynasty": "唐",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/無題",
+    "paragraphs": [
+      "相见时难别亦难，东风无力百花残。",
+      "春蚕到死丝方尽，蜡炬成灰泪始干。",
+      "晓镜但愁云鬓改，夜吟应觉月光寒。",
+      "蓬山此去无多路，青鸟殷勤为探看。"
+    ]
+  },
+  {
+    "id": "core-luyou-shier",
+    "title": "示儿",
+    "author": "陆游",
+    "dynasty": "宋",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/示兒",
+    "paragraphs": [
+      "死去元知万事空，但悲不见九州同。",
+      "王师北定中原日，家祭无忘告乃翁。"
+    ]
+  },
+  {
+    "id": "core-gongzizhen-jihai-zashi",
+    "title": "己亥杂诗",
+    "author": "龚自珍",
+    "dynasty": "清",
+    "sourceName": "维基文库",
+    "sourceUrl": "https://zh.wikisource.org/zh-hans/己亥雜詩",
+    "paragraphs": [
+      "浩荡离愁白日斜，吟鞭东指即天涯。",
+      "落红不是无情物，化作春泥更护花。"
+    ]
+  }
+]

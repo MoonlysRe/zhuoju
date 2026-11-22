@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export type DraftKind = "safe" | "novel" | "contrarian";
 
@@ -16,7 +16,7 @@ export interface DraftLineAdoption {
 
 interface DraftComparePanelProps {
   variants: DraftVariant[];
-  onAdoptLine: (adoption: DraftLineAdoption) => void;
+  onAdoptLine: (adoption: DraftLineAdoption) => Promise<boolean>;
 }
 
 const labels: Record<DraftKind, string> = {
@@ -27,9 +27,56 @@ const labels: Record<DraftKind, string> = {
 
 export function DraftComparePanel({ variants, onAdoptLine }: DraftComparePanelProps) {
   const [activeKind, setActiveKind] = useState<DraftKind>("safe");
+  const [adoptedLines, setAdoptedLines] = useState<
+    Record<number, DraftKind>
+  >({});
+  const [pendingLineIndex, setPendingLineIndex] = useState<number | null>(null);
+  const [adoptionErrors, setAdoptionErrors] = useState<Record<number, string>>(
+    () => ({})
+  );
   const active = variants.find((variant) => variant.kind === activeKind) ?? variants[0];
+
+  useEffect(() => {
+    setAdoptedLines({});
+    setPendingLineIndex(null);
+    setAdoptionErrors({});
+  }, [variants]);
+
   if (!active) {
     return null;
+  }
+
+  async function adoptLine(adoption: DraftLineAdoption): Promise<void> {
+    if (pendingLineIndex !== null) {
+      return;
+    }
+    setPendingLineIndex(adoption.lineIndex);
+    setAdoptionErrors((current) => {
+      const next = { ...current };
+      delete next[adoption.lineIndex];
+      return next;
+    });
+    try {
+      const succeeded = await onAdoptLine(adoption);
+      if (!succeeded) {
+        setAdoptionErrors((current) => ({
+          ...current,
+          [adoption.lineIndex]: "采用失败，请重试"
+        }));
+        return;
+      }
+      setAdoptedLines((current) => ({
+        ...current,
+        [adoption.lineIndex]: adoption.variantKind
+      }));
+    } catch {
+      setAdoptionErrors((current) => ({
+        ...current,
+        [adoption.lineIndex]: "采用失败，请重试"
+      }));
+    } finally {
+      setPendingLineIndex(null);
+    }
   }
 
   return (
@@ -54,11 +101,20 @@ export function DraftComparePanel({ variants, onAdoptLine }: DraftComparePanelPr
         <ol className="draft-lines">
           {active.lines.map((line, lineIndex) => (
             <li key={`${active.kind}-${lineIndex}`}>
-              <span>{line}</span>
+              <div>
+                <span>{line}</span>
+                {adoptedLines[lineIndex] ? (
+                  <small>已采用 · {labels[adoptedLines[lineIndex]!]}</small>
+                ) : null}
+              </div>
+              {adoptionErrors[lineIndex] ? (
+                <p role="alert">{adoptionErrors[lineIndex]}</p>
+              ) : null}
               <button
                 className="text-action"
+                disabled={pendingLineIndex !== null}
                 onClick={() =>
-                  onAdoptLine({
+                  void adoptLine({
                     variantKind: active.kind,
                     lineIndex,
                     text: line
@@ -66,7 +122,11 @@ export function DraftComparePanel({ variants, onAdoptLine }: DraftComparePanelPr
                 }
                 type="button"
               >
-                采用此句
+                {pendingLineIndex === lineIndex
+                  ? "正在采用…"
+                  : adoptedLines[lineIndex]
+                    ? "改用此句"
+                    : "采用此句"}
               </button>
             </li>
           ))}

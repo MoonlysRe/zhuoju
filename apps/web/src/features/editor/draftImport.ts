@@ -1,10 +1,9 @@
 import type { Form } from "@zhuoju/poetry-core";
 
+import { planDraftImport } from "../brief/draftParser";
+
 export function splitDraft(raw: string): string[] {
-  return raw
-    .split(/\r?\n|[。！？；;]/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  return planDraftImport(raw).lines;
 }
 
 export function inferForm(lines: string[]): Form | null {

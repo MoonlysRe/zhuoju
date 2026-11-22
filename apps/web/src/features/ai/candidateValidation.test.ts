@@ -11,7 +11,8 @@ const request: CandidateValidationRequest = {
   currentText: "秋色满江天欲暮",
   locks: [{ start: 0, end: 2, level: "word" }],
   mustInclude: ["秋"],
-  forbidden: ["繁华"]
+  forbidden: ["繁华"],
+  ignoredConstraints: ["保留上下空间关系"]
 };
 
 function candidate(text: string) {
@@ -26,7 +27,7 @@ function candidate(text: string) {
 }
 
 describe("validateCandidateLocally", () => {
-  it("accepts a candidate satisfying all hard local constraints", () => {
+  it("accepts a candidate while ignoring descriptive constraints", () => {
     expect(validateCandidateLocally(request, candidate("秋色满江天欲晓"))).toBe("valid");
   });
 

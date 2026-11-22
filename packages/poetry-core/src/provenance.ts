@@ -196,6 +196,41 @@ function changedRanges(previous: string, next: string): TextRange[] {
   return ranges;
 }
 
+function updateWholeLineSpan(
+  line: PoemLine,
+  nextText: string
+): PoemLine["spans"][number] | null {
+  const span = line.spans[0];
+  if (
+    line.spans.length !== 1 ||
+    !span ||
+    span.start !== 0 ||
+    span.end !== line.text.length
+  ) {
+    return null;
+  }
+
+  const nextSpan = {
+    ...span,
+    start: 0,
+    end: nextText.length
+  };
+  if (span.origin === "exact_quote") {
+    return {
+      ...nextSpan,
+      origin: "adaptation",
+      originalText: span.originalText ?? line.text
+    };
+  }
+  if (span.origin === "ai") {
+    return {
+      ...nextSpan,
+      origin: "ai_edited"
+    };
+  }
+  return nextSpan;
+}
+
 export function updateLineText(line: PoemLine, nextText: string): PoemLine {
   validateNoLockedMutation(line, nextText);
   if (line.text === nextText) {
@@ -208,6 +243,14 @@ export function updateLineText(line: PoemLine, nextText: string): PoemLine {
   }
 
   if (line.spans.length > 0 && line.text.length !== nextText.length) {
+    const wholeLineSpan = updateWholeLineSpan(line, nextText);
+    if (wholeLineSpan) {
+      return {
+        ...line,
+        text: nextText,
+        spans: [wholeLineSpan]
+      };
+    }
     throw new ProvenanceError(
       "UNSUPPORTED_EDIT",
       "带出处范围的句子改变长度时，需要使用出处编辑流程。"

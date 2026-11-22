@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createBlankProject, type PoemProject } from "@zhuoju/poetry-core";
@@ -19,6 +19,7 @@ function projectWithProvenance(): PoemProject {
   const lines = ["秋色满江天欲暮", "孤帆一片日边来", "长风吹起芦花雪", "归雁声声入客怀"];
   return {
     ...project,
+    dataVersion: "2026.11.17",
     lines: project.lines.map((line, index) => ({
       ...line,
       text: lines[index]!,
@@ -36,7 +37,9 @@ function projectWithProvenance(): PoemProject {
         sourceName: "宋诗钞",
         sourceUrl: "https://example.org/song",
         sourceTier: "primary",
-        isAiSummary: false
+        retrievedAt: "2026-11-17T01:02:03Z",
+        isAiSummary: false,
+        explanation: "宋王安石《江上》"
       }
     ],
     adoptedAiRecords: [
@@ -82,5 +85,23 @@ describe("PoemCard", () => {
     expect(screen.getByText("松窗")).toBeTruthy();
     expect(screen.queryByText(/AI 参与声明/)).toBeNull();
     expect(screen.queryByText(/明示集句/)).toBeNull();
+  });
+
+  it("renders the shared per-line source archive with complete verification metadata", () => {
+    render(<PoemCard project={projectWithProvenance()} signature="" />);
+
+    const archive = screen.getByRole("region", { name: "逐句来源档案" });
+    const sourceEntry = within(archive).getByText(/^第 1 句/).closest("li");
+
+    expect(sourceEntry).not.toBeNull();
+    expect(within(sourceEntry!).getByText("字符范围：1–7")).toBeTruthy();
+    expect(within(sourceEntry!).getByText("宋 · 王安石 · 《江上》")).toBeTruthy();
+    expect(
+      within(sourceEntry!).getByRole("link", { name: "https://example.org/song" })
+    ).toBeTruthy();
+    expect(
+      within(sourceEntry!).getByText("检索时间：2026-11-17T01:02:03Z")
+    ).toBeTruthy();
+    expect(within(sourceEntry!).getByText("数据版本：2026.11.17")).toBeTruthy();
   });
 });

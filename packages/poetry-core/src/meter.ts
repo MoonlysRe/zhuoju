@@ -149,7 +149,10 @@ function structuralIssues(project: PoemProject): MeterIssue[] {
   }
 
   project.lines.forEach((line, lineIndex) => {
-    if (line.text.length !== layout.charactersPerLine) {
+    if (
+      line.text.length > 0 &&
+      line.text.length !== layout.charactersPerLine
+    ) {
       issues.push({
         id: `lineLength-${lineIndex}-${line.text.length}`,
         category: "lineLength",
@@ -185,11 +188,64 @@ function mapCharacters(project: PoemProject, result: CheckResult): MeterCharacte
   );
 }
 
+function mapPartialCharacters(
+  project: PoemProject,
+  rhymeBook: RhymeBook
+): MeterCharacter[][] {
+  return project.lines.map((line) => {
+    if (!line.text) {
+      return [];
+    }
+    try {
+      const result = checkMeter(line.text, {
+        form: "auto",
+        rhymeBook: rhymeBook as RhymeBookId,
+        strictness: "normal"
+      });
+      return (
+        result.lines?.[0]?.cells.map((cell) => ({
+          char: cell.char,
+          tone: mapTone(cell.tone),
+          expected: "free" as const,
+          isRhyme: false
+        })) ?? []
+      );
+    } catch {
+      return Array.from(line.text).map((char) => ({
+        char,
+        tone: "uncertain" as const,
+        expected: "free" as const,
+        isRhyme: false
+      }));
+    }
+  });
+}
+
 export function checkPoem(
   project: PoemProject,
   options: CheckPoemOptions = {}
 ): ConstraintReport {
   const rhymeBook = options.rhymeBook ?? project.form?.rhymeBook ?? "pingshui";
+  const formLayout = project.form ? FORM_LAYOUTS[project.form.type] : null;
+  const hasCompleteForm =
+    !formLayout ||
+    (project.lines.length === formLayout.lineCount &&
+      project.lines.every(
+        (line) => line.text.length === formLayout.charactersPerLine
+      ));
+
+  if (project.form && !hasCompleteForm) {
+    const issues = structuralIssues(project);
+    return {
+      form: project.form.type,
+      rhymeBook,
+      overallState: issues.length > 0 ? "warning" : "ok",
+      issues,
+      characters: mapPartialCharacters(project, rhymeBook),
+      blocking: false
+    };
+  }
+
   let result: CheckResult;
   try {
     result = checkMeter(project.lines.map((line) => line.text).join("\n"), {

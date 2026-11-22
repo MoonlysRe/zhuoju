@@ -22,10 +22,11 @@ worker.addEventListener("message", (event: MessageEvent<SearchWorkerRequest>) =>
     }
 
     if (event.data.type === "SEARCH") {
+      const page = engine.search(event.data.query);
       respond({
         type: "RESULTS",
         requestId: event.data.requestId,
-        results: engine.search(event.data.query)
+        ...page
       });
       return;
     }

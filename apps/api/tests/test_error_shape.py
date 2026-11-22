@@ -78,8 +78,9 @@ async def test_data_manifest_reports_external_block_without_lying() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["schemaVersion"] == 1
-    assert body["data"]["available"] is False
-    assert body["data"]["status"] == "BLOCKED_EXTERNAL"
+    assert body["data"]["available"] is True
+    assert body["data"]["status"] == "LOCAL_BETA"
+    assert body["data"]["verifiedAllusionCount"] == 0
 
 
 @pytest.mark.asyncio

@@ -8,6 +8,30 @@ afterEach(() => {
 });
 
 describe("WorkspaceLayout", () => {
+  it("places the context slot before the editor slot", () => {
+    render(
+      <WorkspaceLayout
+        contextPanel={<aside aria-label="creation-context">context</aside>}
+      >
+        <div aria-label="editor">editor</div>
+      </WorkspaceLayout>
+    );
+
+    const contextSlot = screen.getByTestId("workspace-context-slot");
+    const editorSlot = screen.getByTestId("workspace-editor-slot");
+
+    expect(
+      contextSlot.contains(screen.getByLabelText("creation-context"))
+    ).toBe(true);
+    expect(editorSlot.contains(screen.getByLabelText("editor"))).toBe(true);
+    expect(
+      Boolean(
+        contextSlot.compareDocumentPosition(editorSlot) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    ).toBe(true);
+  });
+
   it("keeps brief, editor, and AI regions in stable layout slots", () => {
     render(
       <WorkspaceLayout>

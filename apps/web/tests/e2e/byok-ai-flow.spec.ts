@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { openAiPanel } from "./testProject";
+
 const originalLines = [
   "秋色满江天欲暮",
   "孤帆一片日边来",
@@ -91,6 +93,7 @@ test("uses backend DeepSeek candidates and drafts only after explicit actions", 
   expect(draftRequests).toBe(0);
   expect(critiqueRequests).toBe(0);
 
+  await openAiPanel(page);
   await page.getByRole("button", { name: "请求局部候选" }).click();
   await expect(page.getByText(candidateTexts[0]!)).toBeVisible();
   expect(candidateRequests).toBe(1);

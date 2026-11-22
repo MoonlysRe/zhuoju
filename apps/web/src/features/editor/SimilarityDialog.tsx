@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 export type SimilarityLevel = "exact" | "one_char" | "high" | "thematic";
 
 export interface SimilaritySource {
@@ -16,9 +18,15 @@ export interface SimilarityMatch {
   source: SimilaritySource;
 }
 
+export interface SimilarityTarget {
+  lineId: string;
+  lineNumber: number;
+  text: string;
+}
+
 interface SimilarityDialogProps {
+  target: SimilarityTarget;
   matches: SimilarityMatch[];
-  currentText?: string | undefined;
   onKeepOriginal: (match: SimilarityMatch) => void;
   onMarkQuote: (match: SimilarityMatch) => void;
   onMarkAdaptation: (match: SimilarityMatch) => void;
@@ -33,30 +41,52 @@ const levelLabels: Record<SimilarityLevel, string> = {
 };
 
 export function SimilarityDialog({
+  target,
   matches,
-  currentText,
   onKeepOriginal,
   onMarkQuote,
   onMarkAdaptation,
   onContinueEditing
 }: SimilarityDialogProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const previousMatchCount = useRef(matches.length);
+
+  useEffect(() => {
+    if (matches.length > 0) {
+      listRef.current?.scrollIntoView?.({ block: "nearest" });
+      if (previousMatchCount.current > matches.length) {
+        listRef.current
+          ?.querySelector<HTMLButtonElement>(
+            ".similarity-actions button:not(:disabled)"
+          )
+          ?.focus();
+      }
+    }
+    previousMatchCount.current = matches.length;
+  }, [matches.length]);
+
   return (
     <section className="similarity-dialog" aria-labelledby="similarity-title">
       <h2 id="similarity-title">相似古句检查</h2>
       <p>检查不会自动触发或替换正文。每条命中都需要你选择处理方式。</p>
+      <p className="similarity-target" aria-live="polite">
+        正在处理第 {target.lineNumber} 句：“{target.text}”
+      </p>
 
       {matches.length === 0 ? <p>没有发现需要处理的相似句。</p> : null}
-      <div className="similarity-list">
+      <div className="similarity-list" ref={listRef}>
         {matches.map((match) => {
           const exactTextMatches =
-            currentText === undefined || currentText === match.source.lineText;
+            target.text === match.source.lineText;
           return (
             <article className="material-card" key={`${match.source.id}-${match.level}`}>
               <div className="material-card-heading">
                 <div>
                   <h3>{levelLabels[match.level]}</h3>
                   <p>
-                    {match.source.author || "未署作者"} · {match.source.title}
+                    {match.source.dynasty || "朝代待核"} ·{" "}
+                    {match.source.author || "未署作者"} · {match.source.title} ·{" "}
+                    {match.source.sourceName}
                   </p>
                 </div>
                 <span className="source-badge source-tier-web">

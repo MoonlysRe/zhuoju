@@ -30,6 +30,14 @@ function createProject(lines: string[]): PoemProject {
 }
 
 describe("MeterPanel", () => {
+  it("shows neutral guidance for an empty poem instead of four errors", () => {
+    const project = createProject(["", "", "", ""]);
+    render(<MeterPanel emptyDraft report={checkPoem(project)} />);
+
+    expect(screen.getByText(/诗稿尚未开始/)).toBeTruthy();
+    expect(screen.queryByText(/需要 5 字，现有 0 字/)).toBeNull();
+  });
+
   it("shows rhyme warnings without claiming that saving is blocked", () => {
     const report = checkPoem(
       createProject(["白日依山尽", "黄河入海流", "欲穷千里目", "更上一层烟"])

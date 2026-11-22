@@ -183,4 +183,65 @@ describe("PoemProjectSchema", () => {
 
     expect(PoemProjectSchema.safeParse(project).success).toBe(false);
   });
+
+  it("keeps legacy AI prompt snapshots valid without evidence ids", () => {
+    const project = makeProject();
+    project.adoptedAiRecords = [
+      {
+        id: "ai-legacy",
+        provider: "fake",
+        model: "fake-model",
+        promptSnapshot: "legacy prompt",
+        generatedAt: "2026-11-17T00:00:00Z",
+        adoptedText: "一二三四五六七",
+        adoptedLineId: "line-1",
+        adoptedRange: {
+          start: 0,
+          end: 7,
+          origin: "ai",
+          aiRecordId: "ai-legacy"
+        }
+      }
+    ];
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(true);
+  });
+
+  it("accepts audited AI prompt snapshots and evidence ids", () => {
+    const project = makeProject();
+    project.sourcesUsed = [
+      {
+        id: "source-1",
+        originalText: "月落乌啼霜满天",
+        sourceName: "维基文库",
+        sourceTier: "web",
+        isAiSummary: false
+      }
+    ];
+    project.adoptedAiRecords = [
+      {
+        id: "ai-audited",
+        provider: "deepseek",
+        model: "deepseek-v4-pro",
+        promptSnapshot: {
+          schemaVersion: 1,
+          revision: 7,
+          seedHash: "fnv1a64:e5bb90319d587bda",
+          briefTheme: "孤灯待归"
+        },
+        evidenceIds: ["source-1"],
+        generatedAt: "2026-11-17T00:00:00Z",
+        adoptedText: "一二三四五六七",
+        adoptedLineId: "line-1",
+        adoptedRange: {
+          start: 0,
+          end: 7,
+          origin: "ai",
+          aiRecordId: "ai-audited"
+        }
+      }
+    ];
+
+    expect(PoemProjectSchema.safeParse(project).success).toBe(true);
+  });
 });

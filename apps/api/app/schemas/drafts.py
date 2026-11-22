@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.creation_context import CreationContextSnapshot
+
 DraftKind = Literal["safe", "novel", "contrarian"]
 
 
@@ -23,6 +25,7 @@ class DraftRequest(BaseModel):
     selectedEvidenceIds: list[str] = Field(default_factory=list)
     allowMaterialExpansion: bool = False
     locks: list[DraftLock] = Field(default_factory=list)
+    creationContext: CreationContextSnapshot | None = None
 
 
 class DraftApiRequest(DraftRequest):

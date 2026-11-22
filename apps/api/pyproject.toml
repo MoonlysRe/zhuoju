@@ -4,12 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zhuoju-api"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zhuoju public retrieval and BYOK assistance API"
 requires-python = ">=3.13"
 dependencies = [
   "alembic>=1.16,<2",
   "fastapi>=0.116,<1",
+  "opencc-python-reimplemented>=0.1.7,<0.2",
   "pgvector>=0.4,<1",
   "pydantic>=2.11,<3",
   "psycopg[binary]>=3.2,<4",

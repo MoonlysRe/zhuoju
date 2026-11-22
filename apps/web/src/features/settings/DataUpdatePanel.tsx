@@ -11,16 +11,37 @@ export function DataUpdatePanel() {
   const [pending, setPending] = useState<DataPackManifest | null>(null);
   const [state, setState] = useState("正在读取本地数据版本…");
   const [downloading, setDownloading] = useState(false);
-  const [staged, setStaged] = useState(false);
+  const [stagedVersion, setStagedVersion] = useState<string | null>(null);
 
   useEffect(() => {
-    browserDataPackService
-      .getCurrentVersion()
-      .then((version) => {
+    let active = true;
+    Promise.all([
+      browserDataPackService.getCurrentVersion(),
+      browserDataPackService.listStagedVersions()
+    ])
+      .then(([version, stagedVersions]) => {
+        if (!active) {
+          return;
+        }
         setCurrentVersion(version);
-        setState(version ? `当前数据版本：${version}` : "尚未安装离线数据包。");
+        const recovered = stagedVersions[0] ?? null;
+        setStagedVersion(recovered);
+        setState(
+          recovered
+            ? `已下载版本：${recovered}，等待你启用。`
+            : version
+              ? `当前数据版本：${version}`
+              : "尚未安装离线数据包。"
+        );
       })
-      .catch(() => setState("无法读取本地数据版本。"));
+      .catch(() => {
+        if (active) {
+          setState("无法读取本地数据版本。");
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function checkForUpdate(): Promise<void> {
@@ -28,14 +49,20 @@ export function DataUpdatePanel() {
     try {
       const result = await browserDataPackService.checkForUpdate();
       setPending(result.manifest);
-      setStaged(false);
+      setStagedVersion((current) =>
+        current === result.manifest.version ? current : null
+      );
       setState(
         result.available
           ? `发现数据版本 ${result.manifest.version}。下载后仍需手动启用。`
           : "当前已经是最新数据版本。"
       );
-    } catch {
-      setState("正式数据更新清单尚未发布。");
+    } catch (error) {
+      setState(
+        error instanceof Error
+          ? `检查数据更新失败：${error.message}`
+          : "检查数据更新失败。"
+      );
       setPending(null);
     }
   }
@@ -49,7 +76,7 @@ export function DataUpdatePanel() {
       await browserDataPackService.downloadUpdate(pending, (completed, total) => {
         setState(`正在校验并保存 ${completed}/${total} 个文件…`);
       });
-      setStaged(true);
+      setStagedVersion(pending.version);
       setState("数据包已下载并通过哈希校验，等待你启用。");
     } catch (error) {
       setState(
@@ -65,28 +92,45 @@ export function DataUpdatePanel() {
   }
 
   async function activate(): Promise<void> {
-    if (!pending) {
+    const version =
+      pending && stagedVersion === pending.version
+        ? pending.version
+        : pending
+          ? null
+          : stagedVersion;
+    if (!version) {
       return;
     }
     try {
-      await browserDataPackService.activateUpdate(pending);
-      setCurrentVersion(pending.version);
-      setState(`已启用数据版本 ${pending.version}。旧项目仍保留原版本指针。`);
+      await browserDataPackService.activateVersion(version);
+      setCurrentVersion(version);
+      setState(
+        `已启用数据版本 ${version}。新建草稿会记录此版本；当前资料检索使用已启用版本。`
+      );
       setPending(null);
+      setStagedVersion(null);
     } catch (error) {
       setState(error instanceof Error ? error.message : "数据包启用失败。");
     }
   }
 
+  const activatableVersion =
+    pending && stagedVersion === pending.version
+      ? pending.version
+      : pending
+        ? null
+        : stagedVersion;
+
   return (
     <section className="data-update-panel" aria-labelledby="data-update-title">
       <h2 id="data-update-title">离线数据更新</h2>
       <p>新数据包先下载并校验哈希，不会自动替换当前版本。</p>
+      <p>未安装离线包时仍可使用随站点发布的本地语料索引。</p>
       <p role="status">{state}</p>
-      {pending ? (
+      {pending || stagedVersion ? (
         <p>
-          可用版本：{pending.version}
-          {pending.releasedAt ? ` · ${pending.releasedAt}` : ""}
+          可用版本：{pending?.version ?? stagedVersion}
+          {pending?.releasedAt ? ` · ${pending.releasedAt}` : ""}
         </p>
       ) : null}
       <div className="composer-actions">
@@ -107,7 +151,7 @@ export function DataUpdatePanel() {
             下载并校验
           </button>
         ) : null}
-        {pending && staged && !downloading ? (
+        {activatableVersion && !downloading ? (
           <button
             className="primary-action button-reset"
             onClick={() => void activate()}

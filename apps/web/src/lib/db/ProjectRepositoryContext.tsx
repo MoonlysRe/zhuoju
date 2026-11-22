@@ -5,7 +5,14 @@ import { ProjectRepository } from "./projectRepository.js";
 
 export type ProjectRepositoryPort = Pick<
   ProjectRepository,
-  "createProject" | "getProject" | "listProjects" | "saveProject" | "deleteProject"
+  | "createProject"
+  | "getProject"
+  | "listProjects"
+  | "saveProject"
+  | "deleteProject"
+  | "listDeletedProjects"
+  | "restoreProject"
+  | "purgeProject"
 >;
 
 const defaultRepository = new ProjectRepository(new ZhuojuDatabase());

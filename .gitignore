@@ -2,6 +2,7 @@ node_modules/
 .pnpm-store/
 .pip-cache/
 .playwright/
+.playwright-cli/
 .tmp/
 .venv/
 __pycache__/
@@ -13,6 +14,9 @@ dist/
 coverage/
 playwright-report/
 test-results/
+artifacts/
+pytest-of-*/
+tmp*/
 .env
 .env.*
 !.env.example
@@ -20,5 +24,6 @@ data/raw/
 data/generated/
 *.db
 *.sqlite
-artifacts/visual/
 .superpowers/
+/apps/web/public/data-packs/*/
+!/apps/web/public/data-packs/latest.json

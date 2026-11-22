@@ -1,0 +1,250 @@
+{
+  "commit": "a905560ff0655b5464debd688d3830722cf080d1",
+  "dataVersion": "2026.11.21",
+  "files": [
+    {
+      "gitBlobSha": "4b417f1e1993ddebe2a85f8e9320d84a387cf435",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.0.json",
+      "path": "全唐诗/poet.tang.0.json",
+      "sha256": "454ea42af58f57fe8609fc6d406d2cf61fa652d46bfb5efd32407fc2d27d3beb",
+      "size": 409792,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.0.json"
+    },
+    {
+      "gitBlobSha": "ce2e9316cc75f46436308e6f85c76d50431f1317",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.5000.json",
+      "path": "全唐诗/poet.tang.5000.json",
+      "sha256": "2edf7f009feb8e01fa905be8a0d40e6ac189f0cf94ab12619945e25822c64489",
+      "size": 468852,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.5000.json"
+    },
+    {
+      "gitBlobSha": "8c425855132c9f2ffc6deb741b1730ab3073bc70",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.10000.json",
+      "path": "全唐诗/poet.tang.10000.json",
+      "sha256": "484450dc6b247b05edaf05144846da20a705730471201879595624eb1a695987",
+      "size": 539993,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.10000.json"
+    },
+    {
+      "gitBlobSha": "f8ac9103e6d73d5026419a3c2b303dc309574d71",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.16000.json",
+      "path": "全唐诗/poet.tang.16000.json",
+      "sha256": "a0a0b1ca9891168a4d3fe11dff293431a11e2f2013b3e19d26f06a3955e4f17f",
+      "size": 380754,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.16000.json"
+    },
+    {
+      "gitBlobSha": "2874f1f9bef0f57b814a9fc33f394941ce0cad2a",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.21000.json",
+      "path": "全唐诗/poet.tang.21000.json",
+      "sha256": "7c2f557adc37cfa33f85c24cac0dfee079bc6cd60f8e4388a9f7a3bd2f2460ea",
+      "size": 574434,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.21000.json"
+    },
+    {
+      "gitBlobSha": "991b3f9ab1ae920dfb8ca2fa6b3da90fb78670af",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.26000.json",
+      "path": "全唐诗/poet.tang.26000.json",
+      "sha256": "efaaf9a06f77d29f5df0f6ddd7a176cdf3a9617c85824fe23dc445b0adaa3a25",
+      "size": 393188,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.26000.json"
+    },
+    {
+      "gitBlobSha": "f767012c9ec666c5d142b440d9d325638ae3243f",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.31000.json",
+      "path": "全唐诗/poet.tang.31000.json",
+      "sha256": "29883308cf8b333795126b68a8607b92651a09f7bfe5624be580aa43aebdcdea",
+      "size": 407497,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.31000.json"
+    },
+    {
+      "gitBlobSha": "d7357946d263d4b5d4a18e20214c0cc21e2e04a8",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.36000.json",
+      "path": "全唐诗/poet.tang.36000.json",
+      "sha256": "0424695557583a9f07029356894a2fdd890d6772b98a0e72a5cb8b1a9f24918c",
+      "size": 394944,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.36000.json"
+    },
+    {
+      "gitBlobSha": "4d666f02b062f7c72b3ce5b0d04ad65855064d05",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.41000.json",
+      "path": "全唐诗/poet.tang.41000.json",
+      "sha256": "bd20b96f2b515070e5e666fbb41b94f3e9d1af048b4c6eb1a4ddad1994a786f6",
+      "size": 375934,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.41000.json"
+    },
+    {
+      "gitBlobSha": "08df989fcabe4ca330db98c07230fba532d93e5e",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.47000.json",
+      "path": "全唐诗/poet.tang.47000.json",
+      "sha256": "f118a421aa86336a367a271dee6dea728bd39e9b376616690eff8ef4e7db8b4f",
+      "size": 389623,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.47000.json"
+    },
+    {
+      "gitBlobSha": "01a0c5cf2098ab7381085d1ab66b89b06af04c25",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.52000.json",
+      "path": "全唐诗/poet.tang.52000.json",
+      "sha256": "98df082a7d9c696be7b24defb43e21113a0afaeff3b34e7452d2be55223a8e55",
+      "size": 578595,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.52000.json"
+    },
+    {
+      "gitBlobSha": "09f97276e6e9dc14b8e2af57de35a0bf57f91888",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.tang.57000.json",
+      "path": "全唐诗/poet.tang.57000.json",
+      "sha256": "648e687f7c173be6d40d9e6c71a530fa340bbf95107658fb7555f33f7fa08051",
+      "size": 238026,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.tang.57000.json"
+    },
+    {
+      "gitBlobSha": "75846fb0e449b9dc0d0987ed88bdf83abb683fe9",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.0.json",
+      "path": "全唐诗/poet.song.0.json",
+      "sha256": "e1d2ae592e1f01632518f3530d78dc01c929bf61f215a40997e53855b0d9fbdc",
+      "size": 401330,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.0.json"
+    },
+    {
+      "gitBlobSha": "d0e0435979f02e2884145b2fd93db11378215d37",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.15000.json",
+      "path": "全唐诗/poet.song.15000.json",
+      "sha256": "5ce11037b92c81d991ecdba021ce601a6e892e37bc56b42d48c9d48fdf568c36",
+      "size": 522207,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.15000.json"
+    },
+    {
+      "gitBlobSha": "df97e8bdeeb2fb04b87cb9d152e075f5fbcf287b",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.30000.json",
+      "path": "全唐诗/poet.song.30000.json",
+      "sha256": "4388757830eaa693487e3065dfbc0092b5f96a0c2ea79f84e8eec4371b8bae66",
+      "size": 460023,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.30000.json"
+    },
+    {
+      "gitBlobSha": "61b6752616c46a0daaf1e42ac6058b9a9c2e0619",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.45000.json",
+      "path": "全唐诗/poet.song.45000.json",
+      "sha256": "c6a18cbfe9f6f5456496b7c82283172f71aa7a4a94f58e03718cf35a9ee94af1",
+      "size": 527104,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.45000.json"
+    },
+    {
+      "gitBlobSha": "f5335fe4213e0b593ea274c54d7cd25cac20e0c5",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.60000.json",
+      "path": "全唐诗/poet.song.60000.json",
+      "sha256": "06407cf8259c9014a96ae1ae19efa74773406fbe7d9c1067e2acd0e7c1024c43",
+      "size": 456769,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.60000.json"
+    },
+    {
+      "gitBlobSha": "62b1dae4a366f79ae881140abcf3e074f50bb5bb",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.75000.json",
+      "path": "全唐诗/poet.song.75000.json",
+      "sha256": "e7875ae242f7118f4d1e78c9397ef1c42b08a22d564977388a5da71b2b9d9468",
+      "size": 570442,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.75000.json"
+    },
+    {
+      "gitBlobSha": "12c313165844efa21bf74363f4c7209fcc638c57",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.90000.json",
+      "path": "全唐诗/poet.song.90000.json",
+      "sha256": "27916eeac6d46a990373de07cdf76461bc237cf9febaa933330228ad0d8352d9",
+      "size": 478778,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.90000.json"
+    },
+    {
+      "gitBlobSha": "e234d77936f3e125a61bd58d5bec7f8e0a3a2293",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.105000.json",
+      "path": "全唐诗/poet.song.105000.json",
+      "sha256": "8c1841ef51a6d3a12daac2a5bf0e1af941c9684588e702535374a2ea6da256cc",
+      "size": 494361,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.105000.json"
+    },
+    {
+      "gitBlobSha": "ca25e79edbee1328809aba7d13b8ed1df1f3a850",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.120000.json",
+      "path": "全唐诗/poet.song.120000.json",
+      "sha256": "42590a0eb6e8e1061c38a42d135e0eb6d138942b967985db2cea4e037118ba1c",
+      "size": 435108,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.120000.json"
+    },
+    {
+      "gitBlobSha": "3d1e36245e43feb9a6a79fba302dadcf2fcf8a6e",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.134000.json",
+      "path": "全唐诗/poet.song.134000.json",
+      "sha256": "060c8a7dea503b82c7a4855d594874c0a7f173d82dff395ffa86c10b5b36a141",
+      "size": 398005,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.134000.json"
+    },
+    {
+      "gitBlobSha": "efc519db0656ec17db8df70564f55bff52a5e2dd",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.149000.json",
+      "path": "全唐诗/poet.song.149000.json",
+      "sha256": "41b05707f9266b247f6e89c28a50be09358068e782b38019c271955723511db0",
+      "size": 416822,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.149000.json"
+    },
+    {
+      "gitBlobSha": "c085694a28b2f0fbd0d73246ba0e8f14d967cd46",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.164000.json",
+      "path": "全唐诗/poet.song.164000.json",
+      "sha256": "0b694c49b15e6ee03d813b28b912634514ec1a1b5184d4382d1763639282a7e8",
+      "size": 493888,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.164000.json"
+    },
+    {
+      "gitBlobSha": "aac55e2a60e7ee81082d039004606d4bbb9dbdd6",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.179000.json",
+      "path": "全唐诗/poet.song.179000.json",
+      "sha256": "408eaae265e1bdf10b19b350aae4f4019b1f366ac999b1a2eaf3150b3d00bea8",
+      "size": 442546,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.179000.json"
+    },
+    {
+      "gitBlobSha": "8086680741cacde445a5da63f5d56cc1de14bbab",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.194000.json",
+      "path": "全唐诗/poet.song.194000.json",
+      "sha256": "1f759b665c563cd3cae992cc42dbc954dcdfd514df5f70e2a4d5bcf37402ab8e",
+      "size": 562526,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.194000.json"
+    },
+    {
+      "gitBlobSha": "04d556d88f47e7ba8c282fb2784c067e4ecfb2cf",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.209000.json",
+      "path": "全唐诗/poet.song.209000.json",
+      "sha256": "e57d40d2345c7b4175f8e9e33b3c42d7f8a64555093e7d57d68be00eeff9056f",
+      "size": 435174,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.209000.json"
+    },
+    {
+      "gitBlobSha": "3c14eed0031dfa0e8f23604e6ff630af16dce649",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.224000.json",
+      "path": "全唐诗/poet.song.224000.json",
+      "sha256": "2c4088c256e367aa7f604e9cbe0ec59a266d677e9276e313bb5ac2f0877459c5",
+      "size": 432440,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.224000.json"
+    },
+    {
+      "gitBlobSha": "daa0808d084b3ebb06a949937706e6da3afaff03",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.239000.json",
+      "path": "全唐诗/poet.song.239000.json",
+      "sha256": "5dde314e2ea1be1f31077bd4c5e2a8b3837924be069a81522f3f88d335e772a8",
+      "size": 396108,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.239000.json"
+    },
+    {
+      "gitBlobSha": "bda489423aee0179f3b0dd676619918660d05ca7",
+      "localPath": "C:/Users/24850/Desktop/人工智能社团/zhuoju/data/raw/chinese-poetry/全唐诗/poet.song.254000.json",
+      "path": "全唐诗/poet.song.254000.json",
+      "sha256": "f4c1d35b6523fb0f5bb296584d9b10cf69d45d0543c2359e1676e47d6333f988",
+      "size": 91729,
+      "sourceUrl": "https://raw.githubusercontent.com/palemoky/chinese-poetry/a905560ff0655b5464debd688d3830722cf080d1/%E5%85%A8%E5%94%90%E8%AF%97/poet.song.254000.json"
+    }
+  ],
+  "license": "MIT",
+  "repository": "palemoky/chinese-poetry",
+  "sourceId": "palemoky-chinese-poetry",
+  "totalBytes": 13166992
+}

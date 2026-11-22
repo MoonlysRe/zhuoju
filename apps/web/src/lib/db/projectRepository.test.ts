@@ -3,7 +3,11 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createBlankProject, type PoemProject } from "@zhuoju/poetry-core";
+import {
+  createBlankProject,
+  updateLineText,
+  type PoemProject
+} from "@zhuoju/poetry-core";
 
 import {
   ProjectRepository,
@@ -30,17 +34,18 @@ afterEach(async () => {
 });
 
 describe("ProjectRepository", () => {
-  it("defines exactly the project and snapshot tables", async () => {
+  it("defines project, snapshot, and trash tables", async () => {
     const database = createDatabase();
     await database.open();
 
     expect(database.tables.map((table) => table.name).sort()).toEqual([
       "projects",
-      "snapshots"
+      "snapshots",
+      "trashedProjects"
     ]);
   });
 
-  it("creates, updates, reads, lists, and deletes a project", async () => {
+  it("creates, updates, reads, lists, trashes, restores, and purges a project", async () => {
     const database = createDatabase();
     const repository = new ProjectRepository(database);
     const created = await repository.createProject({
@@ -54,6 +59,10 @@ describe("ProjectRepository", () => {
     await repository.saveProject({
       ...created,
       title: "秋江晚望",
+      lines: [
+        updateLineText(created.lines[0]!, "秋色满江天欲暮"),
+        ...created.lines.slice(1)
+      ],
       updatedAt: "2026-11-17T01:00:00Z"
     });
 
@@ -62,7 +71,8 @@ describe("ProjectRepository", () => {
       expect.objectContaining({
         id: "project-1",
         title: "秋江晚望",
-        formType: "qijue"
+        formType: "qijue",
+        excerpt: "秋色满江天欲暮"
       })
     ]);
 
@@ -70,6 +80,21 @@ describe("ProjectRepository", () => {
 
     expect(await repository.getProject(created.id)).toBeNull();
     expect(await repository.listProjects()).toEqual([]);
+    expect(await repository.listDeletedProjects()).toEqual([
+      expect.objectContaining({
+        id: created.id,
+        title: "秋江晚望"
+      })
+    ]);
+
+    await repository.restoreProject(created.id);
+    expect((await repository.getProject(created.id))?.title).toBe("秋江晚望");
+    expect(await repository.listDeletedProjects()).toEqual([]);
+
+    await repository.deleteProject(created.id);
+    await repository.purgeProject(created.id);
+    expect(await repository.listDeletedProjects()).toEqual([]);
+    expect(await database.snapshots.where("projectId").equals(created.id).count()).toBe(0);
   });
 
   it("rejects an invalid project before writing it", async () => {
@@ -124,7 +149,7 @@ describe("database upgrades", () => {
 
     const versionTwo = new Dexie(name);
     configureDatabase(versionTwo, {
-      version: 2,
+      version: 3,
       upgrade: () => {
         throw new Error("intentional migration failure");
       }

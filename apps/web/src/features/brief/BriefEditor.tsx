@@ -68,6 +68,13 @@ export function BriefEditor({
           />
         </label>
         <label>
+          受众/场合
+          <input
+            value={brief.audience ?? ""}
+            onChange={(event) => update("audience", event.target.value)}
+          />
+        </label>
+        <label>
           情绪
           <input
             value={brief.emotion ?? ""}

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.creation_context import CreationContextSnapshot
+
 FormId = Literal["wujue", "qijue", "wulv", "qilv"]
 Route = Literal["safe", "novel", "contrarian"]
 ConstraintState = Literal["valid", "near", "invalid"]
@@ -19,7 +21,7 @@ class CandidateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     level: Literal["character", "word", "line", "couplet"]
-    form: str
+    form: FormId
     lineIndex: int = Field(ge=0)
     currentText: str
     neighboringLines: list[str] = Field(default_factory=list)
@@ -28,6 +30,8 @@ class CandidateRequest(BaseModel):
     forbidden: list[str] = Field(default_factory=list)
     selectedEvidenceIds: list[str] = Field(default_factory=list)
     allowMaterialExpansion: bool = False
+    avoidRoutes: list[Route] = Field(default_factory=list, max_length=3)
+    creationContext: CreationContextSnapshot | None = None
 
 
 class CandidateApiRequest(CandidateRequest):

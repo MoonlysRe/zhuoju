@@ -3,6 +3,9 @@ import type { SourceTier } from "@zhuoju/poetry-core";
 export interface SearchMaterial {
   id: string;
   lineText: string;
+  searchText?: string | undefined;
+  searchTitle?: string | undefined;
+  searchAuthor?: string | undefined;
   title: string;
   author: string;
   dynasty: string;
@@ -22,11 +25,17 @@ export interface LocalSearchQuery {
   q: string;
   filters: LocalSearchFilters;
   limit: number;
+  offset?: number;
 }
 
 export interface LocalSearchResult extends SearchMaterial {
   score: number;
   fitReason: string;
+}
+
+export interface LocalSearchResultPage {
+  results: LocalSearchResult[];
+  total: number;
 }
 
 export type SearchWorkerRequest =
@@ -52,6 +61,7 @@ export type SearchWorkerResponse =
       type: "RESULTS";
       requestId: number;
       results: LocalSearchResult[];
+      total: number;
     }
   | {
       type: "CLEARED";

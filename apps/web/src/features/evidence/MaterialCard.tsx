@@ -7,16 +7,17 @@ interface MaterialCardProps {
   material: SearchMaterial & {
     fitReason?: string | undefined;
   };
-  currentProjectId?: string | undefined;
+  targetProjectTitle?: string | undefined;
   onAdd?: ((material: SearchMaterial) => void) | undefined;
 }
 
 export function MaterialCard({
   material,
-  currentProjectId,
+  targetProjectTitle,
   onAdd
 }: MaterialCardProps) {
   const [copyState, setCopyState] = useState<string | null>(null);
+  const canAdd = Boolean(targetProjectTitle && onAdd);
 
   async function copyOriginal(): Promise<void> {
     try {
@@ -52,15 +53,7 @@ export function MaterialCard({
             </a>
           ) : null}
         </div>
-        {currentProjectId && onAdd ? (
-          <button
-            className="secondary-action button-reset"
-            onClick={() => onAdd(material)}
-            type="button"
-          >
-            加入材料
-          </button>
-        ) : (
+        <div className="material-card-actions">
           <button
             className="secondary-action button-reset"
             onClick={() => void copyOriginal()}
@@ -68,8 +61,23 @@ export function MaterialCard({
           >
             复制原文
           </button>
-        )}
+          <button
+            className="secondary-action button-reset"
+            disabled={!canAdd}
+            onClick={() => {
+              if (canAdd) {
+                onAdd?.(material);
+              }
+            }}
+            type="button"
+          >
+            {canAdd ? `加入《${targetProjectTitle}》` : "先打开草稿"}
+          </button>
+        </div>
       </div>
+      {!canAdd ? (
+        <p>先打开一份草稿后，才能加入参考资料。</p>
+      ) : null}
       {copyState ? <p role="status">{copyState}</p> : null}
     </article>
   );

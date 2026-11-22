@@ -11,6 +11,7 @@ This file records code and data dependencies. Individual license texts will be c
 | BAAI/bge-small-zh-v1.5 | `7999e1d3359715c523056ef9478215996d62a620` | MIT | Embeddings |
 | html-to-image | npm `1.11.13` | MIT | Client-side PNG poem-card rendering |
 | DeepSeek API | official service | DeepSeek API Terms | Chat Completions and official web Search |
+| opencc-python-reimplemented | PyPI `0.1.7` | Apache-2.0 | Traditional-to-simplified search normalization |
 
 `rococostudio/Allusion_detection` has no repository license and must not be copied into a distributable build.
 

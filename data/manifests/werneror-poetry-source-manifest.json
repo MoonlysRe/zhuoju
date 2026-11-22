@@ -1,0 +1,279 @@
+{
+  "source": "Werneror/Poetry",
+  "commit": "4cfe49c06858e00d15f84d192fe5294295f79689",
+  "license": "MIT",
+  "archiveUrl": "https://codeload.github.com/Werneror/Poetry/zip/4cfe49c06858e00d15f84d192fe5294295f79689",
+  "archiveStatus": "partial_stream_recovered",
+  "archiveSha256": null,
+  "archiveObservedBytes": 120037376,
+  "archiveObservedSha256": "003b93496cd486599ff7b7fbe38022241cdb6d7a4cdb118a4954d3841890e064",
+  "excludedFiles": [
+    "近现代末当代初.csv"
+  ],
+  "files": [
+    {
+      "path": "元.csv",
+      "size": 10451847,
+      "sha256": "83a9b19069eb9d0a23ec0c2824878cf918a857896ec1ca33cebdf7438cc165a8",
+      "gitBlobSha1": "87faa8936241a2db2705d0af50ee91b37c531095",
+      "expectedGitBlobSha1": "87faa8936241a2db2705d0af50ee91b37c531095",
+      "verified": true
+    },
+    {
+      "path": "元末明初.csv",
+      "size": 4799507,
+      "sha256": "e2e411b7b708d994056dbe022a77862f13e3bfddbb441220249443ddf0319215",
+      "gitBlobSha1": "ac066cd900b8e52a2ae847fa3cc19832508a1222",
+      "expectedGitBlobSha1": "ac066cd900b8e52a2ae847fa3cc19832508a1222",
+      "verified": true
+    },
+    {
+      "path": "先秦.csv",
+      "size": 236522,
+      "sha256": "68782389cbcd151aa39e7aa6515abecd6134b9eaf8c691de72cd6c05836f40b4",
+      "gitBlobSha1": "07ffd4df01c09de634071ebb1f9fcda59d3fe594",
+      "expectedGitBlobSha1": "07ffd4df01c09de634071ebb1f9fcda59d3fe594",
+      "verified": true
+    },
+    {
+      "path": "南北朝.csv",
+      "size": 1254175,
+      "sha256": "37613cc6957a48f2e0ce4d6f8a44923f08a7b7f0f8d6b923e2415edddd59b839",
+      "gitBlobSha1": "a7be0b72baed2f5750ee085ef95165d04372a86d",
+      "expectedGitBlobSha1": "a7be0b72baed2f5750ee085ef95165d04372a86d",
+      "verified": true
+    },
+    {
+      "path": "唐.csv",
+      "size": 12217486,
+      "sha256": "ee090a07b837b68861015b0501bf4ee13c5293b25f540cbab25b4645b839e74c",
+      "gitBlobSha1": "6655ed5eb539400e227761d52ad54ab8c7268c98",
+      "expectedGitBlobSha1": "6655ed5eb539400e227761d52ad54ab8c7268c98",
+      "verified": true
+    },
+    {
+      "path": "唐末宋初.csv",
+      "size": 270257,
+      "sha256": "a790f1aaa61969f94c79d42c914be1fa58cb8ff2928358da1d71ff749c72ccf0",
+      "gitBlobSha1": "52332b220dd0d76a96fcf30b5493e74253dab2e4",
+      "expectedGitBlobSha1": "52332b220dd0d76a96fcf30b5493e74253dab2e4",
+      "verified": true
+    },
+    {
+      "path": "宋_1.csv",
+      "size": 18910821,
+      "sha256": "18413bf73b9d113baa963a97950b84db1032d48e773bb7501dd506c738b4292a",
+      "gitBlobSha1": "01b96cceb80158d43b86ad9d6be705cdf6fb35a2",
+      "expectedGitBlobSha1": "01b96cceb80158d43b86ad9d6be705cdf6fb35a2",
+      "verified": true
+    },
+    {
+      "path": "宋_2.csv",
+      "size": 18850773,
+      "sha256": "803c6a90ea341892bf1b9f1a81277053e512e8f979efc9c41cd59a283ba061d3",
+      "gitBlobSha1": "5a12dd1a77e419be0f798742aab2b9b29ba5a404",
+      "expectedGitBlobSha1": "5a12dd1a77e419be0f798742aab2b9b29ba5a404",
+      "verified": true
+    },
+    {
+      "path": "宋_3.csv",
+      "size": 15033309,
+      "sha256": "ed4f93e4cb01a4d649806dad023e91c64a5ee54610a6a94832e9721a01e307e1",
+      "gitBlobSha1": "8fc72c83b270c6561886484a26bd8ed245555d79",
+      "expectedGitBlobSha1": "8fc72c83b270c6561886484a26bd8ed245555d79",
+      "verified": true
+    },
+    {
+      "path": "宋_4.csv",
+      "size": 23449497,
+      "sha256": "1b045fa2dd3ab3468e9fdf6659b7a150090f60cf8115e7a4663c55b017b46066",
+      "gitBlobSha1": "941beb693a09acf2665abee27d702bd6e401211b",
+      "expectedGitBlobSha1": "941beb693a09acf2665abee27d702bd6e401211b",
+      "verified": true
+    },
+    {
+      "path": "宋末元初.csv",
+      "size": 3557972,
+      "sha256": "472d136ba142938f73d71ca3d2fd7a0fa6b2908290001e25e5a7e4a562b239b8",
+      "gitBlobSha1": "b98835ff05490502e7e67a105fcc904fddc213ef",
+      "expectedGitBlobSha1": "b98835ff05490502e7e67a105fcc904fddc213ef",
+      "verified": true
+    },
+    {
+      "path": "宋末金初.csv",
+      "size": 50546,
+      "sha256": "c6109460760a25bbc25e0740544eca5f0ea8ac1cab3ffbb4005014f8a8ff649d",
+      "gitBlobSha1": "502188d9e9dab5bad7ef054df81176b2ad8c0b99",
+      "expectedGitBlobSha1": "502188d9e9dab5bad7ef054df81176b2ad8c0b99",
+      "verified": true
+    },
+    {
+      "path": "当代.csv",
+      "size": 7905122,
+      "sha256": "af2a20f8e43602468d01ebda65419e4da9882a28aea3380a9b615b0c5923d96d",
+      "gitBlobSha1": "100470578fcbb1fee31ca3ba2561ebf7a74b54f9",
+      "expectedGitBlobSha1": "100470578fcbb1fee31ca3ba2561ebf7a74b54f9",
+      "verified": true
+    },
+    {
+      "path": "明_1.csv",
+      "size": 15189072,
+      "sha256": "0e5ded52c96c8e34ab2eff2ca89a15a7de75b039194ad001baa98286d2e2e10d",
+      "gitBlobSha1": "d41919fc857bdd4265f7cdce66dc156ee08b30a6",
+      "expectedGitBlobSha1": "d41919fc857bdd4265f7cdce66dc156ee08b30a6",
+      "verified": true
+    },
+    {
+      "path": "明_2.csv",
+      "size": 14494521,
+      "sha256": "ed4816f919f168ab037d2a481a87ac236867458ea2f19effc11ac858978991a3",
+      "gitBlobSha1": "4e0efddbab82faf4736d3a78f9cc973c8b61aa04",
+      "expectedGitBlobSha1": "4e0efddbab82faf4736d3a78f9cc973c8b61aa04",
+      "verified": true
+    },
+    {
+      "path": "明_3.csv",
+      "size": 14468379,
+      "sha256": "dc0f9be95fde68d0587a89f7f11526c1b01ac96ad263e94221e979e35a2b94cc",
+      "gitBlobSha1": "c39d19ceef8d6039c779a9cae7d253d99762225b",
+      "expectedGitBlobSha1": "c39d19ceef8d6039c779a9cae7d253d99762225b",
+      "verified": true
+    },
+    {
+      "path": "明_4.csv",
+      "size": 21654794,
+      "sha256": "d4c6bdc86d2bd9fcbfe4f5f3e747aedf1814e37aaa1f3848834d8e9316029b79",
+      "gitBlobSha1": "abc1e09608d217d85ee5606f7f1bd6055a2c94b7",
+      "expectedGitBlobSha1": "abc1e09608d217d85ee5606f7f1bd6055a2c94b7",
+      "verified": true
+    },
+    {
+      "path": "明末清初.csv",
+      "size": 5402894,
+      "sha256": "e0987d82e81e86c470b3cfc377b42f602a847f07513d066f74ace71d94e5d613",
+      "gitBlobSha1": "5bc95b862728e3f1402544563f78d2a86e81abef",
+      "expectedGitBlobSha1": "5bc95b862728e3f1402544563f78d2a86e81abef",
+      "verified": true
+    },
+    {
+      "path": "民国末当代初.csv",
+      "size": 581892,
+      "sha256": "2222b329634b27311497db545acd6dcf13f7aad72fcfbeea3f7e7c7d69c568d7",
+      "gitBlobSha1": "c668a723d02fef00e52f0d0d241c048564f142f9",
+      "expectedGitBlobSha1": "c668a723d02fef00e52f0d0d241c048564f142f9",
+      "verified": true
+    },
+    {
+      "path": "汉.csv",
+      "size": 172254,
+      "sha256": "dd0877617c9343079782d5270a16d1c23d27f80f4c065cbef452621980d52fb6",
+      "gitBlobSha1": "aa5a5a9a3761f832b24444af795c33a58c573ee5",
+      "expectedGitBlobSha1": "aa5a5a9a3761f832b24444af795c33a58c573ee5",
+      "verified": true
+    },
+    {
+      "path": "清_1.csv",
+      "size": 13582872,
+      "sha256": "5fb98e6c1f019fdac176e7c42c73bfc5154cf881dab9da8d2e50ad0603fbca1d",
+      "gitBlobSha1": "4dd1a19db14e4641766f049c6b85501b76823a06",
+      "expectedGitBlobSha1": "4dd1a19db14e4641766f049c6b85501b76823a06",
+      "verified": true
+    },
+    {
+      "path": "清_2.csv",
+      "size": 15130232,
+      "sha256": "a1fbd8db5f1605565e4bb98e0e76a1c272c3eb132126b08b18d8cae883b36fd4",
+      "gitBlobSha1": "f5cc31fa5fc8a46a9dddc0e596b787dd5eeab4e3",
+      "expectedGitBlobSha1": "f5cc31fa5fc8a46a9dddc0e596b787dd5eeab4e3",
+      "verified": true
+    },
+    {
+      "path": "清末民国初.csv",
+      "size": 5278869,
+      "sha256": "b8874b18315ec875d6b55bf3664dacddeb44dbe8727daa4906a1c95dcf25b6df",
+      "gitBlobSha1": "7da7e101960e36225f0e4d4e7d13159599cc6631",
+      "expectedGitBlobSha1": "7da7e101960e36225f0e4d4e7d13159599cc6631",
+      "verified": true
+    },
+    {
+      "path": "清末近现代初.csv",
+      "size": 4141023,
+      "sha256": "ce0ed30c1da1fc71bcbd2489260ef4f30194fa6f79b5da27bdcbcec41eb53942",
+      "gitBlobSha1": "c0559b6067cbb0e67f16b740f976903ef486bb2f",
+      "expectedGitBlobSha1": "c0559b6067cbb0e67f16b740f976903ef486bb2f",
+      "verified": true
+    },
+    {
+      "path": "秦.csv",
+      "size": 344,
+      "sha256": "d3cdc0f7b4132a3ad7fb1deec4c674288887739c769685e416e73dca2ef3f35b",
+      "gitBlobSha1": "6b6c72a2d0da248bc71d807adc22ccb4b7661ddd",
+      "expectedGitBlobSha1": "6b6c72a2d0da248bc71d807adc22ccb4b7661ddd",
+      "verified": true
+    },
+    {
+      "path": "辽.csv",
+      "size": 3522,
+      "sha256": "a659920ef743e504694d9c94a60453d12cec1a8c3b111366b42c9310ec2cbb19",
+      "gitBlobSha1": "cd0279cb29253ceb9bff69a00b46dfeff54cafed",
+      "expectedGitBlobSha1": "cd0279cb29253ceb9bff69a00b46dfeff54cafed",
+      "verified": true
+    },
+    {
+      "path": "近现代.csv",
+      "size": 8392502,
+      "sha256": "9e87a373febecdb44c3fb3a420f151a94e5daa555ddf90807657aa2d592682ae",
+      "gitBlobSha1": "c8d3eaa221bc1a0d9ca244bc9969c5c14a499f8e",
+      "expectedGitBlobSha1": "c8d3eaa221bc1a0d9ca244bc9969c5c14a499f8e",
+      "verified": true
+    },
+    {
+      "path": "金.csv",
+      "size": 714586,
+      "sha256": "724ca7dd3a8c08bfe97f7192826eb2a445ec85c4fac0eab34147ef577ba45ec0",
+      "gitBlobSha1": "c26d6c1fa0eb0f9994e6b7a9e1215ee9083256f4",
+      "expectedGitBlobSha1": "c26d6c1fa0eb0f9994e6b7a9e1215ee9083256f4",
+      "verified": true
+    },
+    {
+      "path": "金末元初.csv",
+      "size": 832741,
+      "sha256": "060690a7e31859907dbbb768048b96288d6bd9ea30711f108a14b8f9a874576e",
+      "gitBlobSha1": "dc88dbe51ec9ed9b5299fe03a745c75f92274ed6",
+      "expectedGitBlobSha1": "dc88dbe51ec9ed9b5299fe03a745c75f92274ed6",
+      "verified": true
+    },
+    {
+      "path": "隋.csv",
+      "size": 285717,
+      "sha256": "a19e4ce64d0cefae1dcc721221eaa79f86c11e11ded7d343347a23cf7fbf4c7b",
+      "gitBlobSha1": "22415d8644368ffd05959bfa15a433e9a02cd639",
+      "expectedGitBlobSha1": "22415d8644368ffd05959bfa15a433e9a02cd639",
+      "verified": true
+    },
+    {
+      "path": "隋末唐初.csv",
+      "size": 119277,
+      "sha256": "50bbaacc963bbc291e27d7b8cf273fc67fa75bdf779a59925737eb763a88cfad",
+      "gitBlobSha1": "bbb5f26d8377d3efc068a79cddde2d1ac200f334",
+      "expectedGitBlobSha1": "bbb5f26d8377d3efc068a79cddde2d1ac200f334",
+      "verified": true
+    },
+    {
+      "path": "魏晋.csv",
+      "size": 904904,
+      "sha256": "4b33ca95b222fe7f5039b286f2cec9318a73fd4cc48538d25724009e8d58547e",
+      "gitBlobSha1": "c9b9aae9bd4d85ecd8c238c26059e4a209c2c01c",
+      "expectedGitBlobSha1": "c9b9aae9bd4d85ecd8c238c26059e4a209c2c01c",
+      "verified": true
+    },
+    {
+      "path": "魏晋末南北朝初.csv",
+      "size": 2698,
+      "sha256": "7e40939de88fcd4862f04e6d72047ca0bd11643fa1ad35ba308ba663844da8af",
+      "gitBlobSha1": "90f653df94aec07e90745d692ed4d2a8f5811ba9",
+      "expectedGitBlobSha1": "90f653df94aec07e90745d692ed4d2a8f5811ba9",
+      "verified": true
+    }
+  ]
+}

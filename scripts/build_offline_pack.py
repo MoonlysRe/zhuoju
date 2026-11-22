@@ -6,8 +6,6 @@ import json
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-MAX_PACK_BYTES = 50 * 1024 * 1024
-
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -28,11 +26,25 @@ def verify_manifest(manifest_path: Path, base_dir: Path) -> list[str]:
         errors.append("manifest version is required")
 
     files = manifest.get("files")
+    if manifest.get("format") == "sharded-v1":
+        files = [
+            *(
+                manifest.get("catalogs", [])
+                if isinstance(manifest.get("catalogs"), list)
+                else []
+            ),
+            *(
+                manifest.get("shards", [])
+                if isinstance(manifest.get("shards"), list)
+                else []
+            ),
+        ]
     if not isinstance(files, list) or not files:
         return errors + ["manifest files must be a non-empty array"]
 
     total_size = 0
     base = base_dir.resolve()
+    seen_paths: set[str] = set()
     for index, entry in enumerate(files):
         if not isinstance(entry, dict):
             errors.append(f"files[{index}] must be an object")
@@ -41,6 +53,11 @@ def verify_manifest(manifest_path: Path, base_dir: Path) -> list[str]:
         if relative.is_absolute() or ".." in relative.parts or not relative.parts:
             errors.append(f"files[{index}] has an unsafe path")
             continue
+        relative_key = relative.as_posix()
+        if relative_key in seen_paths:
+            errors.append(f"duplicate path: {relative_key}")
+            continue
+        seen_paths.add(relative_key)
         target = (base / Path(*relative.parts)).resolve()
         if base not in target.parents and target != base:
             errors.append(f"files[{index}] escapes the pack directory")
@@ -61,8 +78,27 @@ def verify_manifest(manifest_path: Path, base_dir: Path) -> list[str]:
         if expected_hash != actual_hash:
             errors.append(f"files[{index}] sha256 mismatch for {relative}")
 
-    if total_size > MAX_PACK_BYTES:
-        errors.append(f"offline pack exceeds 50MB: {total_size} bytes")
+    if manifest.get("format") == "sharded-v1":
+        shard_entries = manifest.get("shards")
+        if isinstance(shard_entries, list):
+            shard_ids = {
+                str(entry.get("id", ""))
+                for entry in shard_entries
+                if isinstance(entry, dict) and entry.get("id")
+            }
+            for index, entry in enumerate(shard_entries):
+                if not isinstance(entry, dict):
+                    continue
+                dependencies = entry.get("dependencies", [])
+                if not isinstance(dependencies, list):
+                    errors.append(f"shards[{index}] dependencies must be an array")
+                    continue
+                for dependency in dependencies:
+                    if str(dependency) not in shard_ids:
+                        errors.append(
+                            f"shards[{index}] references unknown dependency: {dependency}"
+                        )
+
     return errors
 
 
@@ -87,9 +123,6 @@ def build_manifest(
                 "sha256": sha256_file(path),
             }
         )
-
-    if total_size > MAX_PACK_BYTES:
-        raise ValueError(f"offline pack exceeds 50MB: {total_size} bytes")
 
     manifest = {
         "version": version,

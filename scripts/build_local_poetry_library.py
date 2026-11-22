@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import re
+import sys
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from opencc import OpenCC
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.build_corpus import normalize_poetry_rows
 
 SOURCE_ID = "palemoky-chinese-poetry"
 REPOSITORY = "palemoky/chinese-poetry"
@@ -43,10 +50,68 @@ def limit_materials_evenly(
     materials: list[dict[str, Any]], maximum: int
 ) -> list[dict[str, Any]]:
     if maximum <= 0:
-        return []
+        return list(materials)
     if len(materials) <= maximum:
         return list(materials)
     return sample_evenly(materials, maximum)
+
+
+def load_werner_materials(
+    paths: list[Path],
+    *,
+    data_version: str,
+    maximum: int = 0,
+) -> list[dict[str, Any]]:
+    converter = OpenCC("t2s")
+    materials: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for path in sorted(paths):
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = [dict(row) for row in csv.DictReader(handle)]
+        for work in normalize_poetry_rows(rows, data_version=data_version):
+            for line_index, line_text in enumerate(work["lines"]):
+                if len(line_text) not in {5, 7}:
+                    continue
+                identity = (
+                    work["id"],
+                    str(line_index),
+                    line_text,
+                    work["dynasty"],
+                )
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                materials.append(
+                    {
+                        "id": f"{work['id']}:{line_index}",
+                        "lineText": line_text,
+                        "searchText": converter.convert(line_text),
+                        "searchTitle": converter.convert(work["title"]),
+                        "searchAuthor": converter.convert(work["author"]),
+                        "title": work["title"],
+                        "author": work["author"],
+                        "dynasty": work["dynasty"],
+                        "lineLength": len(line_text),
+                        "sourceName": work["sourceName"],
+                        "sourceTier": "secondary",
+                        "sourceUrl": work.get("sourceUrl", ""),
+                        "dataVersion": data_version,
+                    }
+                )
+        if maximum > 0 and len(materials) > maximum:
+            materials = limit_materials_evenly(
+                sorted(
+                    materials,
+                    key=lambda item: (
+                        item["dynasty"],
+                        item["author"],
+                        item["title"],
+                        item["id"],
+                    ),
+                ),
+                maximum,
+            )
+    return materials
 
 
 def load_curated_materials(
@@ -344,7 +409,13 @@ def main() -> int:
     parser.add_argument("--tang-count", type=int, default=12)
     parser.add_argument("--song-count", type=int, default=18)
     parser.add_argument("--version", default="2026.11.21")
-    parser.add_argument("--max-materials", type=int, default=90_000)
+    parser.add_argument("--max-materials", type=int, default=0)
+    parser.add_argument("--werner-max-materials", type=int, default=300_000)
+    parser.add_argument(
+        "--werner-dir",
+        type=Path,
+        default=Path("data/raw/werneror-poetry"),
+    )
     parser.add_argument("--root", type=Path, default=Path.cwd())
     args = parser.parse_args()
 
@@ -374,6 +445,14 @@ def main() -> int:
         data_version=args.version,
         max_materials=args.max_materials,
     )
+    werner_dir = root / args.werner_dir
+    if werner_dir.is_dir():
+        werner_materials = load_werner_materials(
+            list(werner_dir.glob("*.csv")),
+            data_version=args.version,
+            maximum=args.werner_max_materials,
+        )
+        materials = merge_preferred_materials(werner_materials, materials)
     curated_path = root / "data/curated/core-poems.json"
     if curated_path.is_file():
         materials = merge_preferred_materials(

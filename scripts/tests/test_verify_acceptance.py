@@ -62,6 +62,24 @@ def test_ai_association_and_unverified_primary_are_rejected() -> None:
     assert any("AI association" in error for error in errors)
 
 
+def test_nested_origin_is_accepted_for_structured_allusions() -> None:
+    record = {
+        "id": "verified-nested",
+        "status": "verified",
+        "creationMethod": "machine_extracted_verified",
+        "origin": {
+            "originalText": "测试原文",
+            "sourceName": "固定二级来源",
+            "sourceUrl": "https://example.org/source",
+            "sourceTier": "secondary",
+            "sourceHash": "a" * 64,
+            "verifiedAt": "2026-11-22T00:00:00Z",
+        },
+    }
+
+    assert validate_formal_records([record]) == []
+
+
 def test_material_external_blockers_are_reported(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
     rows = {"12": "BLOCKED_EXTERNAL", "30": "BLOCKED_EXTERNAL", "K5": "BLOCKED_EXTERNAL"}
@@ -78,3 +96,21 @@ def test_material_external_blockers_are_reported(tmp_path, monkeypatch) -> None:
     assert any("manifest" in blocker for blocker in blockers)
     assert any("PostgreSQL" in blocker for blocker in blockers)
     assert any("real-user" in blocker for blocker in blockers)
+
+
+def test_sharded_pack_manifest_clears_only_the_manifest_blocker(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql://test")
+    manifest = tmp_path / "data/generated/sharded-pack/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}", encoding="utf-8")
+
+    blockers = determine_blockers(
+        tmp_path,
+        {},
+        records=[{"id": f"allusion-{index}"} for index in range(300)],
+        k5_text="真实用户测试：未执行",
+    )
+
+    assert not any("manifest" in blocker for blocker in blockers)

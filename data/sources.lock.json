@@ -21,7 +21,21 @@
       "use": "Pre-Qin through Qing supplement",
       "archiveUrl": "https://codeload.github.com/Werneror/Poetry/zip/4cfe49c06858e00d15f84d192fe5294295f79689",
       "sha256": null,
-      "status": "not_fetched"
+      "status": "fixed_files_verified",
+      "selectionManifest": "data/manifests/werneror-poetry-source-manifest.json",
+      "selectedFileCount": 33,
+      "archiveObservedBytes": 120037376,
+      "archiveObservedSha256": "003b93496cd486599ff7b7fbe38022241cdb6d7a4cdb118a4954d3841890e064"
+    },
+    {
+      "id": "mapull-chinese-dictionary",
+      "repository": "mapull/chinese-dictionary",
+      "commit": "e804ada333b68afddfdccbe8dcc938a72da157a7",
+      "license": "MIT",
+      "use": "Allusion origins, meanings and classical usage examples",
+      "archiveUrl": "https://raw.githubusercontent.com/mapull/chinese-dictionary/e804ada333b68afddfdccbe8dcc938a72da157a7/idiom/idiom.json",
+      "sha256": "54f0cefb5b7d3ea9a3b357bcd7d53877f5a4c11d1c68ff1790f831800c000ace",
+      "status": "fetched"
     },
     {
       "id": "chinese-word-rhyme",

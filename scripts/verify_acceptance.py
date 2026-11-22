@@ -174,17 +174,25 @@ def validate_formal_records(records: list[dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     for index, record in enumerate(records, start=1):
         record_id = str(record.get("id") or f"record-{index}")
-        tier = str(record.get("sourceTier", ""))
+        nested_origin = record.get("origin")
+        source = (
+            nested_origin
+            if isinstance(nested_origin, dict)
+            else record
+        )
+        tier = str(source.get("sourceTier", ""))
         if tier not in FORMAL_TIERS:
             errors.append(f"{record_id}: formal sourceTier must be primary or secondary")
             continue
         for field_name in ("originalText", "sourceName", "sourceUrl", "verifiedAt"):
-            if not str(record.get(field_name, "")).strip():
+            if not str(source.get(field_name, "")).strip():
                 errors.append(f"{record_id}: {field_name} is required")
-        parsed_url = urlparse(str(record.get("sourceUrl", "")))
+        parsed_url = urlparse(str(source.get("sourceUrl", "")))
         if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
             errors.append(f"{record_id}: sourceUrl must be an HTTP(S) URL")
-        if tier == "primary" and not SHA256.fullmatch(str(record.get("sourceHash", ""))):
+        if tier == "primary" and not SHA256.fullmatch(
+            str(source.get("sourceHash", ""))
+        ):
             errors.append(f"{record_id}: primary sourceHash must be 64 lowercase hex")
         creation_method = str(record.get("creationMethod", "")).lower()
         if "ai" in creation_method or record.get("isAiSummary") is True:
@@ -324,7 +332,13 @@ def determine_blockers(
         blockers.append("execution-status external blockers: " + ", ".join(blocked_tasks))
     if len(records) < 300:
         blockers.append(f"formal allusions {len(records)}/300")
-    if not (root / "data/generated/manifest.json").is_file():
+    if not any(
+        (root / path).is_file()
+        for path in (
+            "data/generated/manifest.json",
+            "data/generated/sharded-pack/manifest.json",
+        )
+    ):
         blockers.append("formal offline manifest is missing")
     if not os.getenv("TEST_DATABASE_URL"):
         blockers.append("TEST_DATABASE_URL is not set; live PostgreSQL integration did not run")

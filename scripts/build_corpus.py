@@ -3,8 +3,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
+
+WERNER_SOURCE_NAME = "Werneror/Poetry@4cfe49c06858"
+WERNER_SOURCE_URL = (
+    "https://github.com/Werneror/Poetry/tree/"
+    "4cfe49c06858e00d15f84d192fe5294295f79689"
+)
+CONTENT_SPLIT_PATTERN = re.compile(r"[\n，。！？；：、,.!?;:\s]+")
 
 ALLOWED_DYNASTY_MARKERS = {
     "先秦",
@@ -51,6 +59,7 @@ def build_corpus(
     data_version: str,
 ) -> list[dict[str, Any]]:
     normalized: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, tuple[str, ...], str, str]] = set()
     for record in records:
         dynasty = str(record.get("dynasty", ""))
         if not is_allowed_dynasty(dynasty):
@@ -59,8 +68,21 @@ def build_corpus(
         lines = [str(line).strip() for line in record.get("lines", []) if str(line).strip()]
         title = str(record.get("title", "")).strip()
         source_name = str(record.get("sourceName", "")).strip()
+        source_url = str(record.get("sourceUrl", "")).strip()
         if not lines or not title or not source_name:
             continue
+
+        identity = (
+            dynasty.strip(),
+            str(record.get("author", "")).strip(),
+            title,
+            tuple(lines),
+            source_name,
+            source_url,
+        )
+        if identity in seen:
+            continue
+        seen.add(identity)
 
         normalized_record = {
             "id": f"poem-{_stable_id(record)}",
@@ -71,6 +93,8 @@ def build_corpus(
             "sourceName": source_name,
             "dataVersion": data_version,
         }
+        if source_url:
+            normalized_record["sourceUrl"] = source_url
         normalized.append(normalized_record)
 
     return sorted(
@@ -82,6 +106,37 @@ def build_corpus(
             item["id"],
         ),
     )
+
+
+def normalize_poetry_rows(
+    rows: list[dict[str, Any]],
+    *,
+    data_version: str,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for row in rows:
+        dynasty = str(row.get("朝代") or row.get("dynasty") or "").strip()
+        title = str(row.get("题目") or row.get("title") or "").strip()
+        author = str(row.get("作者") or row.get("author") or "").strip()
+        content = str(row.get("内容") or row.get("content") or "")
+        lines = [
+            line
+            for line in CONTENT_SPLIT_PATTERN.split(content)
+            if line.strip()
+        ]
+        if not dynasty or not title or not lines:
+            continue
+        records.append(
+            {
+                "title": title,
+                "author": author,
+                "dynasty": dynasty,
+                "lines": lines,
+                "sourceName": WERNER_SOURCE_NAME,
+                "sourceUrl": WERNER_SOURCE_URL,
+            }
+        )
+    return build_corpus(records, data_version=data_version)
 
 
 def _load_records(path: Path) -> list[dict[str, Any]]:

@@ -6,6 +6,7 @@ from scripts.build_local_poetry_library import (
     extract_materials,
     limit_materials_evenly,
     load_curated_materials,
+    load_werner_materials,
     merge_preferred_materials,
     select_source_files,
 )
@@ -160,6 +161,78 @@ def test_limit_materials_evenly_keeps_corpus_wide_coverage() -> None:
         "line-3",
         "line-6",
         "line-9",
+    ]
+
+
+def test_zero_material_limit_keeps_the_complete_corpus() -> None:
+    materials = [{"id": f"line-{index}"} for index in range(10)]
+
+    assert limit_materials_evenly(materials, 0) == materials
+
+
+def test_werner_csv_loader_preserves_original_and_deduplicates(tmp_path) -> None:
+    source = tmp_path / "唐.csv"
+    source.write_text(
+        '"题目","朝代","作者","内容"\n'
+        '"山居","唐","王維","空山新雨後，天氣晚來秋。"\n'
+        '"山居","唐","王維","空山新雨後，天氣晚來秋。"\n'
+        '"现代诗","现代","今人","不应进入。"\n',
+        encoding="utf-8-sig",
+    )
+
+    materials = load_werner_materials([source], data_version="test-v1")
+
+    assert [item["lineText"] for item in materials] == [
+        "空山新雨後",
+        "天氣晚來秋",
+    ]
+    assert [item["searchText"] for item in materials] == [
+        "空山新雨后",
+        "天气晚来秋",
+    ]
+    assert materials[0]["sourceName"].startswith("Werneror/Poetry@")
+    assert materials[0]["sourceUrl"].endswith(
+        "4cfe49c06858e00d15f84d192fe5294295f79689"
+    )
+
+
+def test_werner_loader_keeps_distinct_works_that_share_a_line(tmp_path) -> None:
+    source = tmp_path / "宋.csv"
+    source.write_text(
+        '"题目","朝代","作者","内容"\n'
+        '"同题","宋","作者","一江春水向东流。"\n'
+        '"同题","宋","作者","一江春水向东流。，另作不同。"\n',
+        encoding="utf-8-sig",
+    )
+
+    materials = load_werner_materials([source], data_version="test-v1")
+
+    assert [item["lineText"] for item in materials].count("一江春水向东流") == 2
+    assert len({item["id"] for item in materials}) == 2
+
+
+def test_werner_loader_caps_during_import_for_bounded_memory(tmp_path) -> None:
+    rows = ['"题目","朝代","作者","内容"']
+    suffixes = "甲乙丙丁戊己庚辛"
+    rows.extend(
+        f'"诗{index}","唐","作者","春江花月夜{suffixes[index]}影"'
+        for index in range(8)
+    )
+    source = tmp_path / "唐.csv"
+    source.write_text("\n".join(rows) + "\n", encoding="utf-8-sig")
+
+    materials = load_werner_materials(
+        [source],
+        data_version="test-v1",
+        maximum=4,
+    )
+
+    assert len(materials) == 4
+    assert [item["title"] for item in materials] == [
+        "诗0",
+        "诗2",
+        "诗5",
+        "诗7",
     ]
 
 

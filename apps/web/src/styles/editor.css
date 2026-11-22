@@ -408,22 +408,20 @@
 
 .similarity-dialog-heading {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
-.similarity-dialog-heading h2 {
+:is(.similarity-dialog, .poem-similarity-report) .similarity-dialog-heading h2 {
   margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.3rem, 2.2vw, 1.7rem);
 }
 
 .poem-similarity-report {
   margin-top: var(--space-5);
-}
-
-.poem-similarity-report > h2 {
-  margin-top: 0;
-  font-family: var(--font-serif);
 }
 
 .poem-similarity-report > p {

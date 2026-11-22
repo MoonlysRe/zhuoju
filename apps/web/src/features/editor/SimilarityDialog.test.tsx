@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SimilarityDialog } from "./SimilarityDialog.js";
+import { SimilarityDialog, similarityGradeLabel } from "./SimilarityDialog.js";
 
 afterEach(() => {
   cleanup();
@@ -97,5 +97,43 @@ describe("SimilarityDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "关闭检查结果" }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("labels each similarity level by what it actually claims", () => {
+    const base = { ...match.source };
+
+    expect(
+      similarityGradeLabel(
+        { level: "exact", score: 1, source: base },
+        "秋色满江天欲暮"
+      )
+    ).toBe("逐字一致");
+    expect(
+      similarityGradeLabel(
+        { level: "one_char", score: 1 - 3 / 7, source: base },
+        "秋色满江天欲暮"
+      )
+    ).toBe("差 3 字");
+    expect(
+      similarityGradeLabel(
+        { level: "thematic", score: 0.6, source: base },
+        "秋色满江天欲暮"
+      )
+    ).toBe("题材相关");
+    expect(
+      similarityGradeLabel(
+        { level: "high", score: 0.86, source: base },
+        "秋色满江天欲暮"
+      )
+    ).toBe("86%");
+  });
+
+  it("counts characters without punctuation when reporting a difference", () => {
+    expect(
+      similarityGradeLabel(
+        { level: "one_char", score: 1 - 1 / 5, source: match.source },
+        "空山，新雨后"
+      )
+    ).toBe("差 1 字");
   });
 });

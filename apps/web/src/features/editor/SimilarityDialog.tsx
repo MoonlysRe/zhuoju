@@ -34,6 +34,31 @@ interface SimilarityDialogProps {
   onClose: () => void;
 }
 
+/**
+ * A raw percentage reads the same for "只改一到两个字" and "同题材措辞" even
+ * though they mean very different things. Show what the level actually claims;
+ * keep the exact match ratio in the title for anyone who wants it.
+ */
+export function similarityGradeLabel(
+  match: SimilarityMatch,
+  targetText: string
+): string {
+  if (match.level === "exact") {
+    return "逐字一致";
+  }
+  if (match.level === "one_char") {
+    const length = Array.from(
+      targetText.replace(/[\s，。！？；：、,.!?;:]/gu, "")
+    ).length;
+    const differences = Math.max(1, Math.round((1 - match.score) * length));
+    return `差 ${differences} 字`;
+  }
+  if (match.level === "thematic") {
+    return "题材相关";
+  }
+  return `${Math.round(match.score * 100)}%`;
+}
+
 const levelLabels: Record<SimilarityLevel, string> = {
   exact: "完全一致",
   one_char: "只改一到两个字",
@@ -101,7 +126,7 @@ export function SimilarityDialog({
                   </p>
                 </div>
                 <span className="source-badge source-tier-web">
-                  {Math.round(match.score * 100)}%
+                  {similarityGradeLabel(match, target.text)}
                 </span>
               </div>
               <blockquote>{match.source.lineText}</blockquote>

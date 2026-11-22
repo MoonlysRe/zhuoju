@@ -37,7 +37,7 @@ export function AppShell() {
       </main>
 
       <footer className="status-bar">
-        <span>版本 0.2</span>
+        <span>版本 {__ZHUOJU_VERSION__}</span>
         <span>格律提示不阻止保存或导出</span>
       </footer>
     </div>

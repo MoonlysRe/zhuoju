@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readdir, writeFile } from "node:fs/promises";
 
 import react from "@vitejs/plugin-react";
@@ -48,6 +49,13 @@ function offlinePrecachePlugin(): Plugin {
 
 const apiTarget = process.env.ZHUOJU_API_TARGET ?? "http://127.0.0.1:8000";
 
+// Single source of truth for the shipped version: the repository manifest.
+const appVersion = (
+  JSON.parse(
+    readFileSync(new URL("../../package.json", import.meta.url), "utf8")
+  ) as { version: string }
+).version;
+
 const proxy = {
   "/v1": {
     target: apiTarget
@@ -58,6 +66,9 @@ const proxy = {
 };
 
 export default defineConfig({
+  define: {
+    __ZHUOJU_VERSION__: JSON.stringify(appVersion)
+  },
   plugins: [react(), offlinePrecachePlugin()],
   server: {
     proxy

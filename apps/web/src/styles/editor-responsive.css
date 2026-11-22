@@ -346,6 +346,16 @@
   color: var(--color-warning);
 }
 
+.notice > p {
+  margin: 0;
+}
+
+.notice > p + p,
+.notice > .primary-action,
+.notice > .secondary-action {
+  margin-top: var(--space-3);
+}
+
 .status-bar {
   grid-area: status;
   display: flex;

@@ -1,4 +1,4 @@
-import type { SimilarityMatch } from "./SimilarityDialog.js";
+import { similarityGradeLabel, type SimilarityMatch } from "./SimilarityDialog.js";
 import type { SimilarityLineResult } from "./useSimilarityCheck.js";
 
 const levelLabels = {
@@ -88,7 +88,7 @@ export function PoemSimilarityReport({
                           </p>
                         </div>
                         <span className="source-badge source-tier-web">
-                          {Math.round(match.score * 100)}%
+                          {similarityGradeLabel(match, target.text)}
                         </span>
                       </div>
                       <blockquote>{match.source.lineText}</blockquote>

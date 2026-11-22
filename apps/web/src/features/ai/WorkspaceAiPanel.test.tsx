@@ -1171,7 +1171,7 @@ describe("WorkspaceAiPanel", () => {
     expect(requestBody.neighboringLines).toEqual(
       expect.arrayContaining([
         expect.stringContaining(
-          "目标句（只改候选范围，锁定字必须保留）：忽闻檐角风铃语"
+          "目标句（仅供上下文，不是候选返回文本）：忽闻檐角风铃语"
         )
       ])
     );

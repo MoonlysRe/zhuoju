@@ -493,10 +493,10 @@ export function useWorkspaceAi({
         lineIndex: targetLineIndex,
         currentText: candidateText,
         neighboringLines: [
-          `目标句（只改候选范围，锁定字必须保留）：${targetLine?.text ?? ""}${
+          `目标句（仅供上下文，不是候选返回文本）：${targetLine?.text ?? ""}${
             candidateRange
-              ? `；候选范围：第 ${candidateRange.start + 1}–${candidateRange.end} 字“${candidateText}”`
-              : "；候选范围：整句"
+              ? `；本次候选范围：第 ${candidateRange.start + 1}–${candidateRange.end} 字“${candidateText}”，候选 text 必须恰好 ${candidateText.length} 字，不得返回整句`
+              : `；本次候选范围：整句，候选 text 必须恰好 ${candidateText.length} 字`
           }`,
           ...project.lines
             .filter((_, index) => index !== targetLineIndex)

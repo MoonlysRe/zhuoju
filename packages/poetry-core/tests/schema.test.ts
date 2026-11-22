@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PoemProjectSchema } from "../src/schema.js";
+import { CreationReferenceSchema, PoemProjectSchema } from "../src/schema.js";
 import type { PoemProject } from "../src/types.js";
 
 function makeProject(): PoemProject {
@@ -243,5 +243,53 @@ describe("PoemProjectSchema", () => {
     ];
 
     expect(PoemProjectSchema.safeParse(project).success).toBe(true);
+  });
+});
+
+describe("CreationReferenceSchema", () => {
+  it("accepts a verified allusion reference with source metadata", () => {
+    const reference = {
+      id: "reference-allusion-1",
+      kind: "verified_allusion",
+      referenceId: "allusion-zhuangzhou-mengdie",
+      text: "庄周梦蝶",
+      excerpt: "物我难分，常写梦境与身世之感。",
+      sourceName: "庄子·齐物论",
+      sourceUrl:
+        "https://ctext.org/zhuangzi/adjustment-of-controversies/zh",
+      sourceTier: "primary",
+      status: "pinned",
+      dataVersion: "2026.12.1",
+      matchReason: "匹配方向：梦、自照"
+    };
+
+    expect(CreationReferenceSchema.safeParse(reference).success).toBe(true);
+  });
+
+  it("rejects a verified allusion using the AI source tier", () => {
+    expect(
+      CreationReferenceSchema.safeParse({
+        id: "reference-allusion-1",
+        kind: "verified_allusion",
+        referenceId: "allusion-1",
+        text: "庄周梦蝶",
+        sourceName: "待核实",
+        sourceTier: "ai_association",
+        status: "suggested"
+      }).success
+    ).toBe(false);
+  });
+
+  it("keeps existing corpus references backward compatible", () => {
+    expect(
+      CreationReferenceSchema.safeParse({
+        id: "reference-corpus-1",
+        kind: "corpus_line",
+        text: "空山新雨后",
+        sourceName: "王维 · 山居秋暝",
+        sourceTier: "secondary",
+        status: "suggested"
+      }).success
+    ).toBe(true);
   });
 });

@@ -115,6 +115,7 @@ export const CreationGlobalAnalysisSchema: z.ZodType<CreationGlobalAnalysis> =
   z
     .object({
       basisBodyRevision: z.number().int().nonnegative(),
+      basisContextRevision: z.number().int().nonnegative().optional(),
       syncedAt: IsoDateTimeSchema,
       kinds: z.array(GlobalAnalysisKindSchema).min(1)
     })
@@ -125,6 +126,7 @@ export const CreationReferenceSchema: z.ZodType<CreationReference> = z
     id: IdSchema,
     kind: z.enum([
       "corpus_line",
+      "verified_allusion",
       "allusion_candidate",
       "web_evidence",
       "ai_association"
@@ -133,9 +135,48 @@ export const CreationReferenceSchema: z.ZodType<CreationReference> = z
     sourceName: z.string().min(1),
     sourceUrl: HttpUrlSchema.optional(),
     sourceTier: SourceTierSchema,
-    status: z.enum(["suggested", "pinned", "rejected"])
+    status: z.enum(["suggested", "pinned", "rejected"]),
+    referenceId: IdSchema.optional(),
+    excerpt: z.string().min(1).optional(),
+    dataVersion: z.string().min(1).optional(),
+    matchReason: z.string().min(1).optional()
   })
-  .strict();
+  .strict()
+  .superRefine((reference, context) => {
+    if (reference.kind === "verified_allusion") {
+      if (
+        reference.sourceTier !== "primary" &&
+        reference.sourceTier !== "secondary"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Verified allusions require a primary or secondary source.",
+          path: ["sourceTier"]
+        });
+      }
+      if (!reference.referenceId) {
+        context.addIssue({
+          code: "custom",
+          message: "Verified allusions require a stable referenceId.",
+          path: ["referenceId"]
+        });
+      }
+      if (!reference.sourceUrl) {
+        context.addIssue({
+          code: "custom",
+          message: "Verified allusions require a source URL.",
+          path: ["sourceUrl"]
+        });
+      }
+      if (!reference.dataVersion) {
+        context.addIssue({
+          code: "custom",
+          message: "Verified allusions require a data version.",
+          path: ["dataVersion"]
+        });
+      }
+    }
+  });
 
 export const CreationContextSchema: z.ZodType<CreationContext> = z
   .object({
@@ -148,6 +189,7 @@ export const CreationContextSchema: z.ZodType<CreationContext> = z
     references: z.array(CreationReferenceSchema),
     revision: z.number().int().nonnegative(),
     updatedAt: IsoDateTimeSchema,
+    derivedStale: z.boolean().optional(),
     bodyRevision: z.number().int().nonnegative().optional(),
     bodyFingerprint: z.string().min(1).optional(),
     globalAnalysis: CreationGlobalAnalysisSchema.optional()

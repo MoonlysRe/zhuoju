@@ -19,6 +19,12 @@ from app.services.llm.base import (
 OutputModel = TypeVar("OutputModel", bound=BaseModel)
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 JSON_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
+INITIAL_MAX_TOKENS = 4096
+RETRY_MAX_TOKENS = 8192
+RETRY_DIRECTIVE = (
+    "上一次响应没有返回最终 JSON。不要输出推理、解释或 Markdown；"
+    "只输出最终 JSON 对象，并严格遵守此前的 json_schema。"
+)
 
 
 def provider_error_message(status_code: int) -> str:
@@ -44,10 +50,42 @@ def provider_error_message(status_code: int) -> str:
     return f"模型供应商拒绝了请求（{status_code}）。"
 
 
-def parse_json_content(content: object) -> object:
+def parse_json_content(
+    content: object,
+    *,
+    finish_reason: object = None,
+    has_reasoning_content: bool = False,
+) -> object:
     if isinstance(content, dict):
         return content
+    if isinstance(content, list):
+        text_parts = [
+            part["text"]
+            for part in content
+            if isinstance(part, dict)
+            and part.get("type") == "text"
+            and isinstance(part.get("text"), str)
+        ]
+        if text_parts:
+            content = "".join(text_parts)
     if not isinstance(content, str) or not content.strip():
+        if finish_reason == "length" and has_reasoning_content:
+            raise ModelOutputInvalid(
+                "模型把输出额度用于推理，未生成最终 JSON；系统已自动重试。"
+            )
+        if finish_reason == "length":
+            raise ModelOutputInvalid(
+                "模型输出达到了长度上限，未生成最终 JSON；系统已自动重试。"
+            )
+        if has_reasoning_content:
+            raise ModelOutputInvalid(
+                "模型只返回了推理内容，未返回最终 JSON；系统已自动重试。"
+            )
+        if isinstance(content, str):
+            raise ModelOutputInvalid(
+                "模型未生成可识别的 JSON，服务端已将无效输出替换为空白；"
+                "系统已自动重试。"
+            )
         raise ModelOutputInvalid("模型返回了空 JSON，请重试。")
     text = content.strip()
     fenced = JSON_FENCE.fullmatch(text)
@@ -90,13 +128,18 @@ class OpenAICompatibleClient:
                 messages=messages,
                 schema=schema,
                 timeout=timeout,
+                max_tokens=INITIAL_MAX_TOKENS,
             )
         except ModelOutputInvalid:
             return await self._complete_json_once(
                 config,
-                messages=messages,
+                messages=[
+                    *messages,
+                    {"role": "user", "content": RETRY_DIRECTIVE},
+                ],
                 schema=schema,
                 timeout=timeout,
+                max_tokens=RETRY_MAX_TOKENS,
             )
 
     async def _complete_json_once(
@@ -106,6 +149,7 @@ class OpenAICompatibleClient:
         messages: list[dict[str, str]],
         schema: type[OutputModel],
         timeout: float = 90.0,
+        max_tokens: int,
     ) -> dict[str, object]:
         validated_messages = [LlmMessage.model_validate(message) for message in messages]
         try:
@@ -133,9 +177,11 @@ class OpenAICompatibleClient:
                 *[message.model_dump() for message in validated_messages],
             ],
             "response_format": {"type": "json_object"},
-            "max_tokens": 4096,
+            "max_tokens": max_tokens,
             "stream": False,
         }
+        if config.providerName == "deepseek":
+            request_body["thinking"] = {"type": "disabled"}
         headers = {"Authorization": f"Bearer {config.apiKey.get_secret_value()}"}
 
         try:
@@ -163,8 +209,15 @@ class OpenAICompatibleClient:
 
         try:
             payload = response.json()
-            content = payload["choices"][0]["message"]["content"]
-            parsed = parse_json_content(content)
+            choice = payload["choices"][0]
+            message = choice["message"]
+            content = message["content"]
+            reasoning_content = message.get("reasoning_content")
+            parsed = parse_json_content(
+                content,
+                finish_reason=choice.get("finish_reason"),
+                has_reasoning_content=bool(reasoning_content),
+            )
             validated = schema.model_validate(parsed)
         except ModelOutputInvalid:
             raise

@@ -7,6 +7,7 @@ export type SnapshotReason = "form_change" | "rhyme_change" | "ai_adoption" | "f
 export type IssueState = "ok" | "warning" | "uncertain";
 export type LockLevel = "character" | "word" | "line" | "couplet";
 export type CreationStage = "seed" | "intent" | "skeleton" | "partial" | "full";
+export type AllusionStatus = "verified" | "candidate" | "ai_association";
 
 export interface TextRange {
   start: number;
@@ -69,12 +70,68 @@ export interface CreationDirection {
 
 export interface CreationReference {
   id: string;
-  kind: "corpus_line" | "allusion_candidate" | "web_evidence" | "ai_association";
+  kind:
+    | "corpus_line"
+    | "verified_allusion"
+    | "allusion_candidate"
+    | "web_evidence"
+    | "ai_association";
   text: string;
   sourceName: string;
   sourceUrl?: string | undefined;
   sourceTier: "primary" | "secondary" | "web" | "ai_association";
   status: "suggested" | "pinned" | "rejected";
+  referenceId?: string | undefined;
+  excerpt?: string | undefined;
+  dataVersion?: string | undefined;
+  matchReason?: string | undefined;
+}
+
+export interface AllusionOrigin {
+  originalText: string;
+  sourceTitle?: string | undefined;
+  sourceName: string;
+  author?: string | undefined;
+  dynasty?: string | undefined;
+  sourceUrl: string;
+  sourceTier: "primary" | "secondary";
+  sourceHash: string;
+  verifiedAt: string;
+  dataVersion: string;
+}
+
+export interface AllusionUsageExample {
+  text: string;
+  poemId?: string | undefined;
+  title?: string | undefined;
+  author?: string | undefined;
+  dynasty?: string | undefined;
+  sourceName?: string | undefined;
+  sourceUrl?: string | undefined;
+}
+
+export interface AllusionRecord {
+  id: string;
+  headword: string;
+  aliases: string[];
+  category?: string | undefined;
+  summary: string;
+  literalMeaning?: string | undefined;
+  extendedMeaning?: string | undefined;
+  poeticUses: string[];
+  themes: string[];
+  emotions: string[];
+  scenes: string[];
+  seasons: string[];
+  figures: string[];
+  origin?: AllusionOrigin | undefined;
+  examples: AllusionUsageExample[];
+  relatedIds: string[];
+  confusableIds: string[];
+  status: AllusionStatus;
+  creationMethod: string;
+  verifiedAt?: string | undefined;
+  dataVersion: string;
 }
 
 export interface CreationSkeletonSlot {
@@ -89,6 +146,7 @@ export type GlobalAnalysisKind = "drafts" | "critique";
 
 export interface CreationGlobalAnalysis {
   basisBodyRevision: number;
+  basisContextRevision?: number | undefined;
   syncedAt: string;
   kinds: GlobalAnalysisKind[];
 }
@@ -103,6 +161,7 @@ export interface CreationContext {
   references: CreationReference[];
   revision: number;
   updatedAt: string;
+  derivedStale?: boolean | undefined;
   bodyRevision?: number | undefined;
   bodyFingerprint?: string | undefined;
   globalAnalysis?: CreationGlobalAnalysis | undefined;

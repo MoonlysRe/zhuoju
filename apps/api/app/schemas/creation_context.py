@@ -9,6 +9,7 @@ FormId = Literal["wujue", "qijue", "wulv", "qilv"]
 RhymeBookId = Literal["pingshui", "xinyun", "tongyun"]
 ReferenceKind = Literal[
     "corpus_line",
+    "verified_allusion",
     "allusion_candidate",
     "web_evidence",
     "ai_association",

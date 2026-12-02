@@ -6,6 +6,14 @@ export interface LibraryNavigation {
 }
 
 const ALLUSION_SEED_SYMBOLS = "花灯月梦客酒舟风雨雪山江秋春云夜柳梅松竹草雁鸟";
+const POETRY_SEARCH_PHRASES = ["夜雨", "秋雨", "归舟", "故园", "旧居", "送别", "孤灯", "月夜", "落花", "霜雪"];
+
+export function poetrySearchSuggestions(query: string): string[] {
+  const phrase = query.trim();
+  return [...POETRY_SEARCH_PHRASES, ...ALLUSION_SEED_SYMBOLS]
+    .filter((term) => term !== phrase && phrase.includes(term))
+    .slice(0, 5);
+}
 
 export function buildAllusionSearchQuery(seedOrTitle: string): string {
   const value = seedOrTitle.trim();

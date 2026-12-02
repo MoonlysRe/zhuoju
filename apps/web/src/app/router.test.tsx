@@ -8,7 +8,6 @@ import { createBlankProject, updateLineText } from "@zhuoju/poetry-core";
 import { LAST_PROJECT_ID_KEY } from "../features/evidence/libraryReference";
 import type { SearchMaterial } from "../workers/search.types";
 import { App } from "./App";
-import { isCompactViewportWidth } from "./useViewport.js";
 
 const originalInnerWidth = window.innerWidth;
 const libraryMaterial: SearchMaterial = {
@@ -205,26 +204,19 @@ describe("application routes", () => {
     expect(
       await screen.findByRole("heading", { name: "只读查看" })
     ).toBeTruthy();
-    expect(await screen.findByText(/不能在此宽度编辑/)).toBeTruthy();
   });
 
-  it("redirects workspace editing below 960px", async () => {
+  it("opens the workspace editor below 960px", async () => {
     window.innerWidth = 800;
     renderRoute("/workspace/project-1");
 
     expect(
-      await screen.findByRole("heading", { name: "只读查看" })
+      await screen.findByRole("heading", { name: "创作工作台" })
     ).toBeTruthy();
     expect(screen.queryByText(/项目 ID/)).toBeNull();
   });
 
-  it("does not treat a transient zero-width viewport as compact", () => {
-    expect(isCompactViewportWidth(0)).toBe(false);
-    expect(isCompactViewportWidth(959)).toBe(true);
-    expect(isCompactViewportWidth(960)).toBe(false);
-  });
-
-  it("renders a persisted poem in compact read-only mode", async () => {
+  it("renders a persisted poem in the explicit reading route", async () => {
     window.innerWidth = 800;
     const project = createBlankProject({
       id: "project-readonly",
@@ -240,6 +232,10 @@ describe("application routes", () => {
     ];
     const readable = {
       ...project,
+      alternatives: [{
+        id: "alt-1", lineId: project.lines[1]!.id, lineIndex: 1, baseText: lines[1],
+        text: "风清月白一江秋", origin: "user", createdAt: project.createdAt, updatedAt: project.updatedAt
+      }],
       lines: project.lines.map((line, index) =>
         updateLineText(line, lines[index] ?? "")
       )
@@ -255,14 +251,19 @@ describe("application routes", () => {
       purgeProject: vi.fn()
     };
 
-    renderRoute(`/workspace/${project.id}`, repository);
+    renderRoute(`/read-only/${project.id}`, repository);
 
     expect(await screen.findByRole("heading", { name: "秋江晚照" })).toBeTruthy();
     for (const line of lines) {
       expect(screen.getByText(line)).toBeTruthy();
     }
     expect(screen.queryByLabelText("第 1 句，七言")).toBeNull();
+    expect(screen.getByRole("link", { name: "返回编辑" }).getAttribute("href"))
+      .toBe(`/workspace/${project.id}`);
     expect(screen.queryByText(/project-readonly/)).toBeNull();
+    await userEvent.setup().click(screen.getByText("备选句 · 1"));
+    expect(screen.getByText("风清月白一江秋")).toBeTruthy();
+    expect(screen.getByText("第 2 句 · 手写")).toBeTruthy();
   });
 
   it("renders a Chinese 404 page", async () => {

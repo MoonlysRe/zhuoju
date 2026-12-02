@@ -13,9 +13,11 @@ interface WorkspaceAiPanelProps {
   project: PoemProject;
   targetLineIndex: number;
   selection?: TextRange | undefined;
+  onTrial?: (request: AiAdoptionRequest) => void;
   onAdopt: (request: AiAdoptionRequest) => Promise<boolean>;
   fetchImpl?: typeof fetch;
   open?: boolean;
+  onUndoAdoption?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
   onOpenSettings?: (() => void) | undefined;
   onTargetLineChange?: ((lineIndex: number) => void) | undefined;
@@ -32,15 +34,18 @@ export function WorkspaceAiPanel({
   project,
   targetLineIndex,
   selection,
+  onTrial,
   onAdopt,
   fetchImpl = fetch,
   open = true,
   onClose,
+  onUndoAdoption,
   onOpenSettings,
   onTargetLineChange,
   onGlobalAnalysisSynced
 }: WorkspaceAiPanelProps) {
   const {
+    candidateRequest,
     candidates,
     drafts,
     critique,
@@ -86,7 +91,13 @@ export function WorkspaceAiPanel({
   return (
     <aside className="workspace-ai-panel" aria-label="AI 辅助" hidden={!open}>
       <div className="workspace-ai-heading">
-        <h2>材料与 AI</h2>
+        <div>
+          <h2>材料与 AI</h2>
+          <p className="ai-target-line" aria-live="polite">
+            当前处理：第 {targetLineIndex + 1} 句
+            {targetLine ? `“${targetLine.text || "空白句"}”` : ""}
+          </p>
+        </div>
         {onClose ? (
           <button
             aria-label="关闭 AI 助手"
@@ -98,8 +109,9 @@ export function WorkspaceAiPanel({
           </button>
         ) : null}
       </div>
-      <p>后台统一使用 DeepSeek，API Key 不进入浏览器。</p>
-      <p>所有 AI 动作只在点击后发送，失败不会改变诗稿。</p>
+      {onUndoAdoption && (
+        <button type="button" className="text-action" onClick={onUndoAdoption}>撤销本次采用</button>
+      )}
       {ignoredCandidateConstraints.length > 0 ? (
         <p className="ai-constraint-note">
           描述性要求仅用于构思，不逐字校验
@@ -146,10 +158,6 @@ export function WorkspaceAiPanel({
           )}
         </p>
       )}
-      <p className="ai-target-line" aria-live="polite">
-        当前处理：第 {targetLineIndex + 1} 句
-        {targetLine ? `“${targetLine.text || "空白句"}”` : ""}
-      </p>
       {targetLine?.text ? (
         <>
           <p className="ai-range-note">
@@ -235,7 +243,6 @@ export function WorkspaceAiPanel({
         <p role="alert">{error}</p>
       ) : null}
 
-      <LineSourceInspector project={project} lineIndex={targetLineIndex} />
       {displayedResult ? (
         <div className="ai-result-tabs" role="tablist" aria-label="AI 结果">
           {candidates.length > 0 ? (
@@ -273,11 +280,18 @@ export function WorkspaceAiPanel({
       {candidates.length > 0 ? (
         <div hidden={displayedResult !== "candidates"}>
           <CandidatePanel
+            project={project}
+            lineIndex={targetLineIndex}
+            range={candidateRange}
             request={validationRequest}
             candidates={rankedCandidates}
             sources={project.sourcesUsed}
             onRejectDirection={rejectDirection}
             onRestoreDirections={restoreDirections}
+            onTrial={onTrial ? candidate => {
+              const request = candidateRequest(candidate);
+              if (request) onTrial(request);
+            } : undefined}
             onAdopt={adoptCandidate}
           />
         </div>
@@ -289,7 +303,7 @@ export function WorkspaceAiPanel({
               正文或创作上下文已经变化，当前结果可能已过期；继续采用前请确认文本。
             </p>
           ) : null}
-          <DraftComparePanel variants={drafts} onAdoptLine={adoptDraft} />
+          <DraftComparePanel currentLines={project.lines.map((line) => line.text)} variants={drafts} onAdoptLine={adoptDraft} />
         </div>
       ) : null}
       {critique ? (
@@ -302,6 +316,7 @@ export function WorkspaceAiPanel({
           <CritiquePanel report={critique} />
         </div>
       ) : null}
+      <LineSourceInspector project={project} lineIndex={targetLineIndex} />
     </aside>
   );
 }

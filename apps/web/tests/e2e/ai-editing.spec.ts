@@ -29,7 +29,7 @@ test("keeps an adopted AI line editable when text is added or removed", async ({
   await createQijueProject(page);
   await openAiPanel(page);
   await page.getByRole("button", { name: "请求局部候选" }).click();
-  await page.getByRole("button", { name: "采用此候选" }).click();
+  await page.getByRole("button", { name: /采用到第 \d+ 句/ }).click();
 
   const line = page.getByLabel("第 1 句，七言");
   await expect(line).toHaveValue("风清月白一江秋");

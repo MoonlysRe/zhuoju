@@ -67,27 +67,69 @@
   font-family: var(--font-serif);
 }
 
-.provider-grid {
+.provider-settings-form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: var(--space-3);
 }
 
-.provider-grid label {
+.provider-settings-form label {
   display: grid;
   gap: var(--space-1);
   color: var(--color-ink-muted);
   font-size: 0.8rem;
 }
 
-.provider-grid input,
-.provider-grid select {
-  min-height: 2.5rem;
+.provider-settings-form input,
+.provider-settings-form select {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
-  background: #fffdf8;
+  background: var(--color-paper-raised);
+  color: var(--color-ink);
   font: inherit;
+}
+
+.provider-config-list,
+.provider-settings-form > button {
+  grid-column: 1 / -1;
+}
+
+.provider-config-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-1) 0;
+  padding: var(--space-3) 0;
+  border-block: 1px solid var(--color-line);
+  font-size: 0.82rem;
+}
+
+.provider-config-list > div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.provider-config-list dt {
+  color: var(--color-ink-muted);
+}
+
+.provider-config-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.provider-settings-form > button {
+  justify-self: start;
+}
+
+@media (max-width: 460px) {
+  .provider-settings-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .candidate-panel {
@@ -344,6 +386,35 @@
   }
 
   .workspace-context-slot .context-direction-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settings-page {
+  width: min(100%, 68rem);
+}
+
+.settings-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.settings-local {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.settings-panels > section,
+.settings-local > section {
+  min-width: 0;
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .settings-panels {
     grid-template-columns: minmax(0, 1fr);
   }
 }

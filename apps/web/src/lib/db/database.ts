@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 
-import type { PoemProject, ProjectSnapshot } from "@zhuoju/poetry-core";
+import type { LineAlternative, PoemProject, ProjectSnapshot } from "@zhuoju/poetry-core";
 
 import { configureDatabase } from "./migrations.js";
 
@@ -36,7 +36,8 @@ export interface StoredPackVersion {
 }
 
 export class ZhuojuDatabase extends Dexie {
-  projects!: Table<PoemProject, string>;
+  projects!: Table<PoemProject & { storageRevision?: string }, string>;
+  alternatives!: Table<LineAlternative & { projectId: string }, [string, string]>;
   snapshots!: Table<StoredProjectSnapshot, string>;
   trashedProjects!: Table<StoredTrashedProject, string>;
   packFiles!: Table<StoredPackFile, string>;
@@ -45,6 +46,7 @@ export class ZhuojuDatabase extends Dexie {
   constructor(name = "zhuoju") {
     super(name);
     configureDatabase(this);
+    this.alternatives = this.table("alternatives");
     this.projects = this.table("projects");
     this.snapshots = this.table("snapshots");
     this.trashedProjects = this.table("trashedProjects");

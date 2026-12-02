@@ -63,7 +63,7 @@ export function BackupPanel() {
         return;
       }
 
-      await repository.saveProject(project);
+      await repository.saveProject(project, null);
       await refresh();
       setState(`已导入“${project.title}”。`);
     } catch (error) {
@@ -90,7 +90,7 @@ export function BackupPanel() {
         pendingImport.project,
         new Date().toISOString()
       );
-      await repository.saveProject(copy);
+      await repository.saveProject(copy, null);
       setPendingImport(null);
       await refresh();
       setState(`已将“${copy.title}”另存为副本。`);
@@ -115,10 +115,10 @@ export function BackupPanel() {
           new Date().toISOString()
         );
         backup.title = `${current.title}（导入前备份）`;
-        await repository.saveProject(backup);
+        await repository.saveProject(backup, null);
       }
 
-      await repository.saveProject(pendingImport.project);
+      await repository.saveProject(pendingImport.project, current, true);
       const importedTitle = pendingImport.project.title;
       setPendingImport(null);
       await refresh();
@@ -127,6 +127,16 @@ export function BackupPanel() {
       setState("替换失败，导入项目没有覆盖现有草稿。");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function exportBackup(id: string): Promise<void> {
+    try {
+      const current = await repository.getProject(id);
+      if (!current) throw new Error("草稿已移除。");
+      download(toProjectJson(current), `${current.title || "琢句草稿"}.json`, "application/json;charset=utf-8");
+    } catch {
+      setState("读取最新草稿失败，请重试导出。");
     }
   }
 
@@ -185,13 +195,7 @@ export function BackupPanel() {
               </button>
               <button
                 className="text-action"
-                onClick={() =>
-                  download(
-                    toProjectJson(project),
-                    `${project.title || "琢句草稿"}.json`,
-                    "application/json;charset=utf-8"
-                  )
-                }
+                onClick={() => void exportBackup(project.id)}
                 type="button"
               >
                 导出 JSON

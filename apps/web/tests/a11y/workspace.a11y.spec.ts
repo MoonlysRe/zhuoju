@@ -33,62 +33,43 @@ test("workspace has no critical or serious accessibility violations", async ({
   await expectNoSeriousAccessibilityIssues(page);
 });
 
-test("workspace keeps the editor in view at 1440 and 1280 and stacks at 1100", async ({
-  page
-}) => {
+test("centers the poem and opens context beside it only when requested", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await createQijueProject(page);
-
-  const contextSlot = page.getByTestId("workspace-context-slot");
-  const editorSlot = page.getByTestId("workspace-editor-slot");
-  const disclosure = page.getByTestId("workspace-context-disclosure");
+  const context = page.getByTestId("workspace-context-slot");
+  const editor = page.getByTestId("workspace-editor-slot");
+  const toggle = page.getByRole("button", { name: "题意", exact: true });
   const firstLine = page.getByLabel("第 1 句，七言");
 
-  await expect(disclosure).not.toHaveAttribute("open", "");
+  await expect(context).toHaveCount(0);
   await expect(firstLine).toBeInViewport();
+  await expect(page.getByLabel("第 4 句，七言")).toBeInViewport();
+  const bounds = (await editor.boundingBox())!;
+  expect(Math.abs(bounds.x + bounds.width / 2 - 720)).toBeLessThan(20);
 
-  const wideContextBox = await contextSlot.boundingBox();
-  const wideEditorBox = await editorSlot.boundingBox();
-  expect(wideContextBox).not.toBeNull();
-  expect(wideEditorBox).not.toBeNull();
-  expect(wideContextBox!.x + wideContextBox!.width).toBeLessThanOrEqual(
-    wideEditorBox!.x
-  );
-  expect(Math.abs(wideContextBox!.y - wideEditorBox!.y)).toBeLessThan(2);
-
-  const summary = page.getByTestId("workspace-context-summary");
-  await summary.focus();
+  await toggle.focus();
   await page.keyboard.press("Enter");
-  await expect(disclosure).toHaveAttribute("open", "");
-  await expectNoSeriousAccessibilityIssues(page);
-  await page.keyboard.press("Enter");
-  await expect(disclosure).not.toHaveAttribute("open", "");
-
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(firstLine).toBeInViewport();
-  const laptopContextBox = await contextSlot.boundingBox();
-  const laptopEditorBox = await editorSlot.boundingBox();
-  expect(laptopContextBox).not.toBeNull();
-  expect(laptopEditorBox).not.toBeNull();
-  expect(laptopContextBox!.x + laptopContextBox!.width).toBeLessThanOrEqual(
-    laptopEditorBox!.x
-  );
-  expect(Math.abs(laptopContextBox!.y - laptopEditorBox!.y)).toBeLessThan(2);
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const side = (await context.boundingBox())!;
+    const draft = (await editor.boundingBox())!;
+    expect(draft.x + draft.width).toBeLessThanOrEqual(side.x);
+    expect(Math.abs(draft.y - side.y)).toBeLessThan(2);
+  }
   await expectNoSeriousAccessibilityIssues(page);
 
   await page.setViewportSize({ width: 1100, height: 768 });
-  const stackedContextBox = await contextSlot.boundingBox();
-  const stackedEditorBox = await editorSlot.boundingBox();
-  expect(stackedContextBox).not.toBeNull();
-  expect(stackedEditorBox).not.toBeNull();
-  expect(Math.abs(stackedContextBox!.x - stackedEditorBox!.x)).toBeLessThan(2);
-  expect(stackedContextBox!.y + stackedContextBox!.height).toBeLessThanOrEqual(
-    stackedEditorBox!.y
-  );
+  const side = (await context.boundingBox())!;
+  const draft = (await editor.boundingBox())!;
+  expect(Math.abs(draft.x - side.x)).toBeLessThan(2);
+  expect(draft.y + draft.height).toBeLessThanOrEqual(side.y);
+  await toggle.click();
+  await expect(context).toHaveCount(0);
   await expect(firstLine).toBeVisible();
 });
 
-test("supports desktop widths and becomes read-only below 960px", async ({ page }) => {
+test("keeps the same draft editable across desktop and phone widths", async ({ page }) => {
   const screenshotDirectory = path.resolve("artifacts", "visual");
   await mkdir(screenshotDirectory, { recursive: true });
 
@@ -113,16 +94,22 @@ test("supports desktop widths and becomes read-only below 960px", async ({ page 
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("heading", { name: "只读查看" })).toBeVisible();
-  const poemLines = page.getByRole("list", { name: "诗句正文" });
-  await expect(poemLines.getByText("秋色满江天欲暮", { exact: true })).toBeVisible();
-  await expect(poemLines.getByText("归雁声声入客怀", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("第 1 句，七言")).toHaveCount(0);
+  const firstLine = page.getByLabel("第 1 句，七言");
+  await expect(firstLine).toBeEditable();
+  await expect(firstLine).toHaveValue("秋色满江天欲暮");
+  await firstLine.fill("秋风满江天欲暮");
+  await expect(page.getByText("已保存到本地", { exact: true })).toBeVisible();
+  for (const width of [320, 959, 960]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(firstLine).toHaveValue("秋风满江天欲暮");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
     path: path.join(screenshotDirectory, "workspace-390x844.png")
   });
 
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.goto(workspaceUrl);
-  await expect(page.getByLabel("第 1 句，七言")).toBeEditable();
+  await expect(page).toHaveURL(workspaceUrl);
+  await expect(firstLine).toHaveValue("秋风满江天欲暮");
 });

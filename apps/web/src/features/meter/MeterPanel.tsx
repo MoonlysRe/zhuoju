@@ -10,6 +10,9 @@ import { CharacterInspector } from "./CharacterInspector.js";
 interface MeterPanelProps {
   report: ConstraintReport;
   selectedCharacter?: MeterCharacter | undefined;
+  selectedPosition?: { lineIndex: number; charIndex: number } | undefined;
+  onLocate?: (lineIndex: number, charIndex?: number) => void;
+  onTrial?: (lineIndex: number) => void;
   emptyDraft?: boolean;
 }
 
@@ -28,9 +31,14 @@ const stateLabels: Record<IssueState, string> = {
   uncertain: "需人工判断"
 };
 
+const rhymeBookLabels = { pingshui: "平水韵", xinyun: "中华新韵", tongyun: "中华通韵" } as const;
+
 export function MeterPanel({
   report,
   selectedCharacter,
+  selectedPosition,
+  onLocate,
+  onTrial,
   emptyDraft = false
 }: MeterPanelProps) {
   return (
@@ -50,7 +58,7 @@ export function MeterPanel({
       </div>
 
       <p className="meter-summary">
-        韵书：{report.rhymeBook}
+        韵书：{rhymeBookLabels[report.rhymeBook]}
         {report.inferredRhymeGroup ? ` · 推断韵部：${report.inferredRhymeGroup}` : ""}
       </p>
 
@@ -62,18 +70,29 @@ export function MeterPanel({
         <p className="meter-clear">当前规则未发现问题。</p>
       ) : (
         <ul className="meter-issues">
-          {report.issues.map((issue) => (
-            <li key={issue.id} className={`issue-state state-${issue.state}`}>
-              <strong>{categoryLabels[issue.category]}</strong>
-              <span>{issue.message}</span>
-              <small>{stateLabels[issue.state]}</small>
-            </li>
-          ))}
+          {report.issues.map((issue, index) => {
+            const { lineIndex, charIndex } = issue;
+            const position = lineIndex === undefined ? "" : `第 ${lineIndex + 1} 句` +
+              (charIndex === undefined ? "" : `第 ${charIndex + 1} 字`);
+            return (
+              <li key={`${issue.id}-${index}`} className={`issue-state state-${issue.state}`}>
+                <strong>{categoryLabels[issue.category]}</strong>
+                <span>{issue.message}</span>
+                <small>{stateLabels[issue.state]}</small>
+                {lineIndex !== undefined && onLocate && (
+                  <button type="button" className="text-action meter-locate"
+                    aria-label={`定位${position}${issue.char ? `“${issue.char}”` : ""} · ${categoryLabels[issue.category]}`}
+                    onClick={() => onLocate(lineIndex, charIndex)}>定位{position}</button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <p className="meter-note">格律提示只辅助判断，不会阻止保存或导出。</p>
-      <CharacterInspector character={selectedCharacter} issues={report.issues} />
+      <CharacterInspector character={selectedCharacter} issues={report.issues} position={selectedPosition}
+        rhymeBook={report.rhymeBook} inferredRhymeGroup={report.inferredRhymeGroup} onTrial={onTrial} />
     </section>
   );
 }

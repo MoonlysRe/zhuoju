@@ -13,7 +13,7 @@ const lines = [
 test("exports the current workspace project as text, JSON, and PNG", async ({
   page
 }) => {
-  await page.goto("/");
+  await page.goto("/compose");
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(lines.join("\n"));
   await page.getByRole("button", { name: "整理为创作简报" }).click();

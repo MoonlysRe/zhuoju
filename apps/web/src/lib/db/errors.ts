@@ -1,6 +1,7 @@
 export type ProjectRepositoryErrorCode =
   | "CORRUPT_PROJECT"
   | "INVALID_PROJECT"
+  | "SAVE_CONFLICT"
   | "DATABASE_UPGRADE_FAILED"
   | "DATABASE_OPERATION_FAILED";
 

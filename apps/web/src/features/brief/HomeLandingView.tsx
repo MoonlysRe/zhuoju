@@ -29,46 +29,72 @@ export function HomeLandingView({ composer }: HomeLandingViewProps) {
 
   return (
     <section className="page-stack composer" aria-labelledby="home-title">
-      <p className="eyebrow">中国古典诗词创作工作台</p>
-      <h1 id="home-title">琢句</h1>
-      <p className="lead">
-        写下一个念头、一处场景、一句诗，或整首草稿。下一步会先生成可编辑简报，不会直接替你写诗。
-      </p>
+      <div className="home-hero">
+        <div className="home-writing">
+          <h1 id="home-title">创作简报</h1>
+          <p className="lead">写下眼前的一幕，或贴入已有诗句。</p>
+          <label className="composer-input">
+            题意、笔记或已有草稿
+            <textarea
+              onChange={(event) => setRawInput(event.target.value)}
+              placeholder="例如：深秋傍晚，独自在江边等船。心中有些怅惘。"
+              rows={3}
+              value={rawInput}
+            />
+          </label>
+          <details className="composer-guidance">
+            <summary>给我一点提示</summary>
+            <p>你先看见了什么？试着写下一样东西，再写它在做什么。</p>
+          </details>
+          {rawInput.trim() && (
+            <fieldset className="input-use">
+              <legend>这段文字怎么用？</legend>
+              <label><input type="radio" name="input-use" checked={composer.directUse === "idea"}
+                onChange={() => composer.setInputUse("idea")} />作为题意</label>
+              <label><input type="radio" name="input-use" checked={composer.directUse === "verse"}
+                onChange={() => composer.setInputUse("verse")} />写入正文</label>
+              <p>{composer.directUse === "idea" ? "原话留作题意，正文从空白开始。" :
+                composer.verseFits ? `正文预览 · ${composer.directPlan.lines.join(" / ")}` :
+                "当前输入与所选诗体不匹配，请调整字数、句数或诗体。"}
+              </p>
+            </fieldset>
+          )}
+          <section className="direct-start" aria-label="直接写一首">
+            <label>
+              直接开始的诗体
+              <select
+                onChange={(event) => setDirectForm(event.target.value as Form)}
+                value={directForm}
+              >
+                <option value="wujue">五言绝句 · 四句，每句五字</option>
+                <option value="qijue">七言绝句 · 四句，每句七字</option>
+                <option value="wulv">五言律诗 · 八句，每句五字</option>
+                <option value="qilv">七言律诗 · 八句，每句七字</option>
+              </select>
+            </label>
+            <button
+              className="primary-action button-reset"
+              disabled={startingDirect}
+              onClick={() => void startDirectProject()}
+              type="button"
+            >
+              {startingDirect ? "正在新建…" : "直接开始写"}
+            </button>
+          </section>
 
-      <section className="direct-start" aria-labelledby="direct-start-title">
-        <div>
-          <p className="eyebrow">快速开始</p>
-          <h2 id="direct-start-title">直接写一首</h2>
-          <p>已经有第一句，或只想先占一个空白稿位时使用。</p>
+          {error ? (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <button className="text-action" onClick={prepareBrief} type="button">整理为创作简报</button>
         </div>
-        <label>
-          直接开始的诗体
-          <select
-            onChange={(event) => setDirectForm(event.target.value as Form)}
-            value={directForm}
-          >
-            <option value="wujue">五言绝句</option>
-            <option value="qijue">七言绝句</option>
-            <option value="wulv">五言律诗</option>
-            <option value="qilv">七言律诗</option>
-          </select>
-        </label>
-        <button
-          className="secondary-action button-reset"
-          disabled={startingDirect}
-          onClick={() => void startDirectProject()}
-          type="button"
-        >
-          {startingDirect ? "正在新建…" : "直接开始写"}
-        </button>
-      </section>
+      </div>
 
       <section className="recent-projects" aria-labelledby="recent-projects-title">
         <div className="recent-projects-heading">
-          <div>
-            <p className="eyebrow">本地草稿</p>
-            <h2 id="recent-projects-title">继续写作</h2>
-          </div>
+          <h2 id="recent-projects-title">继续写作</h2>
           <Link className="text-action" to="/drafts">
             查看全部
           </Link>
@@ -120,34 +146,6 @@ export function HomeLandingView({ composer }: HomeLandingViewProps) {
         />
       ) : null}
 
-      <label className="composer-input">
-        题意、笔记或已有草稿
-        <textarea
-          onChange={(event) => setRawInput(event.target.value)}
-          placeholder="例如：深秋傍晚，独自在江边等船。心中有些怅惘。"
-          rows={8}
-          value={rawInput}
-        />
-      </label>
-      <p className="composer-guidance">
-        只有一个词、一个意境、一段白话，或粘贴整首初稿时，从这里开始；系统会先判断它是种子、意图还是正文。
-      </p>
-
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="composer-actions">
-        <button
-          className="primary-action button-reset"
-          onClick={prepareBrief}
-          type="button"
-        >
-          整理为创作简报
-        </button>
-      </div>
     </section>
   );
 }

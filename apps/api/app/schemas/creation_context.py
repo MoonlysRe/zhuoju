@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.context_evolution import InterpretationPromptSnapshot
+
 CreationStage = Literal["seed", "intent", "skeleton", "partial", "full"]
 FormId = Literal["wujue", "qijue", "wulv", "qilv"]
 RhymeBookId = Literal["pingshui", "xinyun", "tongyun"]
@@ -117,3 +119,8 @@ class CreationContextSnapshot(BaseModel):
         default_factory=list,
         max_length=5,
     )
+    interpretations: list[InterpretationPromptSnapshot] = Field(
+        default_factory=list,
+        max_length=8,
+    )
+    omittedInterpretationCount: int = Field(default=0, ge=0)

@@ -4,6 +4,8 @@ interface ReadOnlyPoemProps {
   project: PoemProject;
 }
 
+const originLabels = { user: "手写", ai: "AI 候选", ai_edited: "AI 后改写", original: "换下的原句" };
+
 const formLabels: Record<Form, string> = {
   wujue: "五言绝句",
   qijue: "七言绝句",
@@ -42,6 +44,23 @@ export function ReadOnlyPoem({ project }: ReadOnlyPoemProps) {
       ) : (
         <p className="readonly-poem-empty">这份草稿还没有写入诗句。</p>
       )}
+      {project.alternatives?.length ? (
+        <details className="readonly-alternatives">
+          <summary>备选句 · {project.alternatives.length}</summary>
+          <ul>
+            {project.alternatives.map((item) => {
+              const index = project.lines.findIndex((line) => line.id === item.lineId);
+              const label = index < 0 ? `原第 ${item.lineIndex + 1} 句` : `第 ${index + 1} 句`;
+              return (
+                <li key={item.id}>
+                  <small>{label} · {originLabels[item.origin]}</small>
+                  <p>{item.text}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      ) : null}
     </article>
   );
 }

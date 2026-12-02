@@ -28,6 +28,33 @@ function createQijueProjectWithText(lines: string[]) {
   };
 }
 
+function createQilvProjectWithCoupletSkeleton() {
+  const project = createBlankProject({
+    id: "project-qilv",
+    form: "qilv",
+    now: "2026-11-17T00:00:00Z"
+  });
+  return {
+    ...project,
+    creationContext: {
+      schemaVersion: 1 as const,
+      stage: "skeleton" as const,
+      seed: "秋夜",
+      questions: [],
+      directions: [],
+      skeleton: ["首联", "颔联", "颈联", "尾联"].map((role, index) => ({
+        id: `skeleton-${index + 1}`,
+        role,
+        purpose: role,
+        selected: true
+      })),
+      references: [],
+      revision: 1,
+      updatedAt: "2026-11-17T00:00:00Z"
+    }
+  };
+}
+
 describe("PoemGrid", () => {
   it("renders four lines with seven visible character positions each", () => {
     const project = createQijueProject();
@@ -38,6 +65,20 @@ describe("PoemGrid", () => {
     for (const role of ["起", "承", "转", "合"]) {
       expect(screen.getByText(role)).toBeTruthy();
     }
+  });
+
+  it("labels both lines of each couplet in a seven-character regulated verse", () => {
+    const project = createQilvProjectWithCoupletSkeleton();
+    render(<PoemGrid project={project} onLinesChange={vi.fn()} />);
+
+    expect(screen.getByText("首联·出句")).toBeTruthy();
+    expect(screen.getByText("首联·对句")).toBeTruthy();
+    expect(screen.getByText("颔联·出句")).toBeTruthy();
+    expect(screen.getByText("颔联·对句")).toBeTruthy();
+    expect(screen.getByText("颈联·出句")).toBeTruthy();
+    expect(screen.getByText("颈联·对句")).toBeTruthy();
+    expect(screen.getByText("尾联·出句")).toBeTruthy();
+    expect(screen.getByText("尾联·对句")).toBeTruthy();
   });
 
   it("does not commit text during IME composition and resumes normal edits afterward", async () => {

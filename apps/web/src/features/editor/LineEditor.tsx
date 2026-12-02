@@ -13,7 +13,7 @@ import {
   type SyntheticEvent
 } from "react";
 
-import type { PoemLine, TextRange } from "@zhuoju/poetry-core";
+import type { MeterCharacter, MeterIssue, PoemLine, TextRange } from "@zhuoju/poetry-core";
 
 import {
   characterLength,
@@ -35,6 +35,9 @@ interface LineEditorProps {
     options: { extend: boolean }
   ) => void;
   onQuickLock: (index: number, range: TextRange) => void;
+  meterCharacters?: MeterCharacter[] | undefined;
+  meterIssues?: MeterIssue[] | undefined;
+  onWorkshop?: ((lineIndex: number) => void) | undefined;
   structureRole?: string | undefined;
   selection?: TextRange | undefined;
 }
@@ -52,6 +55,9 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
       onCharacterSelect,
       onQuickLock,
       structureRole,
+      onWorkshop,
+      meterCharacters,
+      meterIssues = [],
       selection
     },
     forwardedRef
@@ -273,6 +279,10 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
         <span className="line-number">
           <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
           {structureRole ? <small>{structureRole}</small> : null}
+          {onWorkshop && (
+            <button type="button" className="line-workshop-action" aria-label={`推敲第 ${index + 1} 句`}
+              onClick={() => onWorkshop(index)}>推敲</button>
+          )}
         </span>
         <div className="line-input-stack">
           <input
@@ -292,11 +302,14 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
           <div
             aria-label={`第 ${index + 1} 句字位选择；方向键切换，Shift 加方向键扩展，回车或空格锁定`}
             className="character-slots"
+            hidden={characters.length === 0}
             role="group"
             style={{ "--slot-count": charactersPerLine } as CSSProperties}
           >
             {Array.from({ length: charactersPerLine }, (_, slotIndex) => (
               <button
+                title={meterIssues.find(issue => issue.charIndex === slotIndex)?.message ??
+                  ({ ping: "平声", ze: "仄声", uncertain: "读音待确认", free: "平仄均可" }[meterCharacters?.[slotIndex]?.tone ?? "free"])}
                 aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space"
                 aria-label={
                   characters[slotIndex]
@@ -306,6 +319,7 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
                 aria-pressed={isSelected(slotIndex)}
                 className={[
                   "character-slot",
+                  meterIssues.some(issue => issue.charIndex === slotIndex) ? "has-meter-note" : "",
                   isSelected(slotIndex) ? "is-selected" : "",
                   isLocked(slotIndex) ? "is-locked" : ""
                 ]
@@ -343,6 +357,12 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
               </button>
             ))}
           </div>
+          {selection && characters.length === charactersPerLine && (
+            <details className="line-meter-detail">
+              <summary>{meterIssues.length ? `本句音律提示 · ${meterIssues.length}` : "本句暂无格律提示"}</summary>
+              {meterIssues.length > 0 && <ul>{meterIssues.map((issue, i) => <li key={i}>{issue.message}</li>)}</ul>}
+            </details>
+          )}
           {notice ? (
             <p className="line-notice" role="status">
               {notice}

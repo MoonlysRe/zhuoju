@@ -24,5 +24,6 @@ test("remains editable offline without browser credentials", async ({
     page.getByRole("button", { name: "请求局部候选" })
   ).toBeDisabled();
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue("秋色满江天欲晚");
+  await page.getByRole("button", { name: "格律详情" }).click();
   await expect(page.getByRole("heading", { name: "格律与韵书" })).toBeVisible();
 });

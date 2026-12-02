@@ -116,6 +116,46 @@ describe("creation context builder", () => {
     });
   });
 
+  it("keeps all initial AI questions and marks them as round one", () => {
+    const initial = createSeedContext("多个意象的复杂立意", NOW);
+    const questions = Array.from({ length: 4 }, (_, index) => ({
+      prompt: `第 ${index + 1} 个关键问题`,
+      options: [`方向 ${index + 1}A`, `方向 ${index + 1}B`],
+      whyItMatters: "它决定一个独立维度。"
+    }));
+    const routed = applyBriefRoutes(
+      initial,
+      [
+        {
+          kind: "safe",
+          title: "稳妥",
+          structure: "先景后情",
+          materialDirections: ["月色"],
+          risk: "常见"
+        },
+        {
+          kind: "novel",
+          title: "创新",
+          structure: "换视角",
+          materialDirections: ["灯火"],
+          risk: "转折"
+        },
+        {
+          kind: "contrarian",
+          title: "反向",
+          structure: "先立后破",
+          materialDirections: ["空席"],
+          risk: "解释"
+        }
+      ],
+      NOW,
+      questions
+    );
+
+    expect(routed.questions).toHaveLength(4);
+    expect(routed.questions.every((question) => question.round === 1)).toBe(true);
+  });
+
   it("preserves a user's answer and direction when AI arrives late", () => {
     const initial = createSeedContext("孤灯", NOW);
     const answered = answerQuestion(

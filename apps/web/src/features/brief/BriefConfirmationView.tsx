@@ -26,9 +26,16 @@ export function BriefConfirmationView({
     setIncludeDraftLines,
     briefAiLoading,
     briefAiNotice,
+    contextEvolutionLoading,
+    contextEvolutionError,
+    contextEvolutionNotice,
     chooseSkill,
     updateBrief,
-    refreshCreationContext,
+    submitInterpretation,
+    continueCreationQuestions,
+    refreshCreationDirections,
+    regenerateCreationSkeleton,
+    cancelContextEvolution,
     chooseForm,
     createProject,
     returnToEdit,
@@ -48,7 +55,7 @@ export function BriefConfirmationView({
 
   function handlePrimaryAction(): void {
     if (contextNeedsRefresh) {
-      void refreshCreationContext();
+      void refreshCreationDirections();
       return;
     }
     if (!form && suggestedForm) {
@@ -77,10 +84,18 @@ export function BriefConfirmationView({
       {creationContext ? (
         <CreationContextPanel
           context={creationContext}
+          contextEvolutionError={contextEvolutionError}
+          contextEvolutionLoading={contextEvolutionLoading}
+          contextEvolutionNotice={contextEvolutionNotice}
+          onCancelEvolution={cancelContextEvolution}
           onAnswerQuestion={answerCreationQuestion}
-          onReevaluate={() => void refreshCreationContext()}
+          onContinueQuestions={() => void continueCreationQuestions()}
+          onRefreshDirections={() => void refreshCreationDirections()}
+          onRegenerateSkeleton={() => void regenerateCreationSkeleton()}
+          onReevaluate={() => void refreshCreationDirections()}
           onSelectDirection={selectCreationDirection}
-          reevaluating={briefAiLoading}
+          onSubmitInterpretation={submitInterpretation}
+          reevaluating={contextEvolutionLoading}
         />
       ) : null}
 
@@ -149,7 +164,7 @@ export function BriefConfirmationView({
           {creating
             ? "正在创建本地草稿…"
             : contextNeedsRefresh
-              ? briefAiLoading
+              ? contextEvolutionLoading
                 ? "正在重新推演…"
                 : "先重新推演方向"
               : form

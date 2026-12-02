@@ -50,6 +50,9 @@ test("loads local poetry materials and keeps web evidence separate", async ({
     page.getByText("AI 联想不会被冒充为古籍原文", { exact: false })
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "检索本地材料" })).toBeVisible();
+  await page.getByLabel("关键词").fill("深夜搬走后舍不得旧居的雨声");
+  await page.getByRole("button", { name: "试搜“雨”", exact: true }).click();
+  await expect(page.getByLabel("关键词")).toHaveValue("雨");
   await page.getByLabel("关键词").fill("空山新雨后");
   await expect(page.getByRole("heading", { name: "山居秋暝" })).toBeVisible();
   await page.getByRole("button", { name: /^加入《.*》$/ }).click();
@@ -77,10 +80,9 @@ test("loads local poetry materials and keeps web evidence separate", async ({
   await page.goto(workspaceUrl);
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue("秋色满江天欲暮");
   const disclosure = page.getByTestId("workspace-context-disclosure");
-  await expect(disclosure).not.toHaveAttribute("open", "");
-  await expect(disclosure).toContainText(/· [1-9]\d* 条材料/);
+  await expect(disclosure).toHaveCount(0);
   await page.getByTestId("workspace-context-summary").click();
-  await expect(disclosure).toHaveAttribute("open", "");
+  await expect(disclosure).toBeVisible();
   await expect(page.getByText("空山新雨后", { exact: true })).toBeVisible();
   await expect(
     disclosure.getByRole("heading", { name: "本地古句" })
@@ -88,5 +90,12 @@ test("loads local poetry materials and keeps web evidence separate", async ({
   await expect(
     disclosure.getByRole("heading", { name: "AI 联想" })
   ).toBeVisible();
+  await page.getByRole("button", { name: /第 1 句：试个写法/ }).click();
+  const trial = page.getByRole("dialog", { name: "诗稿试读" });
+  await trial.getByText("本诗收藏的材料", { exact: true }).click();
+  await expect(trial.getByText("空山新雨后", { exact: true })).toBeVisible();
+  await expect(trial.getByRole("link", { name: "查看来源" }))
+    .toHaveAttribute("href", "https://example.org/shangju-qiuming");
+  await expect(page.getByLabel("第 1 句，七言")).toHaveValue("秋色满江天欲暮");
   expect(pageErrors).toEqual([]);
 });

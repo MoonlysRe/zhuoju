@@ -1,3 +1,4 @@
+import type { PoemProject, TextRange } from "@zhuoju/poetry-core";
 import { useState } from "react";
 
 import { CandidateCard } from "./CandidateCard.js";
@@ -9,9 +10,13 @@ import {
 } from "./candidateValidation.js";
 
 interface CandidatePanelProps {
+  project: PoemProject;
+  lineIndex: number;
+  range?: TextRange | null;
   request: CandidateValidationRequest;
   candidates: CandidateItem[];
   sources?: Array<{ id: string; sourceName: string }> | undefined;
+  onTrial?: ((candidate: CandidateItem) => void) | undefined;
   onAdopt: (candidate: CandidateItem) => Promise<boolean>;
   onRejectDirection?: ((candidate: CandidateItem) => void) | undefined;
   onRestoreDirections?: (() => void) | undefined;
@@ -24,9 +29,11 @@ const routeLabels: Record<CandidateRoute, string> = {
 };
 
 export function CandidatePanel({
+  project, lineIndex, range = null,
   request,
   candidates,
   sources = [],
+  onTrial,
   onAdopt,
   onRejectDirection,
   onRestoreDirections
@@ -74,8 +81,8 @@ export function CandidatePanel({
 
   return (
     <section className="candidate-panel" aria-labelledby="candidate-panel-title">
-      <h2 id="candidate-panel-title">局部候选</h2>
-      <p>采用前必须由你点击；锁定、字数、禁用词和必含词已在本地重新检查。</p>
+      <h2 id="candidate-panel-title">第 {lineIndex + 1} 句候选</h2>
+      {onTrial && <small>试读过的句子会留在本句备选中。</small>}
       {nearCount > 0 ? (
         <button
           className="text-action"
@@ -107,7 +114,11 @@ export function CandidatePanel({
           <CandidateCard
             key={`${candidate.route}-${candidate.text}`}
             candidate={candidate}
+            project={project}
+            lineIndex={lineIndex}
+            range={range}
             sources={sources}
+            onTrial={onTrial}
             onAdopt={onAdopt}
             onRejectDirection={
               onRejectDirection ? rejectDirection : undefined

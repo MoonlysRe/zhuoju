@@ -1,4 +1,5 @@
-const SHELL_CACHE = "zhuoju-shell-v3";
+const SHELL_CACHE = "zhuoju-shell-v7";
+const PREVIOUS_SHELL_CACHE = "zhuoju-shell-v6";
 const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 function uniqueShellAssets(values) {
@@ -64,12 +65,14 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith("zhuoju-shell-") && key !== SHELL_CACHE)
+            // Open tabs can still reference the preceding build's lazy chunks.
+            .filter((key) => key.startsWith("zhuoju-shell-") &&
+              key !== SHELL_CACHE && key !== PREVIOUS_SHELL_CACHE)
             .map((key) => caches.delete(key))
         )
       )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -93,25 +96,26 @@ self.addEventListener("fetch", (event) => {
           caches.open(SHELL_CACHE).then((cache) => cache.put("/", copy));
           return response;
         })
-        .catch(
-          async () =>
-            (await caches.match("/", { ignoreVary: true })) ?? Response.error()
-        )
+        .catch(async () => {
+          const current = await caches.open(SHELL_CACHE);
+          return await current.match("/", { ignoreVary: true }) ?? Response.error();
+        })
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request, { ignoreVary: true }).then(
-      (cached) =>
-        cached ??
-        fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-    )
+    caches.open(SHELL_CACHE).then(async (cache) => {
+      const current = await cache.match(request, { ignoreVary: true });
+      if (current) return current;
+      const previous = await caches.match(request, {
+        cacheName: PREVIOUS_SHELL_CACHE,
+        ignoreVary: true
+      });
+      if (previous) return previous;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    })
   );
 });

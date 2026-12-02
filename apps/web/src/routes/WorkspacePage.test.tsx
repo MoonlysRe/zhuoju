@@ -237,6 +237,148 @@ function LocationProbe() {
 }
 
 describe("WorkspacePage character locking", () => {
+  it("saves an interpretation without calling AI when no target is selected", async () => {
+    const project = createProjectWithContext();
+    const repository = createRepository(project);
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route path="/workspace/:id" element={<WorkspacePage />} />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    fireEvent.click(await screen.findByTestId("workspace-context-summary"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "补充理解并更新" })
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText(/后来觉得等待的不是某个人/),
+      { target: { value: "等待的是时间本身。" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "仅保存理解" }));
+
+    await waitFor(() => expect(repository.saveProject).toHaveBeenCalled());
+    const saved = repository.saveProject.mock.calls.at(-1)?.[0] as PoemProject;
+    expect(saved.creationContext?.interpretations?.at(-1)).toMatchObject({
+      text: "等待的是时间本身。",
+      status: "saved",
+      appliedTargets: []
+    });
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).endsWith("/context/evolve")
+      )
+    ).toBe(false);
+  });
+
+  it("applies a selected multi-target context update while preserving the direction", async () => {
+    const project = createProjectWithContext();
+    const repository = createRepository(project);
+    const selectedDirection = project.creationContext?.directions.find(
+      (direction) => direction.status === "selected"
+    );
+    let evolveBody: Record<string, unknown> | null = null;
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      if (!String(input).endsWith("/context/evolve")) {
+        return Response.json({ data: { matches: [] } });
+      }
+      evolveBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({
+        data: {
+          requestId: evolveBody.requestId,
+          revision: Number(evolveBody.contextRevision) + 1,
+          appliedTargets: ["directions", "questions"],
+          directions: [
+            {
+              kind: "safe",
+              title: "灯在旧城",
+              structure: "起灯，承旧城，转人事，合余温",
+              materialDirections: ["旧街"],
+              risk: "避免泛写。"
+            },
+            {
+              kind: "novel",
+              title: "灯照空席",
+              structure: "以物观人",
+              materialDirections: ["空席"],
+              risk: "避免刻意。"
+            },
+            {
+              kind: "contrarian",
+              title: "熄灯出门",
+              structure: "先守后放",
+              materialDirections: ["门扉"],
+              risk: "收束要克制。"
+            }
+          ],
+          questions: [
+            {
+              prompt: "时间过去以后，留灯还有必要吗？",
+              options: ["保留", "熄灭"],
+              whyItMatters: "决定结尾的动作。"
+            }
+          ]
+        }
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route path="/workspace/:id" element={<WorkspacePage />} />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    fireEvent.click(await screen.findByTestId("workspace-context-summary"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "补充理解并更新" })
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText(/后来觉得等待的不是某个人/),
+      { target: { value: "末句要落回动作。" } }
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: /方向路线/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /递进问题/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "保存并更新所选内容" })
+    );
+
+    await waitFor(() => {
+      expect(evolveBody).toMatchObject({
+        targets: ["directions", "questions"],
+        questionMode: "deepen",
+        note: "末句要落回动作。"
+      });
+    });
+    await waitFor(() => {
+      const savedCalls = repository.saveProject.mock.calls.map(
+        ([saved]) => saved as PoemProject
+      );
+      const applied = savedCalls.find((saved) =>
+        saved.creationContext?.questions.some(
+          (question) => question.round === 2
+        )
+      );
+      expect(applied).toBeTruthy();
+      expect(
+        applied?.creationContext?.directions.find(
+          (direction) => direction.status === "selected"
+        )?.id
+      ).toBe(selectedDirection?.id);
+      expect(applied?.creationContext?.skeleton).toEqual(
+        project.creationContext?.skeleton
+      );
+    });
+  });
+
   it("opens allusion search on the allusions tab with the current seed", async () => {
     const project = createProjectWithContext();
     const repository = createRepository(project);
@@ -259,10 +401,7 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    const disclosure = await screen.findByTestId(
-      "workspace-context-disclosure"
-    );
-    fireEvent.click(disclosure.querySelector("summary")!);
+    fireEvent.click(await screen.findByTestId("workspace-context-summary"));
     fireEvent.click(
       await screen.findByRole("button", { name: "查看更多典故" })
     );
@@ -272,7 +411,7 @@ describe("WorkspacePage character locking", () => {
     ).toBe("/library?tab=allusions&q=%E7%81%AF");
   });
 
-  it("keeps the collapsed context and brief in the sidebar before the editor", async () => {
+  it("opens context beside the editor on demand", async () => {
     const project = createProjectWithContext();
     const repository = createRepository(project);
     render(
@@ -285,36 +424,18 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    const contextHeading = await screen.findByRole("heading", {
-      name: "创作上下文"
-    });
+    const toggle = await screen.findByRole("button", { name: /^题意$/ });
+    const firstLine = await screen.findByLabelText("第 1 句，七言");
+    expect(screen.queryByTestId("workspace-context-slot")).toBeNull();
+    fireEvent.click(toggle);
+
     const contextSlot = screen.getByTestId("workspace-context-slot");
     const editorSlot = screen.getByTestId("workspace-editor-slot");
-    const disclosure = screen.getByTestId("workspace-context-disclosure");
-    const contextScroll = screen.getByTestId("workspace-context-scroll");
-    const briefPanel = screen.getByRole("complementary", {
-      name: "创作简报"
-    });
-
-    expect(contextSlot.contains(contextHeading)).toBe(true);
-    expect(contextSlot.contains(contextScroll)).toBe(true);
-    expect(disclosure.contains(contextScroll)).toBe(true);
-    expect(contextSlot.contains(disclosure)).toBe(true);
-    expect(contextSlot.contains(briefPanel)).toBe(true);
-    expect(editorSlot.contains(screen.getByLabelText("第 1 句，七言"))).toBe(
-      true
-    );
-    expect(
-      Boolean(
-        contextSlot.compareDocumentPosition(editorSlot) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      )
-    ).toBe(true);
-    expect((disclosure as HTMLDetailsElement).open).toBe(false);
-    expect(disclosure.querySelector("summary")?.textContent).toContain(
-      `· ${project.creationContext!.references.length} 条材料`
-    );
-    expect(screen.getByText("当前阶段 · 全篇")).toBeTruthy();
+    expect(contextSlot.contains(screen.getByLabelText("主题"))).toBe(true);
+    expect(editorSlot.contains(firstLine)).toBe(true);
+    expect(screen.getByLabelText("第 1 句，七言")).toBe(firstLine);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(contextSlot.querySelector(".context-stage")?.textContent).toBe("全篇");
     expect(screen.getAllByText("灯在，人未归").length).toBeGreaterThan(0);
     for (const role of ["起", "承", "转", "合"]) {
       expect(screen.getAllByText(role).length).toBeGreaterThan(0);
@@ -361,9 +482,11 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "典故推荐" })
-    ).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^题意$/ }));
+    const recommendations = await screen.findByText("典故推荐", { exact: true });
+    expect(recommendations.closest("details")?.open).toBe(false);
+    fireEvent.click(recommendations);
+    expect(recommendations.closest("details")?.open).toBe(true);
     expect(screen.getByText("孤灯夜坐")).toBeTruthy();
 
     fireEvent.click(
@@ -404,6 +527,9 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: /^题意$/ }));
+    fireEvent.click(screen.getByText("方向问题", { exact: true }));
+    fireEvent.click(screen.getByText("已选方向", { exact: true }));
     const answerButton = await screen.findByRole("radio", {
       name: "等待与未归"
     });
@@ -464,9 +590,8 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    expect(
-      await screen.findByText(/旧项目没有正式创作上下文/)
-    ).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^题意$/ }));
+    expect(await screen.findByText(/旧项目没有正式创作上下文/)).toBeTruthy();
   });
 
   it("labels a direct-start context without calling it a legacy project", async () => {
@@ -489,9 +614,10 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "从第一句开始" })
-    ).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^题意$/ }));
+    expect(screen.getByRole("heading", { name: "创作线索" })).toBeTruthy();
+    expect(screen.queryByText("原始输入")).toBeNull();
+    expect(screen.getByTestId("workspace-context-scroll").querySelector("blockquote")).toBeNull();
     expect(
       screen.queryByText(/旧项目没有正式创作上下文/)
     ).toBeNull();
@@ -513,6 +639,7 @@ describe("WorkspacePage character locking", () => {
     await screen.findByRole("heading", { name: "创作工作台" });
     expect(screen.queryByRole("heading", { name: "材料与 AI" })).toBeNull();
 
+    fireEvent.click(await screen.findByText("工具", { exact: true }));
     fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
     expect(
       await screen.findByRole("heading", { name: "材料与 AI" })
@@ -565,6 +692,7 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
+    fireEvent.click(await screen.findByText("工具", { exact: true }));
     fireEvent.click(await screen.findByRole("button", { name: "AI 助手" }));
     await screen.findByText("DeepSeek 已配置");
     fireEvent.click(screen.getByRole("button", { name: "生成三份初稿" }));
@@ -631,6 +759,7 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
+    fireEvent.click(await screen.findByText("工具", { exact: true }));
     fireEvent.click(await screen.findByRole("button", { name: "AI 助手" }));
     await screen.findByText("DeepSeek 已配置");
     fireEvent.click(screen.getByRole("button", { name: "生成三份初稿" }));
@@ -698,6 +827,7 @@ describe("WorkspacePage character locking", () => {
       screen.getByRole("button", { name: "第 1 句第 4 字“绿”" }),
       { key: "ArrowRight", shiftKey: true }
     );
+    fireEvent.click(await screen.findByText("工具", { exact: true }));
     fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
     await screen.findByText("DeepSeek 已配置");
     fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
@@ -750,6 +880,7 @@ describe("WorkspacePage character locking", () => {
     fireEvent.click(
       await screen.findByLabelText(/第 1 句第 7 字“语”/)
     );
+    fireEvent.click(await screen.findByText("工具", { exact: true }));
     fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
     await screen.findByText("DeepSeek 已配置");
 
@@ -781,12 +912,14 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    const disclosure = await screen.findByTestId("brief-disclosure");
-    expect((disclosure as HTMLDetailsElement).open).toBe(false);
+    const toggle = await screen.findByTestId("workspace-context-summary");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("workspace-context-disclosure")).toBeNull();
     expect(screen.queryByText(/项目 ID/)).toBeNull();
 
-    fireEvent.click(screen.getByText("创作简报"));
-    expect((disclosure as HTMLDetailsElement).open).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("workspace-context-disclosure")).toBeTruthy();
   });
 
   it("persists a brief change with exactly one creation-context revision bump", async () => {
@@ -805,7 +938,7 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    fireEvent.click(await screen.findByText("创作简报"));
+    fireEvent.click(await screen.findByTestId("workspace-context-summary"));
     fireEvent.change(screen.getByLabelText("主题"), {
       target: { value: "旧灯照归人" }
     });
@@ -817,7 +950,8 @@ describe("WorkspacePage character locking", () => {
           creationContext: expect.objectContaining({
             revision: project.creationContext!.revision + 1
           })
-        })
+        }),
+        expect.objectContaining({ id: project.id })
       )
     );
     expect(repository.saveProject).toHaveBeenCalledTimes(1);
@@ -839,7 +973,7 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    fireEvent.click(await screen.findByText("创作简报"));
+    fireEvent.click(await screen.findByTestId("workspace-context-summary"));
     const themeInput = screen.getByLabelText("主题");
     fireEvent.change(themeInput, {
       target: { value: "旧灯照归人" }
@@ -882,7 +1016,8 @@ describe("WorkspacePage character locking", () => {
     ).toBeTruthy();
     await waitFor(() =>
       expect(repository.saveProject).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "秋江晚望" })
+        expect.objectContaining({ title: "秋江晚望" }),
+        expect.objectContaining({ id: project.id })
       )
     );
   });
@@ -981,10 +1116,14 @@ describe("WorkspacePage character locking", () => {
             stage: "full",
             revision: project.creationContext!.revision + 1
           })
-        })
+        }),
+        expect.objectContaining({ id: project.id })
       )
     );
-    expect(screen.getAllByText("当前阶段 · 全篇").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId("workspace-context-summary"));
+    expect(
+      screen.getByTestId("workspace-context-scroll").querySelector(".context-stage")?.textContent
+    ).toBe("全篇");
   });
 
   it("supports standard undo and redo keyboard shortcuts", async () => {
@@ -1311,7 +1450,8 @@ describe("WorkspacePage character locking", () => {
           lines: expect.arrayContaining([
             expect.objectContaining({ text: "" })
           ])
-        })
+        }),
+        expect.objectContaining({ id: project.id })
       )
     );
   });

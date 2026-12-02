@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("carries a single starting line into the chosen poem form", async ({ page }) => {
   const firstLine = "秋色满江天欲暮";
 
-  await page.goto("/");
+  await page.goto("/compose");
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(firstLine);
   await page.getByRole("button", { name: "整理为创作简报" }).click();

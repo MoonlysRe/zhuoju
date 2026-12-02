@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import {
   checkPoem,
@@ -14,8 +14,13 @@ import {
 
 import { WorkspaceAiPanel } from "../features/ai/WorkspaceAiPanel";
 import { BriefEditor } from "../features/brief/BriefEditor";
+import { originalBriefInputs } from "../features/brief/creationContext";
+import { TrialDesk, type TrialHandle } from "../features/editor/TrialDesk.js";
+import { StartingPrompt } from "../features/editor/StartingPrompt";
+import { DraftPaste } from "../features/editor/DraftPaste";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { FormChangeDialog } from "../features/editor/FormChangeDialog";
+import { SaveConflictPanel } from "../features/editor/SaveConflictPanel";
 import { PoemGrid } from "../features/editor/PoemGrid";
 import { PoemSimilarityReport } from "../features/editor/PoemSimilarityReport";
 import { ProjectTitleEditor } from "../features/editor/ProjectTitleEditor";
@@ -44,13 +49,6 @@ import { WorkspaceContextSidebar } from "./WorkspaceContextSidebar";
 import { useWorkspaceOperations } from "./useWorkspaceOperations";
 import { useWorkspaceProject } from "./useWorkspaceProject";
 
-const workspaceFormLabels: Record<Form, string> = {
-  wujue: "五言绝句",
-  qijue: "七言绝句",
-  wulv: "五言律诗",
-  qilv: "七言律诗"
-};
-
 const workspaceFormTargetLabels: Record<Form, string> = {
   wujue: "五绝",
   qijue: "七绝",
@@ -63,11 +61,14 @@ interface WorkspacePageProps {
   allusionLoader?: () => Promise<LoadedAllusionPack>;
 }
 
-export function WorkspacePage({
-  similarityFetchImpl,
-  allusionLoader
-}: WorkspacePageProps = {}) {
+export function WorkspacePage(props: WorkspacePageProps = {}) {
   const { id = "" } = useParams();
+  return <WorkspaceEditor key={id} id={id} {...props} />;
+}
+
+function WorkspaceEditor({
+  id, similarityFetchImpl, allusionLoader
+}: WorkspacePageProps & { id: string }) {
   const navigate = useNavigate();
   const repository = useProjectRepository();
   const {
@@ -93,8 +94,38 @@ export function WorkspacePage({
     lineIndex: number;
     selection: TextRange;
   } | null>(null);
+  const trial = useRef<TrialHandle>(null);
+  const [trialCounts, setTrialCounts] = useState<Record<string, number>>({});
+  const location = useLocation();
+  const firstFocus = useRef(false);
+  function focusPoemLine(index: number, charIndex?: number) {
+    const input = document.querySelectorAll<HTMLInputElement>(".poem-grid .line-input")[index];
+    const character = charIndex === undefined ? undefined
+      : input?.closest(".poem-line-group")?.querySelectorAll<HTMLButtonElement>(".character-slot")[charIndex];
+    (character && !character.disabled ? character : input)?.focus();
+  }
+  useEffect(() => {
+    if (location.state?.focusFirstEmpty && project?.lines.length && !firstFocus.current) {
+      firstFocus.current = true;
+      focusPoemLine(Math.max(0, project.lines.findIndex(line => !line.text)));
+    }
+  }, [project, location.state]);
   const [aiOpen, setAiOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [meterOpen, setMeterOpen] = useState(false);
+  function openTrial(index: number): void {
+    setContextOpen(false);
+    setMeterOpen(false);
+    setAiOpen(false);
+    trial.current?.open(index);
+  }
+  const contextToggle = useRef<HTMLButtonElement>(null);
+  const contextPanel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if ((contextOpen || meterOpen) && window.innerWidth < 1180) {
+      contextPanel.current?.focus();
+    }
+  }, [contextOpen, meterOpen]);
   const [allusionCatalog, setAllusionCatalog] = useState<
     AllusionCatalogRecord[]
   >([]);
@@ -147,7 +178,17 @@ export function WorkspacePage({
   const {
     updateBrief,
     answerContextQuestion,
+    askOpeningQuestions,
+    saveOpeningThought,
     selectContextDirection,
+    submitContextInterpretation,
+    continueContextQuestions,
+    refreshContextDirections,
+    regenerateContextSkeleton,
+    cancelContextEvolution,
+    contextEvolutionLoading,
+    contextEvolutionError,
+    contextEvolutionNotice,
     saveBrief,
     updateTitle,
     updateLines,
@@ -170,6 +211,15 @@ export function WorkspacePage({
     reportSaveError,
     setChangePreview
   });
+
+  function openAi(lineIndex?: number): void {
+    if (lineIndex !== undefined) {
+      setLineSelection({ lineIndex, selection: { start: 0, end: 0 } });
+    }
+    setContextOpen(false);
+    setMeterOpen(false);
+    setAiOpen(true);
+  }
 
   useEffect(() => {
     let active = true;
@@ -336,20 +386,34 @@ export function WorkspacePage({
       className={`page-stack workspace-page${project ? " workspace-page--loaded" : ""}`}
       aria-labelledby="workspace-title"
     >
-      <p className="eyebrow">桌面创作工作台</p>
-      <h1 id="workspace-title">创作工作台</h1>
+      {!project && <h1 id="workspace-title">创作工作台</h1>}
       {project ? (
         <>
-          <ProjectTitleEditor onSave={updateTitle} title={project.title} />
-          <WorkspaceStatusBar
-            canRedo={canRedo}
-            canUndo={canUndo}
-            hasSnapshot={project.snapshots.length > 0}
-            onRedo={performRedo}
-            onRestoreSnapshot={restoreSnapshot}
-            onUndo={performUndo}
-            saveState={saveState}
-          />
+          <TrialDesk ref={trial} project={project} repository={repository} counts={setTrialCounts}
+            onRequestAi={openAi}
+            focus={focusPoemLine} adopt={async next => {
+              await queueProjectSave(next, "备选已采用。", true);
+              commitProject(next);
+            }} />
+          <header className="workbench-header">
+            <div className="workbench-identity">
+              <h1 id="workspace-title">创作工作台</h1>
+              <ProjectTitleEditor onSave={updateTitle} title={project.title} />
+            </div>
+            <WorkspaceStatusBar
+              canRedo={canRedo}
+              canUndo={canUndo}
+              hasSnapshot={project.snapshots.length > 0}
+              onRedo={performRedo}
+              onRestoreSnapshot={restoreSnapshot}
+              onUndo={performUndo}
+              saveState={saveState}
+            />
+          </header>
+          {saveState.kind === "conflict" && (
+            <SaveConflictPanel project={project} repository={repository}
+              onOpenCopy={(copyId) => navigate(`/workspace/${copyId}`)} />
+          )}
         </>
       ) : null}
 
@@ -361,11 +425,22 @@ export function WorkspacePage({
 
       {project ? (
         <>
+          <div className={aiOpen ? "writing-desk with-assistant" : "writing-desk"}>
           <WorkspaceLayout
-            contextPanel={
-              <>
+            contextRef={contextPanel}
+            contextPanel={meterOpen && meterReport ? (
+              <MeterPanel emptyDraft={emptyDraft} report={meterReport}
+                selectedPosition={selectedCharacter ?? undefined} onLocate={focusPoemLine} onTrial={openTrial}
+                selectedCharacter={selectedCharacter
+                  ? meterReport.characters[selectedCharacter.lineIndex]?.[selectedCharacter.charIndex]
+                  : undefined} />
+            ) : contextOpen ? (
                 <WorkspaceContextSidebar
                   allusionRecommendations={analogyRecommendations}
+                  contextEvolutionError={contextEvolutionError}
+                  contextEvolutionLoading={contextEvolutionLoading}
+                  contextEvolutionNotice={contextEvolutionNotice}
+                  onCancelEvolution={cancelContextEvolution}
                   onFindMoreAllusions={() =>
                     navigate(
                       buildLibraryPath("allusions", allusionSearchQuery)
@@ -374,57 +449,83 @@ export function WorkspacePage({
                   onPinAllusion={pinAllusionRecommendation}
                   onRejectAllusion={rejectAllusionRecommendation}
                   onAnswerQuestion={answerContextQuestion}
-                  onOpenChange={setContextOpen}
-                  onOpenAi={() => setAiOpen(true)}
+                  onContinueQuestions={() => void continueContextQuestions()}
+                  onClose={() => {
+                    setContextOpen(false);
+                    contextToggle.current?.focus();
+                  }}
+                  onOpenAi={() => openAi()}
+                  onRefreshDirections={() => void refreshContextDirections()}
+                  onRegenerateSkeleton={() => void regenerateContextSkeleton()}
                   onSelectDirection={selectContextDirection}
-                  open={contextOpen}
+                  onSubmitInterpretation={submitContextInterpretation}
                   project={project}
-                />
-                <aside className="brief-panel" aria-label="创作简报">
-                  <details
-                    className="brief-disclosure"
-                    data-testid="brief-disclosure"
-                  >
-                    <summary className="brief-summary">
-                      <strong>创作简报</strong>
-                      <small>
-                        {project.form
-                          ? workspaceFormLabels[project.form.type]
-                          : "无诗体草稿"}
-                        {" · "}
-                        {project.brief.theme?.trim() || "尚未填写主题"}
-                      </small>
-                    </summary>
-                    <div className="brief-panel-content">
-                      <BriefEditor
-                        brief={project.brief}
-                        form={project.form?.type ?? null}
-                        onChange={updateBrief}
-                      />
-                      <div className="composer-actions">
-                        <button
-                          className="secondary-action button-reset"
-                          onClick={() => void saveBrief()}
-                          type="button"
-                        >
-                          保存简报
-                        </button>
-                      </div>
-                    </div>
-                  </details>
-                </aside>
-              </>
-            }
+                >
+                  <BriefEditor compact brief={project.brief} form={project.form?.type ?? null} onChange={updateBrief}
+                    originalInputs={originalBriefInputs(project.brief, project.creationContext)} />
+                  <button className="workspace-context-save secondary-action button-reset" type="button" onClick={() => void saveBrief()}>
+                    保存题意
+                  </button>
+                </WorkspaceContextSidebar>
+            ) : null}
           >
             <div className="editor-column">
+              <div className="writing-actions">
+                <button type="button" className="secondary-action button-reset" onClick={() => trial.current?.read()}>回读全诗</button>
+                <button type="button" className="secondary-action button-reset" onClick={() => trial.current?.all()}>全部备选</button>
+                <button type="button" className="secondary-action button-reset" ref={contextToggle}
+                  data-testid="workspace-context-summary" aria-expanded={contextOpen}
+                  aria-controls={contextOpen ? "workspace-side-panel" : undefined}
+                  onClick={() => {
+                    setMeterOpen(false);
+                    setAiOpen(false);
+                    setContextOpen(!contextOpen);
+                  }}>题意</button>
+                <button type="button" className="secondary-action button-reset" aria-expanded={meterOpen}
+                  aria-controls={meterOpen ? "workspace-side-panel" : undefined}
+                  onClick={() => {
+                    setContextOpen(false);
+                    setAiOpen(false);
+                    setMeterOpen(!meterOpen);
+                  }}>格律详情</button>
+                <details className="writing-more">
+                  <summary>工具</summary>
+                  <div>
+                    <button type="button" className="secondary-action button-reset" onClick={() => openAi()}>AI 助手</button>
+                    <Link className="text-action" to="/compose">用简报另起一稿</Link>
+                  </div>
+                </details>
+              </div>
+              {project.creationContext && <StartingPrompt
+                context={project.creationContext}
+                empty={emptyDraft}
+                hidden={contextOpen || meterOpen || aiOpen}
+                loading={contextEvolutionLoading}
+                error={contextEvolutionError}
+                onAnswer={answerContextQuestion}
+                onSaveThought={saveOpeningThought}
+                onAsk={askOpeningQuestions}
+                onCancel={cancelContextEvolution}
+                onWrite={() => focusPoemLine(0)}
+              />}
+              {project.form && (
+                <PoemGrid
+                  meterReport={meterReport ?? undefined}
+                  alternativesByLine={trialCounts}
+                  onTrial={openTrial}
+                  project={project}
+                  currentSelection={lineSelection}
+                  onSelectionChange={(lineIndex, selection) =>
+                    setLineSelection({ lineIndex, selection })
+                  }
+                  onLinesChange={updateLines}
+                  onLockChanges={updateLocks}
+                />
+              )}
+              <section className="workbench-options" aria-labelledby="workbench-options-title">
+              <h2 id="workbench-options-title">诗体与资料</h2>
+              {project.form && <DraftPaste project={project} onImport={updateLines} />}
               <div className="transform-toolbar">
-                <button
-                  className="secondary-action button-reset"
-                  onClick={() => setAiOpen(true)}
-                  type="button"
-                >
-                  AI 助手
-                </button>
                 <label>
                   目标诗体
                   <select
@@ -511,17 +612,9 @@ export function WorkspacePage({
               {similarity.state.message ? (
                 <p role="status">{similarity.state.message}</p>
               ) : null}
+              </section>
 
-              {project.form ? (
-                <PoemGrid
-                  project={project}
-                  onSelectionChange={(lineIndex, selection) =>
-                    setLineSelection({ lineIndex, selection })
-                  }
-                  onLinesChange={updateLines}
-                  onLockChanges={updateLocks}
-                />
-              ) : (
+              {!project.form && (
                 <div className="editor-placeholder" aria-label="诗句编辑区">
                   <h2>尚未选择诗体</h2>
                   <p>
@@ -606,6 +699,8 @@ export function WorkspacePage({
             project={project}
             targetLineIndex={selectedCharacter?.lineIndex ?? 0}
             selection={lineSelection?.selection}
+            onUndoAdoption={canUndo && saveState.kind === "saved" && saveState.adoption ? performUndo : undefined}
+            onTrial={request => trial.current?.open(request.lineIndex, request)}
             onAdopt={adoptAi}
             onGlobalAnalysisSynced={syncGlobalAnalysis}
             onTargetLineChange={(lineIndex) =>
@@ -614,7 +709,10 @@ export function WorkspacePage({
                 selection: { start: 0, end: 0 }
               })
             }
-            onClose={() => setAiOpen(false)}
+            onClose={() => {
+              setAiOpen(false);
+              focusPoemLine(selectedCharacter?.lineIndex ?? 0);
+            }}
             onOpenSettings={() =>
               navigate(
                 `/settings?returnTo=${encodeURIComponent(`/workspace/${project.id}`)}`
@@ -622,21 +720,10 @@ export function WorkspacePage({
             }
           />
 
-          {meterReport ? (
-            <MeterPanel
-              emptyDraft={emptyDraft}
-              report={meterReport}
-              selectedCharacter={
-                selectedCharacter
-                  ? meterReport.characters[selectedCharacter.lineIndex]?.[
-                      selectedCharacter.charIndex
-                    ]
-                  : undefined
-              }
-            />
-          ) : null}
+          </div>
+
           <div className="workspace-export-actions">
-            <ExportDialog project={project} />
+            <ExportDialog project={project} loadAlternatives={() => repository.listAlternatives?.(project.id) ?? Promise.resolve(project.alternatives ?? [])} />
           </div>
         </>
       ) : (

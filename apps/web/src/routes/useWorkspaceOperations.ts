@@ -1,9 +1,15 @@
-import type { MutableRefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject
+} from "react";
 
 import {
   advanceCreationStage,
   initializeMeterRhymeBooks,
   updateLineText,
+  type ContextUpdateTarget,
   type CreationBrief,
   type CreationContext,
   type Form,
@@ -12,6 +18,7 @@ import {
 } from "@zhuoju/poetry-core";
 
 import type { AiAdoptionRequest } from "../features/ai/WorkspaceAiPanel.js";
+import { preserveReplacedLine } from "../features/editor/alternativeAdoption.js";
 import { adoptAiText } from "../features/ai/aiController.js";
 import {
   addAllusionReference,
@@ -19,6 +26,19 @@ import {
   selectDirection,
   touchCreationContext
 } from "../features/brief/creationContext.js";
+import {
+  applyContextEvolution,
+  appendCreationInterpretation,
+  buildInterpretationPromptView,
+  buildQuestionPromptView,
+  recoverInterruptedInterpretations,
+  updateInterpretationStatus
+} from "../features/brief/contextEvolution.js";
+import {
+  contextLinesVersion,
+  isUnsupportedContextEvolution,
+  requestContextEvolution
+} from "../features/brief/contextEvolutionClient.js";
 import type { AllusionRecommendation } from "../features/brief/allusionRecommendations.js";
 import {
   applyFormChange,
@@ -61,6 +81,12 @@ function sameBrief(left: CreationBrief, right: CreationBrief): boolean {
   );
 }
 
+function withOriginalInput(brief: CreationBrief, input: string): CreationBrief {
+  return brief.rawInputs.some((saved) => saved.trim() === input)
+    ? brief
+    : { ...brief, rawInputs: [...brief.rawInputs, input] };
+}
+
 interface UseWorkspaceOperationsOptions {
   project: PoemProject | null;
   latestProjectRef: MutableRefObject<PoemProject | null>;
@@ -70,7 +96,8 @@ interface UseWorkspaceOperationsOptions {
   commitProject: (project: PoemProject) => void;
   queueProjectSave: (
     project: PoemProject,
-    successMessage: string
+    successMessage: string,
+    adoption?: boolean
   ) => Promise<void>;
   reportSaveError: (message: string) => void;
   setChangePreview: (preview: ChangePreview | null) => void;
@@ -87,6 +114,57 @@ export function useWorkspaceOperations({
   reportSaveError,
   setChangePreview
 }: UseWorkspaceOperationsOptions) {
+  const [contextEvolutionLoading, setContextEvolutionLoading] =
+    useState(false);
+  const [contextEvolutionError, setContextEvolutionError] =
+    useState<string | null>(null);
+  const [contextEvolutionNotice, setContextEvolutionNotice] =
+    useState<string | null>(null);
+  const contextEvolutionAbortRef = useRef<AbortController | null>(null);
+  const recoveredPendingRef = useRef(new Set<string>());
+
+  useEffect(
+    () => () => {
+      contextEvolutionAbortRef.current?.abort();
+    },
+    []
+  );
+
+  useEffect(() => {
+    const current = latestProjectRef.current;
+    const context = current?.creationContext;
+    if (
+      !current ||
+      !context ||
+      recoveredPendingRef.current.has(current.id) ||
+      !context.interpretations?.some((item) => item.status === "pending")
+    ) {
+      return;
+    }
+    recoveredPendingRef.current.add(current.id);
+    const recovered = recoverInterruptedInterpretations(context);
+    const updated = {
+      ...current,
+      creationContext: recovered,
+      updatedAt: recovered.updatedAt
+    };
+    commitProject(updated);
+    void queueProjectSave(
+      updated,
+      "上次未完成的上下文更新已标记为失败。"
+    ).catch(() => undefined);
+  }, [commitProject, latestProjectRef, project, queueProjectSave]);
+
+  function sameTargets(
+    left: ContextUpdateTarget[],
+    right: ContextUpdateTarget[]
+  ): boolean {
+    return (
+      left.length === right.length &&
+      left.every((target) => right.includes(target))
+    );
+  }
+
   function updateBrief(brief: CreationBrief): void {
     if (!project || sameBrief(project.brief, brief)) {
       return;
@@ -110,11 +188,12 @@ export function useWorkspaceOperations({
     creationContext: CreationContext,
     successMessage: string
   ): void {
-    if (!project || creationContext === project.creationContext) {
+    const current = latestProjectRef.current;
+    if (!current || creationContext === current.creationContext) {
       return;
     }
     const updated: PoemProject = {
-      ...project,
+      ...current,
       creationContext,
       updatedAt: creationContext.updatedAt
     };
@@ -122,18 +201,271 @@ export function useWorkspaceOperations({
     void queueProjectSave(updated, successMessage).catch(() => undefined);
   }
 
-  function answerContextQuestion(questionId: string, answer: string): void {
-    if (!project?.creationContext) {
+  async function evolveWorkspaceContext(
+    targets: ContextUpdateTarget[],
+    text?: string,
+    openingQuestionId?: string
+  ): Promise<boolean> {
+    const startingProject = latestProjectRef.current;
+    if (
+      !startingProject ||
+      !startingProject.creationContext ||
+      contextEvolutionAbortRef.current
+    ) {
+      return false;
+    }
+    const note = text?.trim() ?? "";
+    const now = new Date().toISOString();
+    const storedContext = startingProject.creationContext;
+    const opening = openingQuestionId
+      ? storedContext.questions.find((item) => item.id === openingQuestionId)
+      : undefined;
+    const startingContext = opening && note && opening.answer !== note
+      ? answerQuestion(storedContext, opening.id, note, now)
+      : storedContext;
+    const startingBrief = opening && note
+      ? withOriginalInput(startingProject.brief, note)
+      : startingProject.brief;
+    let requestId: string = crypto.randomUUID();
+    let interpretationId: string | undefined;
+    let nextContext = startingContext;
+    const controller = new AbortController();
+
+    if (targets.length > 0) {
+      contextEvolutionAbortRef.current = controller;
+      setContextEvolutionLoading(true);
+      setContextEvolutionError(null);
+      setContextEvolutionNotice(null);
+    }
+
+    if (note) {
+      const retryable = [...(startingContext.interpretations ?? [])]
+        .reverse()
+        .find(
+          (item) =>
+            item.status === "failed" &&
+            item.text === note &&
+            sameTargets(item.updateTargets, targets)
+        );
+      if (retryable) {
+        requestId = retryable.requestId ?? requestId;
+        interpretationId = retryable.id;
+        nextContext = updateInterpretationStatus(
+          startingContext,
+          retryable.id,
+          "pending",
+          { requestId }
+        );
+      } else {
+        nextContext = appendCreationInterpretation(startingContext, {
+          text: note,
+          updateTargets: targets,
+          ...(targets.length > 0 ? { requestId } : {}),
+          now
+        });
+        interpretationId = nextContext.interpretations?.at(-1)?.id;
+      }
+      const pendingProject = {
+        ...startingProject,
+        brief: startingBrief,
+        creationContext: nextContext,
+        updatedAt: now
+      };
+      commitProject(pendingProject);
+      try {
+        await queueProjectSave(pendingProject, "补充理解已保存。");
+      } catch {
+        if (contextEvolutionAbortRef.current === controller) {
+          contextEvolutionAbortRef.current = null;
+          setContextEvolutionLoading(false);
+        }
+        reportSaveError("补充理解保存失败。");
+        return false;
+      }
+    }
+
+    if (targets.length === 0) {
+      setContextEvolutionError(null);
+      setContextEvolutionNotice("补充理解已保存，未调用 AI。");
+      return true;
+    }
+
+    const questionView = buildQuestionPromptView(nextContext);
+    const interpretationView = buildInterpretationPromptView(nextContext);
+    const selectedDirection = nextContext.directions.find(
+      (direction) => direction.status === "selected"
+    );
+    const linesVersion = contextLinesVersion(
+      startingProject.lines.map((line) => line.text)
+    );
+
+    try {
+      controller.signal.throwIfAborted();
+      const response = await requestContextEvolution(
+        {
+          requestId,
+          projectId: startingProject.id,
+          contextRevision: nextContext.revision,
+          linesVersion,
+          targets,
+          ...(note ? { note } : {}),
+          ...(targets.includes("questions")
+            ? { questionMode: "deepen" as const }
+            : {}),
+          seed: nextContext.seed,
+          brief: { ...startingBrief },
+          form: startingProject.form?.type ?? null,
+          rhymeBook: startingProject.form?.rhymeBook ?? null,
+          lines: startingProject.lines.map((line) => line.text),
+          questionPromptView: questionView.items,
+          omittedQuestionCount: questionView.omittedCount,
+          directions: nextContext.directions,
+          selectedDirectionId: selectedDirection?.id ?? null,
+          skeleton: nextContext.skeleton,
+          interpretationPromptView: interpretationView.items,
+          omittedInterpretationCount: interpretationView.omittedCount
+        },
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) {
+        return false;
+      }
+      const current = latestProjectRef.current;
+      if (
+        !current?.creationContext ||
+        current.creationContext.revision !== nextContext.revision ||
+        contextLinesVersion(current.lines.map((line) => line.text)) !==
+          linesVersion
+      ) {
+        throw new Error("正文或上下文已变化，请重新提交。");
+      }
+      const updatedContext = applyContextEvolution(
+        current.creationContext,
+        { requestId, interpretationId, targets },
+        response,
+        new Date().toISOString()
+      );
+      if (updatedContext === current.creationContext) {
+        throw new Error("AI 返回的上下文结果不完整。");
+      }
+      const updatedProject: PoemProject = {
+        ...current,
+        creationContext: updatedContext,
+        updatedAt: updatedContext.updatedAt
+      };
+      commitProject(updatedProject);
+      await queueProjectSave(updatedProject, "创作上下文已更新。");
+      setContextEvolutionNotice("创作上下文已更新。");
+      return true;
+    } catch (evolutionError) {
+      const aborted =
+        controller.signal.aborted ||
+        (evolutionError instanceof Error &&
+          evolutionError.name === "AbortError");
+      const current = latestProjectRef.current ?? startingProject;
+      if (interpretationId && current.creationContext) {
+        const failedContext = updateInterpretationStatus(
+          current.creationContext,
+          interpretationId,
+          aborted ? "cancelled" : "failed",
+          {
+            appliedTargets: [],
+            error: aborted
+              ? "上下文更新已取消。"
+              : isUnsupportedContextEvolution(evolutionError)
+                ? "当前后台版本尚未支持上下文演进。"
+                : evolutionError instanceof Error
+                  ? evolutionError.message
+                  : "上下文更新失败。"
+          }
+        );
+        const failedProject = {
+          ...current,
+          creationContext: failedContext,
+          updatedAt: failedContext.updatedAt
+        };
+        commitProject(failedProject);
+        void queueProjectSave(failedProject, "上下文更新状态已保存。").catch(
+          () => undefined
+        );
+      }
+      setContextEvolutionError(
+        aborted
+          ? "上下文更新已取消。"
+          : isUnsupportedContextEvolution(evolutionError)
+            ? "当前后台版本尚未支持上下文演进；补充理解已本地保存。"
+            : evolutionError instanceof Error
+              ? evolutionError.message
+              : "上下文更新失败。"
+      );
+      return false;
+    } finally {
+      if (contextEvolutionAbortRef.current === controller) {
+        contextEvolutionAbortRef.current = null;
+        setContextEvolutionLoading(false);
+      }
+    }
+  }
+
+  function submitContextInterpretation(
+    text: string,
+    targets: ContextUpdateTarget[]
+  ): Promise<boolean> {
+    return evolveWorkspaceContext(targets, text);
+  }
+
+  async function continueContextQuestions(): Promise<void> {
+    await evolveWorkspaceContext(["questions"]);
+  }
+
+  function askOpeningQuestions(questionId: string, thought: string): Promise<boolean> {
+    return evolveWorkspaceContext(["questions"], thought, questionId);
+  }
+
+  function saveOpeningThought(questionId: string, thought: string): void {
+    const current = latestProjectRef.current;
+    const note = thought.trim();
+    if (!current?.creationContext || !note) return;
+    const updatedAt = new Date().toISOString();
+    const brief = withOriginalInput(current.brief, note);
+    const context = current.creationContext;
+    const question = context.questions.find((item) => item.id === questionId);
+    if (!question || (brief === current.brief && question.answer === note)) return;
+    const updated = {
+      ...current,
+      brief,
+      creationContext: answerQuestion(context, questionId, note, updatedAt),
+      updatedAt
+    };
+    commitProject(updated);
+    void queueProjectSave(updated, "原始题意已保存。").catch(() => undefined);
+  }
+
+  async function refreshContextDirections(): Promise<void> {
+    await evolveWorkspaceContext(["directions"]);
+  }
+
+  async function regenerateContextSkeleton(): Promise<void> {
+    await evolveWorkspaceContext(["skeleton"]);
+  }
+
+  function cancelContextEvolution(): void {
+    contextEvolutionAbortRef.current?.abort();
+  }
+
+  function answerContextQuestion(questionId: string, answer: string | null): void {
+    const context = latestProjectRef.current?.creationContext;
+    if (!context) {
       return;
     }
     persistCreationContext(
       answerQuestion(
-        project.creationContext,
+        context,
         questionId,
         answer,
         new Date().toISOString()
       ),
-      "问题答案已保存。"
+      answer === null ? "已跳过这一问。" : "问题答案已保存。"
     );
   }
 
@@ -362,14 +694,16 @@ export function useWorkspaceOperations({
           : {}),
         promptSnapshot: request.promptSnapshot
       });
-      const updated = advanceCreationStage(
-        result.project,
+      const updated = preserveReplacedLine(
+        project, result.project, request.lineIndex,
         new Date().toISOString()
       );
       await queueProjectSave(
         updated,
-        request.mode === "rewrite" ? "AI 后改写已采用。" : "AI 候选已采用。"
+        `已采用到第 ${request.lineIndex + 1} 句。`,
+        true
       );
+      if (latestProjectRef.current !== project) return false;
       commitProject(updated);
       return true;
     } catch (error) {
@@ -422,7 +756,17 @@ export function useWorkspaceOperations({
   return {
     updateBrief,
     answerContextQuestion,
+    askOpeningQuestions,
+    saveOpeningThought,
     selectContextDirection,
+    submitContextInterpretation,
+    continueContextQuestions,
+    refreshContextDirections,
+    regenerateContextSkeleton,
+    cancelContextEvolution,
+    contextEvolutionLoading,
+    contextEvolutionError,
+    contextEvolutionNotice,
     pinAllusionRecommendation,
     rejectAllusionRecommendation,
     saveBrief,

@@ -63,6 +63,18 @@ def full_context_payload() -> dict[str, object]:
                 "level": "word",
             }
         ],
+        "interpretations": [
+            {
+                "id": "interpretation-1",
+                "text": "后来觉得等待的是时间本身。",
+                "createdAt": "2026-11-22T00:00:00.000Z",
+                "updateTargets": ["directions", "questions"],
+                "requestId": "request-1",
+                "status": "applied",
+                "appliedTargets": ["directions", "questions"],
+            }
+        ],
+        "omittedInterpretationCount": 2,
         "selectedSources": [
             {
                 "id": "source-1",
@@ -119,6 +131,8 @@ def test_creation_context_accepts_full_creative_basis() -> None:
         == "春风又绿江南岸"
     )
     assert candidate.creationContext.selectedSources[0].sourceName == "维基文库"
+    assert candidate.creationContext.interpretations[0].status == "applied"
+    assert candidate.creationContext.omittedInterpretationCount == 2
 
 
 def test_creation_context_rejects_non_core_lock_level() -> None:

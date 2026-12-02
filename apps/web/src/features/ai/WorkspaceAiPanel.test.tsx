@@ -321,7 +321,7 @@ describe("WorkspaceAiPanel", () => {
     await screen.findByText("DeepSeek 已配置");
     fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "采用此候选" })
+      await screen.findByRole("button", { name: "采用到第 1 句" })
     );
 
     expect(onAdopt).toHaveBeenCalledWith({
@@ -525,7 +525,7 @@ describe("WorkspaceAiPanel", () => {
     await screen.findByText("DeepSeek 已配置");
     fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
     expect(
-      await screen.findByRole("heading", { name: "局部候选" })
+      await screen.findByRole("heading", { name: "第 1 句候选" })
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "生成三份初稿" }));
@@ -533,7 +533,7 @@ describe("WorkspaceAiPanel", () => {
       await screen.findByRole("heading", { name: "三份独立初稿" })
     ).toBeTruthy();
     expect(
-      screen.queryByRole("heading", { name: "局部候选" })
+      screen.queryByRole("heading", { name: "第 1 句候选" })
     ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "整体鉴赏" }));
@@ -545,7 +545,7 @@ describe("WorkspaceAiPanel", () => {
     ).toBeNull();
     expect(
       screen.getByRole("heading", {
-        name: "局部候选",
+        name: "第 1 句候选",
         hidden: true
       })
     ).toBeTruthy();
@@ -1177,7 +1177,7 @@ describe("WorkspaceAiPanel", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "采用此候选" })
+      await screen.findByRole("button", { name: "采用到第 1 句" })
     );
     expect(onAdopt).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1232,7 +1232,7 @@ describe("WorkspaceAiPanel", () => {
     await screen.findByText("DeepSeek 已配置");
     fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "采用此候选" })
+      await screen.findByRole("button", { name: "采用到第 1 句" })
     );
 
     expect(onAdopt).toHaveBeenCalledWith({
@@ -1752,6 +1752,22 @@ describe("WorkspaceAiPanel", () => {
       />
     );
     expect(screen.queryByText("秋色满江天欲晚")).toBeNull();
+  });
+
+  it("discards a late candidate even if the transport ignores cancellation", async () => {
+    let finish!: (response: Response) => void;
+    const fetchImpl = withConfiguredConfig(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const props = { project, fetchImpl, onAdopt: vi.fn() };
+    const { rerender } = render(<WorkspaceAiPanel {...props} targetLineIndex={1} />);
+    await screen.findByText("DeepSeek 已配置");
+    fireEvent.click(screen.getByRole("button", { name: "请求局部候选" }));
+    rerender(<WorkspaceAiPanel {...props} targetLineIndex={3} />);
+    await act(async () => {
+      finish(Response.json({ data: { candidates: [{ text: "薄雪初明见履痕", reason: "迟到的结果",
+        evidenceIds: [], route: "safe", constraintState: "valid", isAiAssociation: false }] } }));
+    });
+    expect(screen.queryByText("薄雪初明见履痕")).toBeNull();
+    expect(screen.queryByRole("button", { name: "采用到第 4 句" })).toBeNull();
   });
 
   it("explains that changing the active line cancelled a pending request", async () => {

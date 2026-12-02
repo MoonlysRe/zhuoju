@@ -213,7 +213,7 @@ export function LibraryPage() {
         setReferenceNotice("这条材料已经在当前草稿的参考中。");
         return;
       }
-      await repository.saveProject(updated);
+      await repository.saveProject(updated, project);
       setCurrentProject({
         id: project.id,
         title: project.title,
@@ -273,7 +273,7 @@ export function LibraryPage() {
         creationContext: updatedContext,
         updatedAt: new Date().toISOString()
       };
-      await repository.saveProject(updated);
+      await repository.saveProject(updated, project);
       setReferenceNotice(
         `已将“${allusion.headword}”加入《${project.title}》的参考资料。`
       );
@@ -285,90 +285,99 @@ export function LibraryPage() {
   }
 
   return (
-    <section className="page-stack" aria-labelledby="library-title">
-      <p className="eyebrow">本地材料与出处</p>
-      <h1 id="library-title">资料库</h1>
-      <p role="status">{state}</p>
-      {version ? <p className="field-readout">数据版本：{version}</p> : null}
-      {allusionVersion ? (
-        <p className="field-readout">典故数据版本：{allusionVersion}</p>
-      ) : null}
-      {currentProject ? (
-        <p className="field-readout">
-          当前草稿建档版本：{currentProject.dataVersion}
-        </p>
-      ) : null}
-      {dataVersionNotice ? (
-        <p className="notice" role="status">
-          {dataVersionNotice}
-        </p>
-      ) : null}
-      {availability?.kind === "bundled" ? (
-        <div className="notice">
-          <p>
-            当前使用随站点发布的本地语料索引，可以离线查询已加载内容；
-            尚未安装到浏览器缓存。
-          </p>
-          <button
-            className="primary-action button-reset"
-            disabled={installingPack}
-            onClick={() => void installOfflinePack()}
-            type="button"
-          >
-            {installingPack ? "正在安装离线数据包…" : "安装离线数据包"}
-          </button>
-          {installNotice ? <p role="status">{installNotice}</p> : null}
+    <section className="page-stack library-page" aria-labelledby="library-title">
+      <header className="section-heading">
+        <p className="eyebrow">本地材料与出处</p>
+        <h1 id="library-title">资料库</h1>
+      </header>
+      <div className="library-layout">
+        <div className="library-search">
+          {referenceNotice ? <p role="status">{referenceNotice}</p> : null}
+          <div className="library-tabs" role="tablist" aria-label="资料库类型">
+            <button
+              aria-selected={activeLibrary === "poetry"}
+              className="context-choice"
+              onClick={() => selectLibraryTab("poetry")}
+              role="tab"
+              type="button"
+            >
+              诗词
+            </button>
+            <button
+              aria-selected={activeLibrary === "allusions"}
+              className="context-choice"
+              onClick={() => selectLibraryTab("allusions")}
+              role="tab"
+              type="button"
+            >
+              典故
+            </button>
+          </div>
+          {activeLibrary === "poetry" ? (
+            <LocalSearchPanel
+              materials={materials}
+              currentProject={currentProject}
+              onAddMaterial={(material) => void addMaterial(material)}
+            />
+          ) : (
+            <>
+              {allusionNotice ? <p className="notice">{allusionNotice}</p> : null}
+              <AllusionSearchPanel
+                records={allusions}
+                initialQuery={allusionQuery}
+                {...(allusionDetails ? { loadDetails: allusionDetails } : {})}
+                onAddAllusion={(allusion) => void addAllusion(allusion)}
+              />
+            </>
+          )}
+          <WebEvidenceDialog />
         </div>
-      ) : availability?.kind === "installed" ? (
-        <p className="notice">已安装离线数据包，断网后仍可使用。</p>
-      ) : null}
-      {version && allusionVersion && version !== allusionVersion ? (
-        <p className="notice">
-          当前诗词与典故使用不同数据版本；引用会保留各自版本，不会被静默替换。
-        </p>
-      ) : null}
-      {referenceNotice ? <p role="status">{referenceNotice}</p> : null}
-      <div className="library-tabs" role="tablist" aria-label="资料库类型">
-        <button
-          aria-selected={activeLibrary === "poetry"}
-          className="context-choice"
-          onClick={() => selectLibraryTab("poetry")}
-          role="tab"
-          type="button"
-        >
-          诗词
-        </button>
-        <button
-          aria-selected={activeLibrary === "allusions"}
-          className="context-choice"
-          onClick={() => selectLibraryTab("allusions")}
-          role="tab"
-          type="button"
-        >
-          典故
-        </button>
+        <aside className="library-data" aria-labelledby="library-data-title">
+          <h2 id="library-data-title">资料与版本</h2>
+          <p role="status">{state}</p>
+          {version ? <p className="field-readout">数据版本：{version}</p> : null}
+          {allusionVersion ? (
+            <p className="field-readout">典故数据版本：{allusionVersion}</p>
+          ) : null}
+          {currentProject ? (
+            <p className="field-readout">
+              当前草稿建档版本：{currentProject.dataVersion}
+            </p>
+          ) : null}
+          {dataVersionNotice ? (
+            <p className="notice" role="status">
+              {dataVersionNotice}
+            </p>
+          ) : null}
+          {availability?.kind === "bundled" ? (
+            <div className="notice">
+              <p>
+                当前使用随站点发布的本地语料索引，可以离线查询已加载内容；
+                尚未安装到浏览器缓存。
+              </p>
+              <button
+                className="primary-action button-reset"
+                disabled={installingPack}
+                onClick={() => void installOfflinePack()}
+                type="button"
+              >
+                {installingPack ? "正在安装离线数据包…" : "安装离线数据包"}
+              </button>
+              {installNotice ? <p role="status">{installNotice}</p> : null}
+            </div>
+          ) : availability?.kind === "installed" ? (
+            <p className="notice">已安装离线数据包，断网后仍可使用。</p>
+          ) : null}
+          {version && allusionVersion && version !== allusionVersion ? (
+            <p className="notice">
+              当前诗词与典故使用不同数据版本；引用会保留各自版本，不会被静默替换。
+            </p>
+          ) : null}
+          <p className="library-source-note">
+            {librarySourceNotice(materials.length, allusions.length)}
+          </p>
+        </aside>
       </div>
-      {activeLibrary === "poetry" ? (
-        <LocalSearchPanel
-          materials={materials}
-          currentProject={currentProject}
-          onAddMaterial={(material) => void addMaterial(material)}
-        />
-      ) : (
-        <>
-          {allusionNotice ? <p className="notice">{allusionNotice}</p> : null}
-          <AllusionSearchPanel
-            records={allusions}
-            initialQuery={allusionQuery}
-            {...(allusionDetails ? { loadDetails: allusionDetails } : {})}
-            onAddAllusion={(allusion) => void addAllusion(allusion)}
-          />
-        </>
-      )}
-      <WebEvidenceDialog />
-      <p className="notice">
-        {librarySourceNotice(materials.length, allusions.length)}
-      </p>
     </section>
   );
 }

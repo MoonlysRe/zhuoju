@@ -7,12 +7,16 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createBlankProject } from "@zhuoju/poetry-core";
+
 import { CandidatePanel } from "./CandidatePanel.js";
 import type { CandidateValidationRequest } from "./candidateValidation.js";
 
 afterEach(() => {
   cleanup();
 });
+
+const project = createBlankProject({ form: "qijue" });
 
 const request: CandidateValidationRequest = {
   level: "line",
@@ -37,7 +41,7 @@ function candidate(text: string, state: "valid" | "near" | "invalid", route = "s
 describe("CandidatePanel", () => {
   it("hides invalid candidates and only reveals near candidates on demand", () => {
     render(
-      <CandidatePanel
+      <CandidatePanel project={project} lineIndex={0}
         request={request}
         candidates={[
           candidate("秋色满江天欲晓", "valid"),
@@ -60,11 +64,11 @@ describe("CandidatePanel", () => {
     const onAdopt = vi.fn().mockResolvedValue(true);
     const value = candidate("秋色满江天欲晓", "valid");
     render(
-      <CandidatePanel request={request} candidates={[value]} onAdopt={onAdopt} />
+      <CandidatePanel project={project} lineIndex={0} request={request} candidates={[value]} onAdopt={onAdopt} />
     );
 
     expect(onAdopt).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "采用此候选" }));
+    fireEvent.click(screen.getByRole("button", { name: "采用到第 1 句" }));
     expect(onAdopt).toHaveBeenCalledWith(expect.objectContaining({ text: value.text }));
   });
 
@@ -75,14 +79,14 @@ describe("CandidatePanel", () => {
     });
     const onAdopt = vi.fn().mockReturnValue(adoption);
     render(
-      <CandidatePanel
+      <CandidatePanel project={project} lineIndex={0}
         request={request}
         candidates={[candidate("秋色满江天欲晓", "valid")]}
         onAdopt={onAdopt}
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "采用此候选" }));
+    fireEvent.click(screen.getByRole("button", { name: "采用到第 1 句" }));
 
     expect(
       (screen.getByRole("button", { name: "正在采用…" }) as HTMLButtonElement)
@@ -104,19 +108,19 @@ describe("CandidatePanel", () => {
   it("shows a retry on the candidate when persistence fails", async () => {
     const onAdopt = vi.fn().mockResolvedValue(false);
     render(
-      <CandidatePanel
+      <CandidatePanel project={project} lineIndex={0}
         request={request}
         candidates={[candidate("秋色满江天欲晓", "valid")]}
         onAdopt={onAdopt}
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "采用此候选" }));
+    fireEvent.click(screen.getByRole("button", { name: "采用到第 1 句" }));
 
     expect(await screen.findByText("采用失败，请重试")).toBeTruthy();
     expect(screen.queryByText("已采用")).toBeNull();
     expect(
-      (screen.getByRole("button", { name: "采用此候选" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: "采用到第 1 句" }) as HTMLButtonElement)
         .disabled
     ).toBe(false);
   });
@@ -128,7 +132,7 @@ describe("CandidatePanel", () => {
     const safeTwo = candidate("秋色满江天未暮", "valid", "safe");
     const novel = candidate("秋色满江晚潮生", "valid", "novel");
     render(
-      <CandidatePanel
+      <CandidatePanel project={project} lineIndex={0}
         candidates={[safeOne, safeTwo, novel]}
         onAdopt={vi.fn()}
         onRejectDirection={onRejectDirection}
@@ -157,7 +161,7 @@ describe("CandidatePanel", () => {
 
   it("explains when every candidate violates a lock or constraint", () => {
     render(
-      <CandidatePanel
+      <CandidatePanel project={project} lineIndex={0}
         candidates={[
           candidate("一灯枯坐听寒更", "invalid"),
           candidate("一灯枯坐数残更", "invalid")

@@ -68,7 +68,7 @@ export function useDraftLibrary() {
         ...project,
         title,
         updatedAt: new Date().toISOString()
-      });
+      }, project);
       setMessage(`已将标题改为“${title}”。`);
       cancelRename();
       await refresh();

@@ -73,7 +73,7 @@ test("keeps original, exact quotation, adaptation, and AI provenance distinct", 
   await page.getByLabel("第 1 句，七言").click();
   await openAiPanel(page);
   await page.getByRole("button", { name: "请求局部候选" }).click();
-  await page.getByRole("button", { name: "采用此候选" }).first().click();
+  await page.getByRole("button", { name: /采用到第 \d+ 句/ }).first().click();
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue("风清月白一江秋");
   await expect(
     page.locator(".poem-line-group").nth(0).locator(".source-badge-row")

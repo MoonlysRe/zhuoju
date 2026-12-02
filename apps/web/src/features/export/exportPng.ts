@@ -2,9 +2,8 @@ import { toPng } from "html-to-image";
 
 export async function exportPng(element: HTMLElement, filename: string): Promise<void> {
   const dataUrl = await toPng(element, {
-    cacheBust: true,
     pixelRatio: 2,
-    backgroundColor: "#f7f1e5"
+    backgroundColor: getComputedStyle(element).backgroundColor
   });
   const response = await fetch(dataUrl);
   const blob = await response.blob();

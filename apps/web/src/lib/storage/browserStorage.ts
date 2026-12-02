@@ -6,6 +6,7 @@ export interface BrowserStorage {
 
 export const STORAGE_KEYS = {
   skillLevel: "zhuoju.skillLevel",
+  homeTheme: "zhuoju.homeTheme",
   creationSession: "zhuoju.creationSession.v1",
   rejectedAiRoutes: "zhuoju.ai.rejectedRoutes",
   lastProjectId: "zhuoju.lastProjectId",

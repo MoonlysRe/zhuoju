@@ -1,7 +1,8 @@
-export type SaveStateKind = "idle" | "saving" | "saved" | "error";
+export type SaveStateKind = "idle" | "saving" | "saved" | "error" | "conflict";
 
 export interface SaveState {
   kind: SaveStateKind;
+  adoption?: boolean;
   text: string;
 }
 
@@ -19,6 +20,7 @@ const stateLabels: Record<SaveStateKind, string> = {
   idle: "本地草稿",
   saving: "正在保存",
   saved: "已保存到本地",
+  conflict: "草稿版本冲突",
   error: "保存失败"
 };
 

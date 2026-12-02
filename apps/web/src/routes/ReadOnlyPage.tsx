@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import type { PoemProject } from "@zhuoju/poetry-core";
 
@@ -38,11 +38,8 @@ export function ReadOnlyPage() {
 
   return (
     <section className="page-stack readonly-page" aria-labelledby="readonly-title">
-      <p className="eyebrow">浏览模式</p>
       <h1 id="readonly-title">只读查看</h1>
-      <div className="notice" role="status">
-        低于 960 像素时不能在此宽度编辑。请使用桌面浏览器完成写作。
-      </div>
+      {project ? <Link className="secondary-action" to={`/workspace/${id}`}>返回编辑</Link> : null}
       {state === "loading" ? <p role="status">正在读取本地草稿…</p> : null}
       {state === "missing" ? (
         <p role="alert">本地没有找到这份草稿。当前存储没有被清空。</p>

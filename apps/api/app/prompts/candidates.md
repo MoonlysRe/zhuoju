@@ -6,6 +6,7 @@
 - 禁止重复文本或重复理由。
 - 必须遵守锁定区间、字数、禁用词和必含词。
 - 优先遵守 creationContext 中用户已确认的问题答案、选中方向和骨架；不能只根据当前句猜主题。
+- 将 creationContext.interpretations 视为用户按时间补充或修正的创作理解；较新的记录可以修正早期理解，但不得静默忽略未撤回的原始要求。
 - 将 creationContext.brief 视为用户最新的明确创作指令；若 brief 与 seed 冲突，保留两者并说明冲突，不得静默优先 seed。
 - 若提供 avoidRoutes，优先避开这些路线标签（safe/novel/contrarian）；仅在无法提供 8 条唯一且符合配额的候选时，才可少量使用，并在理由中说明原因。
 - 不得修改锁定字符。

@@ -1,6 +1,7 @@
 import {
   checkMeter,
   createTongyunRhymeTable,
+  getRhymeTable,
   registerRhymeTable,
   type CheckResult,
   type Issue as VendorIssue,
@@ -50,6 +51,14 @@ export interface ConstraintReport {
 
 export interface CheckPoemOptions {
   rhymeBook?: RhymeBook;
+}
+
+export function characterRhymeGroups(char: string, rhymeBook: RhymeBook): string[] {
+  try {
+    return [...new Set(getRhymeTable(rhymeBook).getToneInfo(char).groups.map((group) => group.label))];
+  } catch {
+    return [];
+  }
 }
 
 let rhymeBookInitialization: Promise<void> | null = null;

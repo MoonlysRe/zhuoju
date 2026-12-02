@@ -32,6 +32,13 @@ const variants = [
 ];
 
 describe("DraftComparePanel", () => {
+  it("compares a proposal with the current poem line by line", () => {
+    render(<DraftComparePanel variants={variants} currentLines={[variants[0]!.lines[0]!, "", "旧句", "旧句"]} onAdoptLine={vi.fn()} />);
+    expect(screen.getAllByText("原句保留")).toHaveLength(1);
+    expect(screen.getAllByText("补写")).toHaveLength(1);
+    expect(screen.getAllByText(/原句 · 旧句/)).toHaveLength(2);
+  });
+
   it("shows all drafts separately and adopts only one clicked line", () => {
     const onAdoptLine = vi.fn().mockResolvedValue(true);
     render(<DraftComparePanel variants={variants} onAdoptLine={onAdoptLine} />);

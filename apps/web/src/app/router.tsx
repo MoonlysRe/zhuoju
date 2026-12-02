@@ -1,10 +1,14 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 
 import { AppShell } from "./AppShell";
-import { useIsCompactViewport } from "./useViewport";
 import { HomePage } from "../routes/HomePage";
 
+const HomeComposer = lazy(() =>
+  import("../features/brief/HomeComposer").then((module) => ({
+    default: module.HomeComposer
+  }))
+);
 const DraftLibraryPage = lazy(() =>
   import("../routes/DraftLibraryPage").then((module) => ({
     default: module.DraftLibraryPage
@@ -36,17 +40,6 @@ const WorkspacePage = lazy(() =>
   }))
 );
 
-function WorkspaceRoute() {
-  const { id = "" } = useParams();
-  const isCompact = useIsCompactViewport();
-
-  if (isCompact) {
-    return <Navigate replace to={`/read-only/${encodeURIComponent(id)}`} />;
-  }
-
-  return <WorkspacePage />;
-}
-
 export function AppRoutes() {
   return (
     <Suspense
@@ -59,8 +52,9 @@ export function AppRoutes() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
+          <Route path="compose" element={<HomeComposer />} />
           <Route path="drafts" element={<DraftLibraryPage />} />
-          <Route path="workspace/:id" element={<WorkspaceRoute />} />
+          <Route path="workspace/:id" element={<WorkspacePage />} />
           <Route path="library" element={<LibraryPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="read-only/:id" element={<ReadOnlyPage />} />

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { SearchMaterial, SearchWorkerResponse } from "../../workers/search.types.js";
 import { MaterialCard } from "./MaterialCard.js";
+import { poetrySearchSuggestions } from "./libraryNavigation.js";
 
 interface LocalSearchPanelProps {
   materials: SearchMaterial[];
@@ -10,6 +11,7 @@ interface LocalSearchPanelProps {
 }
 
 const PAGE_SIZE = 20;
+const NO_RESULTS = "没有找到符合当前条件的材料。";
 
 function hasSearchCriteria(
   query: string,
@@ -86,7 +88,7 @@ export function LocalSearchPanel({
             ? `固定顺序样例 ${nextResults.length} 条。`
             : event.data.total > 0
               ? `显示 ${nextResults.length} / 共 ${event.data.total} 条`
-              : "没有找到符合当前条件的材料。"
+              : NO_RESULTS
         );
       } else if (event.data.type === "ERROR") {
         setState(event.data.message);
@@ -139,13 +141,11 @@ export function LocalSearchPanel({
     });
   }, [q, dynasty, author, lineLength, materials, browseSamples, loadMore]);
 
+  const suggestions = state === NO_RESULTS ? poetrySearchSuggestions(q) : [];
   return (
     <section className="local-search-panel" aria-labelledby="local-search-title">
       <div className="local-search-heading">
-        <div>
-          <p className="eyebrow">Web Worker 离线搜索</p>
           <h2 id="local-search-title">检索本地材料</h2>
-        </div>
         <p role="status">{state}</p>
       </div>
 
@@ -196,6 +196,19 @@ export function LocalSearchPanel({
         </label>
       </div>
 
+      {state === NO_RESULTS && q.trim() && (
+        <div className="search-retry">
+          <p>试着只搜一个景物或关键词。</p>
+          {suggestions.map((term) => (
+            <button type="button" className="secondary-action button-reset" key={term}
+              onClick={() => {
+                setLoadMore(0);
+                setState("正在检索…");
+                setQ(term);
+              }}>试搜“{term}”</button>
+          ))}
+        </div>
+      )}
       <div className="material-grid">
         {results.map((result) => (
           <MaterialCard

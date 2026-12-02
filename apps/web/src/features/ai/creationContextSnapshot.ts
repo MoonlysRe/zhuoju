@@ -7,6 +7,8 @@ import type {
   SourceTier
 } from "@zhuoju/poetry-core";
 
+import { buildInterpretationPromptView } from "../brief/contextEvolution.js";
+
 export interface AiCreationContextSnapshot {
   schemaVersion: 1;
   revision: number;
@@ -69,6 +71,17 @@ export interface AiCreationContextSnapshot {
     sourceUrl?: string | undefined;
     sourceTier: "primary" | "secondary" | "web" | "ai_association";
   }>;
+  interpretations: Array<{
+    id: string;
+    text: string;
+    createdAt: string;
+    updateTargets: Array<"directions" | "questions" | "skeleton">;
+    requestId?: string | undefined;
+    status: "saved" | "pending" | "applied" | "failed" | "cancelled";
+    appliedTargets: Array<"directions" | "questions" | "skeleton">;
+    error?: string | undefined;
+  }>;
+  omittedInterpretationCount: number;
 }
 
 function optionalText(
@@ -91,6 +104,7 @@ export function buildAiCreationContextSnapshot(
   const emotion = optionalText(project.brief.emotion, 300);
   const audience = optionalText(project.brief.audience, 300);
   const season = optionalText(project.brief.season, 300);
+  const interpretationView = buildInterpretationPromptView(context);
   return {
     schemaVersion: 1,
     revision: context.revision,
@@ -199,6 +213,8 @@ export function buildAiCreationContextSnapshot(
           ? { sourceUrl: reference.sourceUrl.slice(0, 2_000) }
           : {}),
         sourceTier: reference.sourceTier
-      }))
+      })),
+    interpretations: interpretationView.items.map((item) => ({ ...item })),
+    omittedInterpretationCount: interpretationView.omittedCount
   };
 }

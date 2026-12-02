@@ -1,20 +1,24 @@
 import { useRef, useState } from "react";
 
-import type { PoemProject } from "@zhuoju/poetry-core";
+import type { LineAlternative, PoemProject } from "@zhuoju/poetry-core";
 
+import { studioArtworks, type StudioArtwork } from "../../assets/artworks";
 import { exportPng } from "./exportPng.js";
 import { toProjectJson, toText } from "./exportProject.js";
 import { PoemCard } from "./PoemCard.js";
 
 interface ExportDialogProps {
   project: PoemProject;
+  loadAlternatives?: () => Promise<LineAlternative[]>;
 }
 
-export function ExportDialog({ project }: ExportDialogProps) {
+export function ExportDialog({ project, loadAlternatives }: ExportDialogProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [signature, setSignature] = useState("");
   const [state, setState] = useState<string | null>(null);
+  const [artwork, setArtwork] = useState<StudioArtwork>();
+  const [exporting, setExporting] = useState(false);
   const fileBaseName = project.title || "琢句草稿";
 
   function downloadText(content: string, filename: string, type: string): void {
@@ -39,10 +43,10 @@ export function ExportDialog({ project }: ExportDialogProps) {
     }
   }
 
-  function downloadProjectJson(): void {
+  async function downloadProjectJson(): Promise<void> {
     try {
       downloadText(
-        toProjectJson(project),
+        toProjectJson(loadAlternatives ? { ...project, alternatives: await loadAlternatives() } : project),
         `${fileBaseName}.json`,
         "application/json;charset=utf-8"
       );
@@ -53,18 +57,20 @@ export function ExportDialog({ project }: ExportDialogProps) {
   }
 
   async function downloadPng(): Promise<void> {
-    if (!cardRef.current) {
+    const card = cardRef.current;
+    if (!card || exporting) {
       return;
     }
+    setExporting(true);
     setState("正在生成 PNG…");
     try {
-      await exportPng(
-        cardRef.current,
-        `${fileBaseName}.png`
-      );
+      await card.querySelector("img")?.decode();
+      await exportPng(card, `${fileBaseName}.png`);
       setState("PNG 诗笺已生成。");
     } catch {
       setState("PNG 生成失败，正文与来源资料没有被修改。");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -72,7 +78,11 @@ export function ExportDialog({ project }: ExportDialogProps) {
     <>
       <button
         className="secondary-action button-reset"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setArtwork(undefined);
+          setState(null);
+          setOpen(true);
+        }}
         type="button"
       >
         导出作品
@@ -86,12 +96,29 @@ export function ExportDialog({ project }: ExportDialogProps) {
         >
           <div className="dialog-card export-dialog-card">
             <div className="export-preview">
-              <PoemCard ref={cardRef} project={project} signature={signature} />
+              <PoemCard ref={cardRef} project={project} signature={signature} artwork={artwork} />
             </div>
+            <details className="export-photo-picker">
+              <summary>配图</summary>
+              <div className="export-photo-options" aria-label="诗笺古画">
+                <button type="button" className="export-photo-option"
+                  aria-pressed={artwork === undefined} disabled={exporting}
+                  onClick={() => setArtwork(undefined)}>纯排版</button>
+                {studioArtworks.map((item) => (
+                  <button type="button" className="export-photo-option" key={item.id}
+                    aria-pressed={item.id === artwork?.id} disabled={exporting}
+                    onClick={() => setArtwork(item)}>
+                    <img alt="" src={item.thumbnail} loading="lazy" />
+                    {item.title}
+                  </button>
+                ))}
+              </div>
+            </details>
             <label>
               匿名署名
               <input
                 value={signature}
+                disabled={exporting}
                 onChange={(event) => setSignature(event.target.value)}
               />
             </label>
@@ -118,6 +145,7 @@ export function ExportDialog({ project }: ExportDialogProps) {
               </button>
               <button
                 className="primary-action button-reset"
+                disabled={exporting}
                 onClick={() => void downloadPng()}
                 type="button"
               >
@@ -125,6 +153,7 @@ export function ExportDialog({ project }: ExportDialogProps) {
               </button>
               <button
                 className="secondary-action button-reset"
+                disabled={exporting}
                 onClick={() => setOpen(false)}
                 type="button"
               >

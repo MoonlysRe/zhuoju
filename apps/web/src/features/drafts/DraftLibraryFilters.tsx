@@ -37,7 +37,7 @@ export function DraftLibraryFilters({
           搜索草稿
           <input
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="标题或正文摘要"
+            placeholder="标题、诗句或原始题意"
             value={search}
           />
         </label>

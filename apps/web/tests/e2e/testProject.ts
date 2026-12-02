@@ -15,6 +15,9 @@ export async function mockBriefApi(
   page: Page,
   suggestedForm: "wujue" | "qijue" | null = "qijue"
 ): Promise<void> {
+  await page.route("**/v1/assistant/config", route => route.fulfill({
+    json: { data: { configured: true, model: "test-deepseek" } }
+  }));
   await page.route("**/v1/brief", async (route) => {
     const body = route.request().postDataJSON() as { input?: string };
     await route.fulfill({
@@ -71,10 +74,13 @@ export async function createQijueProject(
   lines: string[] = qijueLines
 ): Promise<void> {
   await mockBriefApi(page, "qijue");
-  await page.goto("/");
+  await page.goto("/compose");
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(lines.join("\n"));
+  const briefResponse = page.waitForResponse(response => response.url().endsWith("/v1/brief") && response.ok());
   await page.getByRole("button", { name: "整理为创作简报" }).click();
+  await briefResponse;
+  await expect(page.getByText("正在补充 AI 理解与方向…")).toBeHidden();
   await page.getByRole("button", { name: qijueFormActionLabel }).click();
   await page.getByRole("button", { name: "确认并进入工作台" }).click();
   await expect(page.getByRole("heading", { name: "创作工作台" })).toBeVisible();
@@ -96,6 +102,7 @@ export async function openAiPanel(
       })
     });
   });
+  await page.getByText("工具", { exact: true }).click();
   await page.getByRole("button", { name: "AI 助手" }).click();
   await expect(page.getByRole("heading", { name: "材料与 AI" })).toBeVisible();
 }

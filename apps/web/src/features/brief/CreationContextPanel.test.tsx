@@ -97,6 +97,51 @@ describe("CreationContextPanel", () => {
     expect(onReevaluate).toHaveBeenCalledOnce();
   });
 
+  it("exposes shared context evolution controls and interpretation history", () => {
+    const routed = routedContext();
+    const context = selectDirection(
+      routed,
+      routed.directions[0]!.id,
+      "qijue",
+      NOW
+    );
+    context.interpretations = [
+      {
+        id: "interpretation-1",
+        text: "等待的是时间本身。",
+        createdAt: NOW,
+        updateTargets: ["questions"],
+        requestId: "request-1",
+        status: "applied",
+        appliedTargets: ["questions"]
+      }
+    ];
+    const onContinueQuestions = vi.fn();
+    const onRefreshDirections = vi.fn();
+    const onRegenerateSkeleton = vi.fn();
+    render(
+      <CreationContextPanel
+        context={context}
+        onContinueQuestions={onContinueQuestions}
+        onRefreshDirections={onRefreshDirections}
+        onRegenerateSkeleton={onRegenerateSkeleton}
+        onSubmitInterpretation={vi.fn().mockResolvedValue(true)}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "继续追问" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 更新路线" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "重新生成骨架" })
+    );
+    expect(onContinueQuestions).toHaveBeenCalled();
+    expect(onRefreshDirections).toHaveBeenCalled();
+    expect(onRegenerateSkeleton).toHaveBeenCalled();
+    expect(screen.getByText("补充理解记录")).toBeTruthy();
+    expect(screen.getByText("等待的是时间本身。")).toBeTruthy();
+    expect(screen.getByText("已应用")).toBeTruthy();
+  });
+
   it("reports a selected answer and a selected direction", () => {
     const onAnswerQuestion = vi.fn();
     const onSelectDirection = vi.fn();

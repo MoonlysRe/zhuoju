@@ -14,6 +14,7 @@ export {
   validateNoLockedMutation
 } from "./provenance.js";
 export {
+  characterRhymeGroups,
   checkPoem,
   initializeMeterRhymeBooks,
   type ConstraintReport,
@@ -23,6 +24,7 @@ export {
   type MeterTone
 } from "./meter.js";
 export {
+  LineAlternativeSchema,
   CreationBriefSchema,
   CreationContextSchema,
   PoemProjectSchema

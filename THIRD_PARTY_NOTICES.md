@@ -13,6 +13,18 @@ This file records code and data dependencies. Individual license texts will be c
 | html-to-image | npm `1.11.13` | MIT | Client-side PNG poem-card rendering |
 | DeepSeek API | official service | DeepSeek API Terms | Chat Completions and official web Search |
 | opencc-python-reimplemented | PyPI `0.1.7` | Apache-2.0 | Traditional-to-simplified search normalization |
+| The Metropolitan Museum of Art, [Viewing plum blossoms by moonlight](https://www.metmuseum.org/art/collection/search/44638) | Object 1986.493.2 | Public Domain, The Met Open Access | Homepage and PNG artwork collection |
+| The Metropolitan Museum of Art, [Landscape](https://www.metmuseum.org/art/collection/search/51500) | Object 13.220.99g | Public Domain, The Met Open Access | Homepage and PNG artwork collection |
+| The Metropolitan Museum of Art, [Landscape with Autumn Foliage](https://www.metmuseum.org/art/collection/search/51858) | Object 69.131.9 | Public Domain, The Met Open Access | Homepage and PNG artwork collection |
+| The Metropolitan Museum of Art, [Lotuses on a summer evening](https://www.metmuseum.org/art/collection/search/41486) | Object 1982.470 | Public Domain, The Met Open Access | Homepage and PNG artwork collection |
+| The Metropolitan Museum of Art, [Misty Landscape with Scholars and Attendants](https://www.metmuseum.org/art/collection/search/51690) | Object 47.18.75 | Public Domain, The Met Open Access | Homepage and PNG artwork collection |
+| The Metropolitan Museum of Art, [Zhou Dunyi admiring lotus flowers](https://www.metmuseum.org/art/collection/search/737763) | Object 2024.549.32a, b | Public Domain, The Met Open Access | Homepage and PNG artwork collection |
+| Wilfredor, [Street corner at night in the rain, Rio de Janeiro](https://commons.wikimedia.org/wiki/File:Street_corner_at_night_in_the_rain,_Rio_de_Janeiro.jpg) | Wikimedia Commons | CC0 1.0 | Previous homepage and PNG photo collection |
+| Noah Silliman, [Misty lake](https://commons.wikimedia.org/wiki/File:Misty_lake_(Unsplash).jpg) | Wikimedia Commons | CC0 1.0 | Previous homepage and PNG photo collection |
+| Vladlane Vadek, [Night road](https://commons.wikimedia.org/wiki/File:Night_road_(Unsplash).jpg) | Wikimedia Commons | CC0 1.0 | Previous homepage and PNG photo collection |
+| Cater Yang, [Coffee shop](https://commons.wikimedia.org/wiki/File:Coffee_shop_(Unsplash).jpg) | Wikimedia Commons | CC0 1.0 | Previous homepage and PNG photo collection |
+| Sweet Ice Cream Photography, [Silhouette in the sea at sunset](https://commons.wikimedia.org/wiki/File:Silhouette_in_the_sea_at_sunset_(Unsplash).jpg) | Wikimedia Commons | CC0 1.0 | Previous homepage and PNG photo collection |
+| Matt Hoffman, [Urban Silence](https://commons.wikimedia.org/wiki/File:Urban_Silence_(Unsplash).jpg) | Wikimedia Commons | CC0 1.0 | Previous homepage and PNG photo collection |
 
 `rococostudio/Allusion_detection` has no repository license and must not be copied into a distributable build.
 

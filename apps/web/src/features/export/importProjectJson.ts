@@ -57,6 +57,10 @@ interface CloneContext {
 
 function collectIds(project: PoemProject, ids: Set<string>): void {
   ids.add(project.id);
+  for (const alternative of project.alternatives ?? []) {
+    ids.add(alternative.id);
+    ids.add(alternative.lineId);
+  }
   for (const source of project.sourcesUsed) {
     ids.add(source.id);
   }
@@ -169,6 +173,10 @@ function cloneProject(
     ])
   );
 
+  // A removed line still groups its orphaned alternatives in a copied draft.
+  for (const alternative of project.alternatives ?? []) {
+    if (!lineIds.has(alternative.lineId)) lineIds.set(alternative.lineId, nextId(cloneContext));
+  }
   const snapshots = project.snapshots.map((snapshot) => {
     const clonedSnapshotProject = cloneProject(snapshot.project, cloneContext);
     return {
@@ -224,6 +232,22 @@ function cloneProject(
       ),
       adoptedRange: cloneSpan(record.adoptedRange, sourceIds, aiRecordIds)
     })),
+    ...(project.alternatives ? {
+      alternatives: project.alternatives.map(item => ({
+        ...item,
+        id: nextId(cloneContext),
+        lineId: remapId(item.lineId, lineIds, "alternative line"),
+        ...(item.ai ? { ai: {
+          ...item.ai,
+          evidenceIds: item.ai.evidenceIds.map(id => sourceIds.get(id) ?? id)
+        } } : {}),
+        ...(item.spans ? { spans: item.spans.map(span => ({
+          ...span,
+          ...(span.sourceId ? { sourceId: sourceIds.get(span.sourceId) ?? span.sourceId } : {}),
+          ...(span.aiRecordId ? { aiRecordId: aiRecordIds.get(span.aiRecordId) ?? span.aiRecordId } : {})
+        })) } : {})
+      }))
+    } : {}),
     snapshots,
     ...(project.creationContext
       ? {

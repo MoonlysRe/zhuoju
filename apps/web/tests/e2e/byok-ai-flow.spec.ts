@@ -81,7 +81,7 @@ test("uses backend DeepSeek candidates and drafts only after explicit actions", 
     await route.fulfill({ status: 500, body: "bad" });
   });
 
-  await page.goto("/");
+  await page.goto("/compose");
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(originalLines.join("\n"));
   await page.getByRole("button", { name: "整理为创作简报" }).click();
@@ -98,7 +98,7 @@ test("uses backend DeepSeek candidates and drafts only after explicit actions", 
   await expect(page.getByText(candidateTexts[0]!)).toBeVisible();
   expect(candidateRequests).toBe(1);
 
-  await page.getByRole("button", { name: "采用此候选" }).first().click();
+  await page.getByRole("button", { name: /采用到第 \d+ 句/ }).first().click();
   await expect(page.getByLabel("第 1 句，七言")).toHaveValue(candidateTexts[0]);
   await expect(page.getByText("AI 草稿").first()).toBeVisible();
 

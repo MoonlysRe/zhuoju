@@ -13,7 +13,7 @@ export type ProjectRepositoryPort = Pick<
   | "listDeletedProjects"
   | "restoreProject"
   | "purgeProject"
->;
+> & Partial<Pick<ProjectRepository, "listAlternatives" | "putAlternative" | "deleteAlternative">>;
 
 const defaultRepository = new ProjectRepository(new ZhuojuDatabase());
 const ProjectRepositoryContext = createContext<ProjectRepositoryPort | null>(null);

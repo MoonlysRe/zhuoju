@@ -3,10 +3,12 @@ import { useNavigate } from "react-router-dom";
 
 import {
   FORM_LAYOUTS,
+  createBlankProject,
   markExactQuote,
   updateLineText,
   type CreationBrief,
   type CreationContext,
+  type ContextUpdateTarget,
   type EvidenceItem,
   type Form,
   type PoemProject,
@@ -26,6 +28,19 @@ import {
   selectDirection,
   type CorpusReferenceMatch
 } from "./creationContext.js";
+import {
+  applyContextEvolution,
+  appendCreationInterpretation,
+  buildInterpretationPromptView,
+  buildQuestionPromptView,
+  recoverInterruptedInterpretations,
+  updateInterpretationStatus
+} from "./contextEvolution.js";
+import {
+  contextLinesVersion,
+  isUnsupportedContextEvolution,
+  requestContextEvolution
+} from "./contextEvolutionClient.js";
 import {
   type BriefApiData,
   defaultProjectTitle,
@@ -72,7 +87,13 @@ export function useCreationComposer() {
     restoredSession?.brief ?? null
   );
   const [creationContext, setCreationContext] =
-    useState<CreationContext | null>(restoredSession?.creationContext ?? null);
+    useState<CreationContext | null>(
+      restoredSession?.creationContext
+        ? recoverInterruptedInterpretations(
+            restoredSession.creationContext
+          )
+        : null
+    );
   const [form, setForm] = useState<Form | null>(restoredSession?.form ?? null);
   const [skillLevel, setSkillLevel] = useState<SkillLevel>(
     () => restoredSession?.skillLevel ?? readStoredSkill() ?? "beginner"
@@ -86,7 +107,17 @@ export function useCreationComposer() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [startingDirect, setStartingDirect] = useState(false);
-  const [directForm, setDirectForm] = useState<Form>("qijue");
+  const [chosenForm, setDirectForm] = useState<Form | null>(null);
+  const [inputUse, setInputUse] = useState<"idea" | "verse" | null>(null);
+  const directPlan = planDraftImport(rawInput);
+  const directUse = inputUse ?? (directPlan.lines.length && !directPlan.ignoredText.length ? "verse" : "idea");
+  const longestForm = directPlan.lines.length > 4;
+  const fiveCharacters = directPlan.lines[0]?.length === 5;
+  const inferredForm = fiveCharacters ? (longestForm ? "wulv" : "wujue") : (longestForm ? "qilv" : "qijue");
+  const directForm = chosenForm ?? (directUse === "verse" ? directPlan.suggestedForm ?? inferredForm : "qijue");
+  const layout = FORM_LAYOUTS[directForm];
+  const verseFits = directPlan.lines.length > 0 && directPlan.lines.length <= layout.lineCount &&
+    directPlan.lines.every((line) => Array.from(line).length === layout.charactersPerLine);
   const [importPlan, setImportPlan] = useState<DraftImportPlan | null>(
     restoredSession?.importPlan ?? null
   );
@@ -112,10 +143,25 @@ export function useCreationComposer() {
       ? "上次 AI 补充未完成，已恢复本地简报；你可以继续选择，或稍后重新整理。"
       : restoredSession?.aiNotice ?? null
   );
+  const [contextEvolutionLoading, setContextEvolutionLoading] =
+    useState(false);
+  const [contextEvolutionError, setContextEvolutionError] =
+    useState<string | null>(null);
+  const [contextEvolutionNotice, setContextEvolutionNotice] =
+    useState<string | null>(null);
   const briefAbortRef = useRef<AbortController | null>(null);
+  const contextEvolutionAbortRef = useRef<AbortController | null>(null);
+  const latestCreationContextRef = useRef<CreationContext | null>(
+    restoredSession?.creationContext
+      ? recoverInterruptedInterpretations(
+          restoredSession.creationContext
+        )
+      : null
+  );
   const referenceAbortRef = useRef<AbortController | null>(null);
   const briefInteractionRef = useRef(false);
   const briefFieldsEditedRef = useRef(false);
+  latestCreationContextRef.current = creationContext;
 
   useEffect(() => {
     let active = true;
@@ -142,6 +188,7 @@ export function useCreationComposer() {
   useEffect(
     () => () => {
       briefAbortRef.current?.abort();
+      contextEvolutionAbortRef.current?.abort();
       referenceAbortRef.current?.abort();
     },
     []
@@ -408,100 +455,194 @@ export function useCreationComposer() {
     );
   }
 
-  function briefContextInput(currentBrief: CreationBrief): string {
-    return [
-      `原始输入：${currentBrief.rawInputs.join("\n")}`,
-      currentBrief.theme ? `主题：${currentBrief.theme}` : "",
-      currentBrief.scene ? `场景：${currentBrief.scene}` : "",
-      currentBrief.emotion ? `情绪：${currentBrief.emotion}` : "",
-      currentBrief.audience ? `受众：${currentBrief.audience}` : "",
-      currentBrief.season ? `节令：${currentBrief.season}` : "",
-      currentBrief.mustInclude.length > 0
-        ? `必含词：${currentBrief.mustInclude.join("、")}`
-        : "",
-      currentBrief.forbidden.length > 0
-        ? `禁用词：${currentBrief.forbidden.join("、")}`
-        : "",
-      currentBrief.notes ? `备注：${currentBrief.notes}` : ""
-    ]
-      .filter(Boolean)
-      .join("\n");
+  function sameTargets(
+    left: ContextUpdateTarget[],
+    right: ContextUpdateTarget[]
+  ): boolean {
+    return (
+      left.length === right.length &&
+      left.every((target) => right.includes(target))
+    );
   }
 
-  async function refreshCreationContext(): Promise<void> {
-    if (!brief || !creationContext) {
-      return;
+  async function evolveCreationContext(
+    targets: ContextUpdateTarget[],
+    text?: string
+  ): Promise<boolean> {
+    if (!brief || !creationContext || contextEvolutionLoading) {
+      return false;
     }
-    briefAbortRef.current?.abort();
+    const note = text?.trim() ?? "";
+    const now = new Date().toISOString();
+    let requestId: string = crypto.randomUUID();
+    let interpretationId: string | undefined;
+    let nextContext = creationContext;
+
+    if (note) {
+      const retryable = [...(creationContext.interpretations ?? [])]
+        .reverse()
+        .find(
+          (item) =>
+            item.status === "failed" &&
+            item.text === note &&
+            sameTargets(item.updateTargets, targets)
+        );
+      if (retryable) {
+        requestId = retryable.requestId ?? requestId;
+        interpretationId = retryable.id;
+        nextContext = updateInterpretationStatus(
+          creationContext,
+          retryable.id,
+          "pending",
+          { requestId }
+        );
+      } else {
+        nextContext = appendCreationInterpretation(creationContext, {
+          text: note,
+          updateTargets: targets,
+          ...(targets.length > 0 ? { requestId } : {}),
+          now
+        });
+        interpretationId = nextContext.interpretations?.at(-1)?.id;
+      }
+      setCreationContext(nextContext);
+      latestCreationContextRef.current = nextContext;
+    }
+
+    if (targets.length === 0) {
+      setContextEvolutionError(null);
+      setContextEvolutionNotice("补充理解已保存，未调用 AI。");
+      return true;
+    }
+
+    setContextEvolutionLoading(true);
+    setContextEvolutionError(null);
+    setContextEvolutionNotice(null);
     const controller = new AbortController();
-    briefAbortRef.current = controller;
-    briefFieldsEditedRef.current = false;
-    setBriefAiLoading(true);
-    setSessionAiState("loading");
-    setBriefAiNotice(null);
+    contextEvolutionAbortRef.current = controller;
+    const draftLines = includeDraftLines ? (importPlan?.lines ?? []) : [];
+    const questionView = buildQuestionPromptView(nextContext);
+    const interpretationView =
+      buildInterpretationPromptView(nextContext);
+    const selectedDirection = nextContext.directions.find(
+      (direction) => direction.status === "selected"
+    );
+
     try {
-      const data = await requestBrief(
+      const response = await requestContextEvolution(
         {
-          input: briefContextInput(brief),
-          suggestedForm: form as null
+          requestId,
+          projectId: null,
+          contextRevision: nextContext.revision,
+          linesVersion: contextLinesVersion(draftLines),
+          targets,
+          ...(note ? { note } : {}),
+          ...(targets.includes("questions")
+            ? { questionMode: "deepen" as const }
+            : {}),
+          seed: nextContext.seed,
+          brief: { ...brief },
+          form,
+          rhymeBook: null,
+          lines: draftLines,
+          questionPromptView: questionView.items,
+          omittedQuestionCount: questionView.omittedCount,
+          directions: nextContext.directions,
+          selectedDirectionId: selectedDirection?.id ?? null,
+          skeleton: nextContext.skeleton,
+          interpretationPromptView: interpretationView.items,
+          omittedInterpretationCount: interpretationView.omittedCount
         },
         { signal: controller.signal }
       );
-      if (data.routes.length !== 3) {
-        throw new Error("AI 简报结果格式不正确。");
-      }
       if (controller.signal.aborted) {
-        return;
+        return false;
       }
-      const now = new Date().toISOString();
-      const editedDuringRefresh = briefFieldsEditedRef.current;
-      setCreationContext((current) => {
-        if (!current) {
-          return current;
-        }
-        const refreshed = applyBriefRoutes(
-          current,
-          data.routes,
-          now,
-          data.questions ?? [],
-          { preserveSelections: false }
-        );
-        return editedDuringRefresh
-          ? markCreationContextDerivedStale(refreshed, now)
-          : refreshed;
-      });
-      if (!form && data.suggestedForm) {
-        setSuggestion({
-          form: data.suggestedForm,
-          reason: data.formReason
-        });
+      const current = latestCreationContextRef.current;
+      if (!current || current.revision !== nextContext.revision) {
+        throw new Error("上下文已变化，请重新提交。");
       }
-      setSessionAiState("settled");
-      setBriefAiNotice(
-        editedDuringRefresh
-          ? "重新推演期间简报又发生变化；请按最新简报再次推演。"
-          : "已按修改后的简报重新推演方向与骨架。"
+      const updated = applyContextEvolution(
+        current,
+        { requestId, interpretationId, targets },
+        response,
+        new Date().toISOString()
       );
-    } catch (requestError) {
-      if (
+      if (updated === current) {
+        throw new Error("AI 返回的上下文结果不完整。");
+      }
+      setCreationContext(updated);
+      latestCreationContextRef.current = updated;
+      setContextEvolutionNotice("创作上下文已更新。");
+      return true;
+    } catch (evolutionError) {
+      const aborted =
         controller.signal.aborted ||
-        (requestError instanceof Error &&
-          requestError.name === "AbortError")
-      ) {
-        return;
-      }
-      setSessionAiState("failed");
-      setBriefAiNotice(
-        requestError instanceof AiUnconfiguredError
-          ? AI_UNCONFIGURED_NOTICE
-          : "重新推演未完成；当前方向和骨架仍标记为过期，请稍后重试。"
+        (evolutionError instanceof Error &&
+          evolutionError.name === "AbortError");
+      const current = latestCreationContextRef.current ?? nextContext;
+      const failed = interpretationId
+        ? updateInterpretationStatus(
+            current,
+            interpretationId,
+            aborted ? "cancelled" : "failed",
+            {
+              appliedTargets: [],
+              error: aborted
+                ? "上下文更新已取消。"
+                : isUnsupportedContextEvolution(evolutionError)
+                  ? "当前后台版本尚未支持上下文演进。"
+                  : evolutionError instanceof Error
+                    ? evolutionError.message
+                    : "上下文更新失败。"
+            }
+          )
+        : current;
+      setCreationContext(failed);
+      latestCreationContextRef.current = failed;
+      setContextEvolutionError(
+        aborted
+          ? "上下文更新已取消。"
+          : isUnsupportedContextEvolution(evolutionError)
+            ? "当前后台版本尚未支持上下文演进；补充理解已本地保存。"
+            : evolutionError instanceof Error
+              ? evolutionError.message
+              : "上下文更新失败。"
       );
+      return false;
     } finally {
-      if (briefAbortRef.current === controller) {
-        briefAbortRef.current = null;
-        setBriefAiLoading(false);
+      if (contextEvolutionAbortRef.current === controller) {
+        contextEvolutionAbortRef.current = null;
+        setContextEvolutionLoading(false);
       }
     }
+  }
+
+  async function submitInterpretation(
+    text: string,
+    targets: ContextUpdateTarget[]
+  ): Promise<boolean> {
+    briefInteractionRef.current = true;
+    return evolveCreationContext(targets, text);
+  }
+
+  async function continueCreationQuestions(): Promise<void> {
+    briefInteractionRef.current = true;
+    await evolveCreationContext(["questions"]);
+  }
+
+  async function refreshCreationDirections(): Promise<void> {
+    briefInteractionRef.current = true;
+    await evolveCreationContext(["directions"]);
+  }
+
+  async function regenerateCreationSkeleton(): Promise<void> {
+    briefInteractionRef.current = true;
+    await evolveCreationContext(["skeleton"]);
+  }
+
+  function cancelContextEvolution(): void {
+    contextEvolutionAbortRef.current?.abort();
   }
 
   function chooseForm(nextForm: Form | null): void {
@@ -613,16 +754,17 @@ export function useCreationComposer() {
           }
           return imported;
         });
+        const original = project;
         project = {
           ...project,
           lines: importedLines,
           sourcesUsed: [...sourcesById.values()],
           updatedAt: new Date().toISOString()
         };
-        await repository.saveProject(project);
+        await repository.saveProject(project, original);
       }
       clearCreationSession();
-      navigate(`/workspace/${project.id}`);
+      navigate(`/workspace/${project.id}`, { state: { focusFirstEmpty: true } });
     } catch (createError) {
       setError(
         createError instanceof Error
@@ -641,15 +783,27 @@ export function useCreationComposer() {
     try {
       const now = new Date().toISOString();
       const dataVersion = await resolveMaterialDataVersion();
-      const project = await repository.createProject({
-        title: "未命名诗稿",
+      const seed = rawInput.trim();
+      if (seed && directUse === "verse" && !verseFits) {
+        setError("正文与所选诗体不匹配，请调整诗体或把输入作为题意。");
+        return;
+      }
+      const directBrief = seed ? parseBriefLocally(seed) : null;
+      const project = createBlankProject({
+        title: directPlan.title ?? (directBrief ? defaultProjectTitle(directBrief) : "未命名诗稿"),
+        ...(directBrief ? { brief: directBrief } : {}),
         skillLevel,
         form: directForm,
         dataVersion,
-        creationContext: createSeedContext("", now)
+        creationContext: createSeedContext(seed, now)
       });
+      if (seed && directUse === "verse") {
+        project.lines = project.lines.map((line, index) =>
+          directPlan.lines[index] ? updateLineText(line, directPlan.lines[index]!) : line);
+      }
+      await repository.saveProject(project, null);
       clearCreationSession();
-      navigate(`/workspace/${project.id}`);
+      navigate(`/workspace/${project.id}`, { state: { focusFirstEmpty: true } });
     } catch (createError) {
       setError(
         createError instanceof Error
@@ -676,6 +830,11 @@ export function useCreationComposer() {
     setIncludeDraftLines(true);
     setError(null);
     setBriefAiLoading(false);
+    contextEvolutionAbortRef.current?.abort();
+    contextEvolutionAbortRef.current = null;
+    setContextEvolutionLoading(false);
+    setContextEvolutionError(null);
+    setContextEvolutionNotice(null);
     setSessionAiState("idle");
     setBriefAiNotice(null);
     clearCreationSession();
@@ -706,7 +865,11 @@ export function useCreationComposer() {
 
   return {
     rawInput,
-    setRawInput,
+    setRawInput: (value: string) => { setRawInput(value); setInputUse(null); },
+    directPlan,
+    directUse,
+    setInputUse,
+    verseFits,
     brief,
     creationContext,
     form,
@@ -728,7 +891,14 @@ export function useCreationComposer() {
     chooseSkill,
     prepareBrief,
     updateBrief,
-    refreshCreationContext,
+    submitInterpretation,
+    continueCreationQuestions,
+    refreshCreationDirections,
+    regenerateCreationSkeleton,
+    cancelContextEvolution,
+    contextEvolutionLoading,
+    contextEvolutionError,
+    contextEvolutionNotice,
     chooseForm,
     createProject,
     startDirectProject,

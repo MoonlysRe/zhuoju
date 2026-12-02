@@ -145,7 +145,8 @@ describe("DraftLibrary", () => {
         expect.objectContaining({
           id: first.id,
           title: "秋江晚望"
-        })
+        }),
+        expect.objectContaining({ id: first.id })
       )
     );
 

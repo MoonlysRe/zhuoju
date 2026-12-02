@@ -3,10 +3,12 @@ import { z } from "zod";
 import { FORM_LAYOUTS } from "./forms.js";
 import type {
   AiGenerationRecord,
+  LineAlternative,
   AiPromptSnapshot,
   CreationContext,
   CreationDirection,
   CreationGlobalAnalysis,
+  CreationInterpretation,
   CreationQuestion,
   CreationReference,
   CreationSkeletonSlot,
@@ -84,9 +86,30 @@ export const CreationQuestionSchema: z.ZodType<CreationQuestion> = z
     status: z.enum(["pending", "answered", "skipped"]),
     answer: z.string().min(1).optional(),
       origin: z.enum(["local", "ai", "user"]),
-    basisRevision: z.number().int().nonnegative()
+    basisRevision: z.number().int().nonnegative(),
+    round: z.number().int().positive().optional()
   })
   .strict();
+
+const ContextUpdateTargetSchema = z.enum([
+  "directions",
+  "questions",
+  "skeleton"
+]);
+
+export const CreationInterpretationSchema: z.ZodType<CreationInterpretation> =
+  z
+    .object({
+      id: IdSchema,
+      text: z.string().min(1),
+      createdAt: IsoDateTimeSchema,
+      updateTargets: z.array(ContextUpdateTargetSchema),
+      requestId: IdSchema.optional(),
+      status: z.enum(["saved", "pending", "applied", "failed", "cancelled"]),
+      appliedTargets: z.array(ContextUpdateTargetSchema),
+      error: z.string().optional()
+    })
+    .strict();
 
 export const CreationDirectionSchema: z.ZodType<CreationDirection> = z
   .object({
@@ -187,6 +210,7 @@ export const CreationContextSchema: z.ZodType<CreationContext> = z
     directions: z.array(CreationDirectionSchema),
     skeleton: z.array(CreationSkeletonSlotSchema),
     references: z.array(CreationReferenceSchema),
+    interpretations: z.array(CreationInterpretationSchema).optional(),
     revision: z.number().int().nonnegative(),
     updatedAt: IsoDateTimeSchema,
     derivedStale: z.boolean().optional(),
@@ -393,6 +417,15 @@ export const AiGenerationRecordSchema: z.ZodType<AiGenerationRecord> = z
   })
   .strict();
 
+export const LineAlternativeSchema: z.ZodType<LineAlternative> = z.object({
+  id: IdSchema, lineId: IdSchema, lineIndex: z.number().int().nonnegative(),
+  baseText: z.string(), text: z.string(), origin: z.enum(["user", "ai", "ai_edited", "original"]),
+  range: TextRangeSchema.optional(), spans: z.array(LineSpanSchema).optional(),
+  ai: z.object({ provider: IdSchema, model: IdSchema, promptSnapshot: AiPromptSnapshotSchema,
+    evidenceIds: z.array(IdSchema) }).strict().optional(),
+  createdAt: IsoDateTimeSchema, updatedAt: IsoDateTimeSchema
+}).strict();
+
 const ProjectSnapshotSchema: z.ZodType<ProjectSnapshot> = z.lazy(() =>
   z
     .object({
@@ -434,6 +467,7 @@ const ProjectObjectSchema = z
     brief: CreationBriefSchema,
     form: FormConfigSchema.nullable(),
     lines: z.array(PoemLineSchema),
+    alternatives: z.array(LineAlternativeSchema).optional(),
     sourcesUsed: z.array(EvidenceItemSchema),
     snapshots: z.array(ProjectSnapshotSchema),
     adoptedAiRecords: z.array(AiGenerationRecordSchema),
@@ -445,6 +479,7 @@ const ProjectObjectSchema = z
   })
   .strict()
   .superRefine((project, context) => {
+    reportDuplicateIds(project.alternatives ?? [], "alternatives", context);
     reportDuplicateIds(project.lines, "lines", context);
     reportDuplicateIds(project.sourcesUsed, "sourcesUsed", context);
     reportDuplicateIds(project.snapshots, "snapshots", context);

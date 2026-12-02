@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 import type { ProjectSummary } from "../../lib/db/projectRepository.js";
 import {
   formLabels,
-  formatUpdatedAt
+  formatUpdatedAt,
+  matchingDraftExcerpt
 } from "./draftLibraryModel.js";
 
 interface DraftLibraryListProps {
   drafts: ProjectSummary[];
+  search: string;
   editingId: string | null;
   titleDraft: string;
   busyId: string | null;
@@ -23,6 +25,7 @@ interface DraftLibraryListProps {
 
 export function DraftLibraryList({
   drafts,
+  search,
   editingId,
   titleDraft,
   busyId,
@@ -35,7 +38,8 @@ export function DraftLibraryList({
   return (
     <ul className="draft-library-list">
       {drafts.map((draft) => {
-        const actionLabel = `${draft.title}》：${draft.excerpt}`;
+        const excerpt = matchingDraftExcerpt(draft, search) ?? draft.excerpt;
+        const actionLabel = `${draft.title}》：${excerpt}`;
         const isEditing = editingId === draft.id;
         const isBusy = busyId === draft.id;
         return (
@@ -54,7 +58,7 @@ export function DraftLibraryList({
                   {formatUpdatedAt(draft.updatedAt)}
                 </time>
               </div>
-              <p className="draft-library-excerpt">{draft.excerpt}</p>
+              <p className="draft-library-excerpt">{excerpt}</p>
 
               {isEditing ? (
                 <form

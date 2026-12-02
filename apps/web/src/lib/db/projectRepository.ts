@@ -1,5 +1,7 @@
 import {
   PoemProjectSchema,
+  LineAlternativeSchema,
+  type LineAlternative,
   createBlankProject,
   type Form,
   type PoemProject
@@ -11,6 +13,7 @@ import {
   type StoredTrashedProject
 } from "./database.js";
 import { ProjectRepositoryError } from "./errors.js";
+import { originalBriefInputs } from "../../features/brief/creationContext.js";
 
 export interface ProjectSummary {
   id: string;
@@ -19,6 +22,7 @@ export interface ProjectSummary {
   formType: Form | null;
   lineCount: number;
   excerpt: string;
+  searchTexts?: string[];
   hasBody: boolean;
   updatedAt: string;
 }
@@ -39,8 +43,10 @@ function toOperationError(error: unknown): ProjectRepositoryError {
   );
 }
 
-function parseStoredProject(value: unknown, projectId: string): PoemProject {
-  const result = PoemProjectSchema.safeParse(value);
+function parseStoredProject(value: PoemProject & { storageRevision?: string }, projectId: string): PoemProject {
+  const data = { ...value };
+  delete data.storageRevision;
+  const result = PoemProjectSchema.safeParse(data);
   if (!result.success) {
     throw new ProjectRepositoryError(
       "CORRUPT_PROJECT",
@@ -55,6 +61,12 @@ function parseStoredProject(value: unknown, projectId: string): PoemProject {
   return result.data;
 }
 
+function fromStoredAlternative(row: LineAlternative & { projectId: string }): LineAlternative {
+  const { projectId, ...alternative } = row;
+  if (!projectId) throw new ProjectRepositoryError("CORRUPT_PROJECT", "备选缺少所属草稿。");
+  return LineAlternativeSchema.parse(alternative);
+}
+
 function toStoredSnapshot(projectId: string, snapshot: PoemProject["snapshots"][number]) {
   return {
     id: snapshot.id,
@@ -65,23 +77,68 @@ function toStoredSnapshot(projectId: string, snapshot: PoemProject["snapshots"][
 }
 
 export class ProjectRepository {
+  // Revision tokens belong to local storage, outside the exported poem schema.
+  private readonly revisions = new WeakMap<PoemProject, string>();
+
   constructor(private readonly database: ZhuojuDatabase) {}
 
   async createProject(
     input: Parameters<typeof createBlankProject>[0] = {}
   ): Promise<PoemProject> {
     const project = createBlankProject(input);
-    await this.saveProject(project);
+    await this.saveProject(project, null);
     return project;
   }
 
   async getProject(id: string): Promise<PoemProject | null> {
     try {
-      const stored = await this.database.projects.get(id);
-      return stored === undefined ? null : parseStoredProject(stored, id);
+      return await this.database.transaction("r", this.database.projects, this.database.alternatives, async () => {
+        const stored = await this.database.projects.get(id);
+        if (!stored) return null;
+        const project = parseStoredProject(stored, id);
+        const alternatives = await this.listAlternatives(id);
+        if (alternatives.length) project.alternatives = alternatives;
+        this.revisions.set(project, stored.storageRevision ?? "legacy");
+        return project;
+      });
     } catch (error) {
       throw toOperationError(error);
     }
+  }
+
+  async listAlternatives(projectId: string): Promise<LineAlternative[]> {
+    const rows = await this.database.alternatives.where("projectId").equals(projectId).toArray();
+    return rows.map(fromStoredAlternative);
+  }
+
+  async putAlternative(projectId: string, input: LineAlternative, expected: LineAlternative | null): Promise<LineAlternative> {
+    const next = LineAlternativeSchema.parse(input);
+    return this.database.transaction("rw", this.database.projects, this.database.alternatives, async () => {
+      if (!await this.database.projects.get(projectId)) {
+        throw new ProjectRepositoryError("SAVE_CONFLICT", "草稿已移除，无法写入备选。");
+      }
+      const stored = await this.database.alternatives.get([projectId, next.id]);
+      const current = stored && fromStoredAlternative(stored);
+      if (JSON.stringify(current) === JSON.stringify(next)) return next;
+      if (JSON.stringify(current ?? null) !== JSON.stringify(expected && LineAlternativeSchema.parse(expected))) {
+        next.id = crypto.randomUUID();
+      }
+      await this.database.alternatives.put({ ...next, projectId });
+      return next;
+    });
+  }
+
+  async deleteAlternative(projectId: string, expected: LineAlternative): Promise<void> {
+    await this.database.transaction("rw", this.database.projects, this.database.alternatives, async () => {
+      if (!await this.database.projects.get(projectId)) throw new ProjectRepositoryError("SAVE_CONFLICT", "草稿已移除。");
+      const key: [string, string] = [projectId, expected.id];
+      const current = await this.database.alternatives.get(key);
+      if (!current) return;
+      if (JSON.stringify(fromStoredAlternative(current)) !== JSON.stringify(LineAlternativeSchema.parse(expected))) {
+        throw new ProjectRepositoryError("SAVE_CONFLICT", "备选已由另一窗口修改，请重新查看。");
+      }
+      await this.database.alternatives.delete(key);
+    });
   }
 
   async listProjects(): Promise<ProjectSummary[]> {
@@ -120,7 +177,7 @@ export class ProjectRepository {
     }
   }
 
-  async saveProject(project: PoemProject): Promise<void> {
+  async saveProject(project: PoemProject, expected?: PoemProject | null, replaceAlternatives = false): Promise<void> {
     const result = PoemProjectSchema.safeParse(project);
     if (!result.success) {
       throw new ProjectRepositoryError(
@@ -133,13 +190,38 @@ export class ProjectRepository {
       );
     }
 
+    const storageRevision = crypto.randomUUID();
     try {
       await this.database.transaction(
         "rw",
         this.database.projects,
         this.database.snapshots,
+        this.database.alternatives,
+        this.database.trashedProjects,
         async () => {
-          await this.database.projects.put(result.data);
+          const stored = await this.database.projects.get(project.id);
+          const stale = expected && (!stored || expected.id !== project.id ||
+            this.revisions.get(expected) !== (stored.storageRevision ?? "legacy"));
+          if (stale || (expected === null && stored) ||
+              (!stored && await this.database.trashedProjects.get(project.id))) {
+            throw new ProjectRepositoryError("SAVE_CONFLICT",
+              "此稿已在另一窗口更新或移入回收站。", { projectId: project.id });
+          }
+          if (replaceAlternatives) {
+            const current = await this.listAlternatives(project.id);
+            if (JSON.stringify(current) !== JSON.stringify(expected?.alternatives ?? [])) {
+              throw new ProjectRepositoryError("SAVE_CONFLICT", "备选已变化，请重新导入。");
+            }
+            await this.database.alternatives.where("projectId").equals(project.id).delete();
+          }
+          const baselineIds = new Set(replaceAlternatives ? [] : expected?.alternatives?.map(item => item.id));
+          const { alternatives = [], ...body } = result.data;
+          for (const item of alternatives) {
+            if (!baselineIds.has(item.id) && !await this.database.alternatives.get([project.id, item.id])) {
+              await this.database.alternatives.add({ ...item, projectId: project.id });
+            }
+          }
+          await this.database.projects.put({ ...body, storageRevision });
           await this.database.snapshots.where("projectId").equals(result.data.id).delete();
 
           if (result.data.snapshots.length > 0) {
@@ -151,6 +233,7 @@ export class ProjectRepository {
           }
         }
       );
+      this.revisions.set(project, storageRevision);
     } catch (error) {
       throw toOperationError(error);
     }
@@ -194,7 +277,7 @@ export class ProjectRepository {
             return;
           }
           const project = parseStoredProject(stored.project, id);
-          await this.database.projects.put(project);
+          await this.database.projects.put({ ...project, storageRevision: crypto.randomUUID() });
           await this.database.trashedProjects.delete(id);
         }
       );
@@ -208,8 +291,10 @@ export class ProjectRepository {
       await this.database.transaction(
         "rw",
         this.database.snapshots,
+        this.database.alternatives,
         this.database.trashedProjects,
         async () => {
+          await this.database.alternatives.where("projectId").equals(id).delete();
           await this.database.snapshots.where("projectId").equals(id).delete();
           await this.database.trashedProjects.delete(id);
         }
@@ -226,6 +311,11 @@ export class ProjectRepository {
       status: project.status,
       formType: project.form?.type ?? null,
       lineCount: project.lines.length,
+      searchTexts: [
+        ...project.lines.map((line) => line.text),
+        project.brief.theme ?? "",
+        ...originalBriefInputs(project.brief, project.creationContext)
+      ].filter((text) => text.trim()),
       excerpt:
         project.lines.find((line) => line.text.trim())?.text.trim() ??
         project.brief.theme?.trim() ??

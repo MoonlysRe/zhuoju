@@ -1,4 +1,5 @@
 import type {
+  CreationBrief,
   CreationContext,
   CreationDirection,
   CreationQuestion,
@@ -98,8 +99,20 @@ function keyQuestion(): CreationQuestion {
     whyItMatters: "它会决定后面的意象选择和转折方式。",
     status: "pending",
     origin: "local",
-    basisRevision: 1
+    basisRevision: 1,
+    round: 1
   };
+}
+
+export const openingQuestion = "你刚才注意到了什么？";
+
+export function originalBriefInputs(
+  brief: CreationBrief,
+  context?: CreationContext | null
+): string[] {
+  if (brief.rawInputs.some((input) => input.trim())) return brief.rawInputs;
+  const openingAnswer = context?.questions.find((item) => item.prompt === openingQuestion)?.answer;
+  return openingAnswer?.trim() ? [openingAnswer] : brief.rawInputs;
 }
 
 export function createSeedContext(seed: string, now: string): CreationContext {
@@ -109,7 +122,12 @@ export function createSeedContext(seed: string, now: string): CreationContext {
     schemaVersion: 1,
     stage: "seed",
     seed: normalizedSeed || DIRECT_START_SEED_MARKER,
-    questions: [keyQuestion()],
+    questions: [normalizedSeed ? keyQuestion() : {
+      ...keyQuestion(),
+      prompt: openingQuestion,
+      options: ["眼前的一样东西", "刚发生的一件事"],
+      whyItMatters: "用一个具体细节找到落笔的位置。"
+    }],
     directions: fallbackDirections(directionSeed),
     skeleton: [],
     references: [],
@@ -195,14 +213,15 @@ export function applyBriefRoutes(
   );
   const nextQuestions =
     questions.length > 0 && (!hasAnsweredQuestion || !preserveSelections)
-      ? questions.slice(0, 2).map((question, index) => ({
+      ? questions.map((question, index) => ({
           id: context.questions[index]?.id ?? createId(`question-${index + 1}`),
           prompt: question.prompt,
           options: [...question.options],
           whyItMatters: question.whyItMatters,
           status: "pending" as const,
           origin: "ai" as const,
-          basisRevision: revision
+          basisRevision: revision,
+          round: 1
         }))
       : context.questions;
   return {
@@ -226,12 +245,12 @@ export function applyBriefRoutes(
 export function answerQuestion(
   context: CreationContext,
   questionId: string,
-  answer: string,
+  answer: string | null,
   now: string
 ): CreationContext {
-  const trimmedAnswer = answer.trim();
+  const trimmedAnswer = answer?.trim();
   const question = context.questions.find((item) => item.id === questionId);
-  if (!question || !trimmedAnswer) {
+  if (!question || (answer !== null && !trimmedAnswer)) {
     return context;
   }
 
@@ -242,7 +261,7 @@ export function answerQuestion(
       item.id === questionId
         ? {
             ...item,
-            status: "answered",
+            status: answer === null ? "skipped" : "answered",
             answer: trimmedAnswer,
             origin: "user",
             basisRevision: revision

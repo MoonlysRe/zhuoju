@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CreationReferenceSchema, PoemProjectSchema } from "../src/schema.js";
+import {
+  CreationContextSchema,
+  CreationReferenceSchema,
+  PoemProjectSchema
+} from "../src/schema.js";
 import type { PoemProject } from "../src/types.js";
 
 function makeProject(): PoemProject {
@@ -243,6 +247,61 @@ describe("PoemProjectSchema", () => {
     ];
 
     expect(PoemProjectSchema.safeParse(project).success).toBe(true);
+  });
+});
+
+describe("CreationContextSchema", () => {
+  const context = {
+    schemaVersion: 1,
+    stage: "skeleton",
+    seed: "秋夜",
+    questions: [],
+    directions: [],
+    skeleton: [],
+    references: [],
+    revision: 2,
+    updatedAt: "2026-11-22T00:00:00.000Z"
+  } as const;
+
+  it("keeps legacy contexts without interpretations valid", () => {
+    expect(CreationContextSchema.safeParse(context).success).toBe(true);
+  });
+
+  it("validates interpretation status and applied targets", () => {
+    const parsed = CreationContextSchema.safeParse({
+      ...context,
+      interpretations: [
+        {
+          id: "interpretation-1",
+          text: "后来觉得等待是时间本身。",
+          createdAt: "2026-11-22T00:01:00.000Z",
+          updateTargets: ["directions", "questions"],
+          requestId: "request-1",
+          status: "applied",
+          appliedTargets: ["directions", "questions"]
+        }
+      ]
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects unknown interpretation status", () => {
+    const parsed = CreationContextSchema.safeParse({
+      ...context,
+      interpretations: [
+        {
+          id: "interpretation-1",
+          text: "补充",
+          createdAt: "2026-11-22T00:01:00.000Z",
+          updateTargets: [],
+          status: "queued",
+          appliedTargets: []
+        }
+      ]
+    });
+
+    expect(parsed.success).toBe(false);
   });
 });
 

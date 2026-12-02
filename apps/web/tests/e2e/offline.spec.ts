@@ -28,19 +28,15 @@ test("reloads from a first-install shell without an extra online refresh", async
   await page.reload();
 
   await expect(page.getByRole("heading", { name: "琢句" })).toBeVisible();
-  await page
-    .getByRole("button", { name: "跳过，按入门开始" })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "跳过，按入门开始" })
-  ).toHaveCount(0);
+  await page.getByRole("button", { name: "开始写", exact: true }).click();
+  await expect(page.getByLabel("第 1 句，七言")).toBeEditable();
 });
 
 test("installs the shell, reloads offline, edits, searches, and checks meter", async ({
   page,
   context
 }) => {
-  await page.goto("/");
+  await page.goto("/compose");
   await page.getByRole("button", { name: "跳过，按入门开始" }).click();
   await page.getByLabel("题意、笔记或已有草稿").fill(lines.join("\n"));
   await page.getByRole("button", { name: "整理为创作简报" }).click();
@@ -95,6 +91,7 @@ test("installs the shell, reloads offline, edits, searches, and checks meter", a
   expect(exportedProject.dataVersion).toBe(expectedPackVersion);
 
   await page.goto(projectUrl);
+  await page.getByRole("button", { name: "格律详情" }).click();
   await expect(page.getByRole("heading", { name: "格律与韵书" })).toBeVisible();
 });
 

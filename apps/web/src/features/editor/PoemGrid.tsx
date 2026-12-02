@@ -4,6 +4,8 @@ import {
   FORM_LAYOUTS,
   mergeAdjacentLocks,
   normalizeLocks,
+  type ConstraintReport,
+  type Form,
   type LockLevel,
   type LockTarget,
   type PoemProject,
@@ -14,6 +16,8 @@ import { LineEditor } from "./LineEditor.js";
 import { LockToolbar } from "./LockToolbar.js";
 import { SourceBadge } from "./SourceBadge.js";
 import { sanitizeLineText } from "./editorState.js";
+import { ScrollFrame } from "../../app/ScrollFrame";
+import { formLabels } from "../brief/creationComposerModel";
 
 export interface LineTextChange {
   lineId: string;
@@ -27,14 +31,49 @@ export interface LineLockChange {
 
 interface PoemGridProps {
   project: PoemProject;
+  meterReport?: ConstraintReport | undefined;
+  alternativesByLine?: Record<string, number>;
+  onTrial?: (index: number) => void;
+  currentSelection?: { lineIndex: number; selection: TextRange } | null;
+  onWorkshop?: (lineIndex: number) => void;
   onLinesChange: (changes: LineTextChange[]) => void;
   onLockChanges?: (changes: LineLockChange[]) => void;
   onCharacterFocus?: (lineIndex: number, charIndex: number) => void;
   onSelectionChange?: (lineIndex: number, range: TextRange) => void;
 }
 
+function structureRolesForLines(
+  formType: Form | undefined,
+  lineCount: number,
+  skeletonRoles: string[]
+): string[] {
+  const coupletForm = formType === "wulv" || formType === "qilv";
+  const fallbackRoles = coupletForm
+    ? ["首联", "颔联", "颈联", "尾联"]
+    : ["起", "承", "转", "合"];
+  const roles = skeletonRoles.length > 0 ? skeletonRoles : fallbackRoles;
+
+  if (!coupletForm) {
+    return Array.from({ length: lineCount }, (_, index) => roles[index] ?? "");
+  }
+
+  if (roles.length >= lineCount) {
+    return roles.slice(0, lineCount);
+  }
+
+  const coupletRoles =
+    roles.length >= Math.ceil(lineCount / 2) ? roles : fallbackRoles;
+  return Array.from({ length: lineCount }, (_, index) => {
+    const role = coupletRoles[Math.floor(index / 2)];
+    return role ? `${role}·${index % 2 === 0 ? "出句" : "对句"}` : "";
+  });
+}
+
 export function PoemGrid({
   project,
+  meterReport, alternativesByLine, onTrial,
+  currentSelection,
+  onWorkshop,
   onLinesChange,
   onLockChanges,
   onCharacterFocus,
@@ -42,18 +81,22 @@ export function PoemGrid({
 }: PoemGridProps) {
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const [activeLineIndex, setActiveLineIndex] = useState(0);
-  const activeLineIndexRef = useRef(0);
-  const [selection, setSelection] = useState<TextRange>({ start: 0, end: 0 });
-  const selectionAnchor = useRef(0);
+  const [local, setLocal] = useState({ lineIndex: 0, selection: { start: 0, end: 0 } });
+  const { lineIndex: activeLineIndex, selection } = currentSelection ?? local;
+  function select(lineIndex: number, range: TextRange, charIndex = range.start): void {
+    if (currentSelection === undefined) setLocal({ lineIndex, selection: range });
+    onSelectionChange?.(lineIndex, range);
+    onCharacterFocus?.(lineIndex, charIndex);
+  }
+  const selectionAnchor = useRef({ lineIndex: 0, charIndex: 0 });
   const charactersPerLine = project.form
     ? FORM_LAYOUTS[project.form.type].charactersPerLine
     : Math.max(5, ...project.lines.map((line) => line.tonePattern.length));
-  const structureRoles =
-    project.creationContext?.skeleton.map((slot) => slot.role) ??
-    (project.form?.type === "wulv" || project.form?.type === "qilv"
-      ? ["首联", "颔联", "颈联", "尾联"]
-      : ["起", "承", "转", "合"]);
+  const structureRoles = structureRolesForLines(
+    project.form?.type,
+    project.lines.length,
+    project.creationContext?.skeleton.map((slot) => slot.role) ?? []
+  );
 
   if (project.lines.length === 0) {
     return (
@@ -215,33 +258,27 @@ export function PoemGrid({
     }
 
     const extendsCurrentLine =
-      options.extend && activeLineIndexRef.current === lineIndex;
+      options.extend && selectionAnchor.current.lineIndex === lineIndex;
     if (!extendsCurrentLine) {
-      selectionAnchor.current = charIndex;
+      selectionAnchor.current = { lineIndex, charIndex };
     }
 
     const start = extendsCurrentLine
-      ? Math.min(selectionAnchor.current, charIndex)
+      ? Math.min(selectionAnchor.current.charIndex, charIndex)
       : charIndex;
     const end = extendsCurrentLine
-      ? Math.max(selectionAnchor.current, charIndex) + 1
+      ? Math.max(selectionAnchor.current.charIndex, charIndex) + 1
       : charIndex + 1;
     const nextSelection = { start, end };
-    activeLineIndexRef.current = lineIndex;
-    setActiveLineIndex(lineIndex);
-    setSelection(nextSelection);
-    onSelectionChange?.(lineIndex, nextSelection);
-    onCharacterFocus?.(lineIndex, charIndex);
+    select(lineIndex, nextSelection, charIndex);
   }
 
   return (
     <section className="poem-grid-panel" aria-label="诗句网格">
+      <ScrollFrame className="manuscript-frame" />
       <div className="poem-grid-heading">
-        <div>
-          <p className="eyebrow">结构化编辑</p>
-          <h2>逐句录入</h2>
-        </div>
-        <p>点选字位，或直接拖选诗句；选中后可在本句下方锁定范围。</p>
+        <h2>诗稿</h2>
+        {project.form && <p>{formLabels[project.form.type]} · {project.lines.filter((line) => line.text).length} / {project.lines.length} 句</p>}
       </div>
 
       <div className="poem-grid">
@@ -261,13 +298,12 @@ export function PoemGrid({
               onKeyDown={handleKeyDown}
               onPasteLines={pasteLines}
               onSelectionChange={(lineIndex, range) => {
-                activeLineIndexRef.current = lineIndex;
-                setActiveLineIndex(lineIndex);
-                setSelection(range);
-                selectionAnchor.current = range.start;
-                onSelectionChange?.(lineIndex, range);
-                onCharacterFocus?.(lineIndex, range.start);
+                selectionAnchor.current = { lineIndex, charIndex: range.start };
+                select(lineIndex, range);
               }}
+              meterCharacters={meterReport?.characters[index]}
+              meterIssues={meterReport?.issues.filter(issue => issue.lineIndex === index)}
+              onWorkshop={onWorkshop}
               onCharacterSelect={selectCharacters}
               onQuickLock={(lineIndex, range) =>
                 applyLock(
@@ -279,19 +315,49 @@ export function PoemGrid({
               structureRole={structureRoles[index]}
               selection={index === activeLineIndex ? selection : undefined}
             />
-            {index === activeLineIndex ? (
+            {onTrial && (index === activeLineIndex || line.text || alternativesByLine?.[line.id]) ? <button className="trial-entry text-action" type="button" onClick={() => onTrial(index)}
+              aria-label={`第 ${index + 1} 句：试个写法，备选 ${alternativesByLine?.[line.id] ?? 0}`}>
+              试个写法{alternativesByLine?.[line.id] ? ` · 备选 ${alternativesByLine[line.id]}` : ""}
+            </button> : null}
+            {index === activeLineIndex && line.text ? (
               <LockToolbar
                 line={line}
                 lineIndex={index}
                 selection={selection}
                 onApply={(level, range) => applyLock(level, range, index)}
-                onClearSelection={() => setSelection({ start: 0, end: 0 })}
+                onClearSelection={() => select(index, { start: 0, end: 0 })}
                 onRemoveLock={
                   onLockChanges
                     ? (target) => removeLock(index, target)
                     : undefined
                 }
               />
+            ) : null}
+            {index === activeLineIndex && line.text && onLockChanges ? (
+              <details className="touch-range">
+                <summary>选字锁定</summary>
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  const first = Number(data.get("first"));
+                  const last = Number(data.get("last"));
+                  applyLock(first === last ? "character" : "word", {
+                    start: Math.min(first, last), end: Math.max(first, last) + 1
+                  }, index);
+                }}>
+                  {(["first", "last"] as const).map((edge) => (
+                    <label key={edge}>
+                      {edge === "first" ? "起始字" : "结束字"}
+                      <select name={edge}>
+                        {Array.from(line.text, (char, charIndex) => (
+                          <option key={charIndex} value={charIndex}>{charIndex + 1} · {char}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                  <button className="secondary-action button-reset" type="submit">锁定范围</button>
+                </form>
+              </details>
             ) : null}
             {line.spans.length > 0 ? (
               <div className="source-badge-row">

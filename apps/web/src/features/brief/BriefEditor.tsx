@@ -6,6 +6,8 @@ interface BriefEditorProps {
   form: Form | null;
   onFormChange?: (form: Form | null) => void;
   showFormControls?: boolean;
+  compact?: boolean;
+  originalInputs?: string[];
 }
 
 const formOptions: Array<{ value: Form; label: string }> = [
@@ -31,8 +33,11 @@ export function BriefEditor({
   onChange,
   form,
   onFormChange,
-  showFormControls = false
+  showFormControls = false,
+  compact = false,
+  originalInputs = brief.rawInputs
 }: BriefEditorProps) {
+  const rawInput = originalInputs.join("\n");
   function update<Key extends keyof CreationBrief>(key: Key, value: CreationBrief[Key]): void {
     onChange({
       ...brief,
@@ -41,21 +46,22 @@ export function BriefEditor({
   }
 
   return (
-    <div className="brief-editor">
-      <label>
+    <div className={compact ? "brief-editor brief-editor--compact" : "brief-editor"}>
+      {!compact && <label>
         原始输入
         <textarea
           aria-label="原始输入"
           readOnly
           rows={4}
-          value={brief.rawInputs.join("\n")}
+          value={rawInput}
         />
-      </label>
+      </label>}
 
       <div className="field-grid">
         <label>
           主题
           <input
+            placeholder={compact ? "给这首诗一个主题" : undefined}
             value={brief.theme ?? ""}
             onChange={(event) => update("theme", event.target.value)}
           />
@@ -77,7 +83,7 @@ export function BriefEditor({
               ))}
             </select>
           </label>
-        ) : (
+        ) : !compact && (
           <p className="field-readout">
             当前诗体：
             {form
@@ -150,6 +156,13 @@ export function BriefEditor({
           />
         </label>
       </details>
+
+      {compact && rawInput.trim() && (
+        <details className="brief-editor-disclosure">
+          <summary>原始输入</summary>
+          <p className="brief-source-note">{rawInput}</p>
+        </details>
+      )}
     </div>
   );
 }

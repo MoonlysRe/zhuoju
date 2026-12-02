@@ -23,6 +23,16 @@ export function formatUpdatedAt(value: string): string {
   }).format(new Date(value));
 }
 
+export function matchingDraftExcerpt(draft: ProjectSummary, search: string): string | undefined {
+  const query = search.trim().toLocaleLowerCase("zh-CN");
+  if (!query || draft.title.toLocaleLowerCase("zh-CN").includes(query)) {
+    return draft.excerpt;
+  }
+  return (draft.searchTexts ?? [draft.excerpt]).find((text) =>
+    text.toLocaleLowerCase("zh-CN").includes(query)
+  );
+}
+
 export function visibleDrafts(
   drafts: ProjectSummary[],
   search: string,
@@ -30,14 +40,8 @@ export function visibleDrafts(
   formFilter: DraftFormFilter,
   sort: DraftSort
 ): ProjectSummary[] {
-  const query = search.trim().toLocaleLowerCase("zh-CN");
   return drafts
-    .filter(
-      (draft) =>
-        !query ||
-        draft.title.toLocaleLowerCase("zh-CN").includes(query) ||
-        draft.excerpt.toLocaleLowerCase("zh-CN").includes(query)
-    )
+    .filter((draft) => matchingDraftExcerpt(draft, search) !== undefined)
     .filter((draft) =>
       formFilter === "all"
         ? true

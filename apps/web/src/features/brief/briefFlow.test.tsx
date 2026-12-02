@@ -18,9 +18,9 @@ function createRepository(): ProjectRepository {
   return new ProjectRepository(database);
 }
 
-function renderFlow(repository = createRepository()) {
+function renderFlow(repository = createRepository(), route = "/compose") {
   render(
-    <MemoryRouter initialEntries={["/"]}>
+    <MemoryRouter initialEntries={[route]}>
       <App repository={repository} />
     </MemoryRouter>
   );
@@ -146,14 +146,14 @@ describe("brief creation flow", () => {
     const repository = renderFlow();
 
     await user.selectOptions(
-      screen.getByLabelText("直接开始的诗体"),
+      await screen.findByLabelText("直接开始的诗体"),
       "wulv"
     );
     await user.click(screen.getByRole("button", { name: "直接开始写" }));
 
     expect(await screen.findByRole("heading", { name: "创作工作台" })).toBeTruthy();
     expect(
-      await screen.findByRole("heading", { name: "从第一句开始" })
+      await screen.findByRole("button", { name: /^题意$/ })
     ).toBeTruthy();
     expect(
       screen.queryByText(/旧项目没有正式创作上下文/)
@@ -169,6 +169,25 @@ describe("brief creation flow", () => {
     expect(project?.dataVersion).toBe("offline-v9");
   });
 
+  it.each([
+    ["晚自习回来，雪地上只有我一个人的脚印", undefined, ""],
+    ["孤帆一片日边来", undefined, "孤帆一片日边来"],
+    ["孤帆一片日边来", "idea", ""],
+    ["窗前明月光，疑是地上霜。举头望明月，低头思故乡。", undefined, "窗前明月光"]
+  ])("starts locally with %s and preserves the input", async (seed, choice, firstLine) => {
+    const user = userEvent.setup();
+    const repository = renderFlow();
+    await user.type(await screen.findByLabelText("题意、笔记或已有草稿"), seed!);
+    if (choice) await user.click(screen.getByLabelText("作为题意"));
+    await user.click(screen.getByRole("button", { name: "直接开始写" }));
+    await screen.findByRole("heading", { name: "创作工作台" });
+    const [summary] = await repository.listProjects();
+    const project = await repository.getProject(summary!.id);
+    expect(project?.brief.rawInputs).toContain(seed);
+    expect(project?.lines[0]?.text).toBe(firstLine);
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => /\/v1\/(brief|assist)/.test(String(url)))).toBe(false);
+  });
+
   it("opens the newest local draft from the home page", async () => {
     const user = userEvent.setup();
     const repository = createRepository();
@@ -181,10 +200,10 @@ describe("brief creation flow", () => {
       now: "2026-11-21T08:00:00Z"
     });
     localStorage.setItem("zhuoju.skillLevel", "beginner");
-    renderFlow(repository);
+    renderFlow(repository, "/");
 
     const continueLink = await screen.findByRole("link", {
-      name: /继续写作《最近一稿》/
+      name: /继续写.*最近一稿/
     });
     expect(continueLink.getAttribute("href")).toBe(
       `/workspace/${newest.id}`
@@ -354,24 +373,95 @@ describe("brief creation flow", () => {
     ).toBeTruthy();
   });
 
+  it("persists a saved-only interpretation across a brief page refresh", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.type(screen.getByLabelText("题意、笔记或已有草稿"), "孤灯");
+    await user.click(screen.getByRole("button", { name: "整理为创作简报" }));
+    await screen.findByRole("button", { name: /灯在，人未归/ });
+    await user.click(
+      screen.getByRole("button", { name: "补充理解并更新" })
+    );
+    await user.type(
+      screen.getByPlaceholderText(/后来觉得等待的不是某个人/),
+      "等待的是时间本身。"
+    );
+    await user.click(screen.getByRole("button", { name: "仅保存理解" }));
+
+    await waitFor(() => {
+      const session = JSON.parse(
+        localStorage.getItem(CREATION_SESSION_STORAGE_KEY) ?? "{}"
+      ) as {
+        creationContext?: {
+          interpretations?: Array<{ text: string; status: string }>;
+        };
+      };
+      expect(session.creationContext?.interpretations?.at(-1)).toMatchObject({
+        text: "等待的是时间本身。",
+        status: "saved"
+      });
+    });
+
+    cleanup();
+    renderFlow();
+
+    expect(screen.getByText("等待的是时间本身。")).toBeTruthy();
+  });
+
   it("marks edited brief context stale and re-evaluates the directions", async () => {
     const user = userEvent.setup();
     let briefCalls = 0;
+    let evolveCalls = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         if (String(input) === "/v1/similarity") {
           return fetchResponse({ data: { matches: [] } });
+        }
+        if (String(input) === "/v1/context/evolve") {
+          evolveCalls += 1;
+          const body = JSON.parse(String(init?.body ?? "{}")) as {
+            requestId: string;
+            contextRevision: number;
+            targets: string[];
+          };
+          return fetchResponse({
+            data: {
+              requestId: body.requestId,
+              revision: body.contextRevision + 1,
+              appliedTargets: body.targets,
+              directions: [
+                {
+                  kind: "safe",
+                  title: "旧城灯火",
+                  structure: "起灯，承旧城，转人事，合余温",
+                  materialDirections: ["旧街"],
+                  risk: "避免泛写。"
+                },
+                {
+                  kind: "novel",
+                  title: "灯照空席",
+                  structure: "以物观人",
+                  materialDirections: ["空席"],
+                  risk: "避免刻意。"
+                },
+                {
+                  kind: "contrarian",
+                  title: "熄灯出门",
+                  structure: "先守后放",
+                  materialDirections: ["门扉"],
+                  risk: "收束要克制。"
+                }
+              ]
+            }
+          });
         }
         if (String(input) !== "/v1/brief") {
           return fetchResponse({}, 404);
         }
         briefCalls += 1;
-        const payload = structuredClone(aiBriefPayload);
-        if (briefCalls > 1) {
-          payload.data.routes[0]!.title = "旧城灯火";
-        }
-        return fetchResponse(payload);
+        return fetchResponse(structuredClone(aiBriefPayload));
       })
     );
     renderFlow();
@@ -393,7 +483,8 @@ describe("brief creation flow", () => {
       await screen.findByRole("button", { name: /旧城灯火/ })
     ).toBeTruthy();
     expect(screen.queryByText(/方向和骨架.*过期/)).toBeNull();
-    expect(briefCalls).toBe(2);
+    expect(briefCalls).toBe(1);
+    expect(evolveCalls).toBe(1);
   });
 
   it("preserves a local choice when the AI brief arrives later", async () => {
@@ -527,10 +618,15 @@ describe("brief creation flow", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "创作工作台" })).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: /^题意$/ }));
     expect((await screen.findByLabelText("主题") as HTMLInputElement).value).toMatch(
       /秋江晚归/
     );
-    expect((screen.getByLabelText("原始输入") as HTMLTextAreaElement).value).toBe(input);
+    const originalInput = screen.getByText("原始输入", { exact: true });
+    expect(originalInput.closest("details")?.open).toBe(false);
+    await user.click(originalInput);
+    expect(originalInput.closest("details")?.open).toBe(true);
+    expect(originalInput.closest("details")?.querySelector("p")?.textContent).toBe(input);
 
     const summaries = await repository.listProjects();
     expect(summaries).toHaveLength(1);

@@ -1,5 +1,7 @@
 import "fake-indexeddb/auto";
 
+import { DATABASE_VERSION } from "./migrations.js";
+import { cloneProjectWithNewIds, importProjectJson, toProjectJson } from "../../features/export/exportProject.js";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -39,6 +41,7 @@ describe("ProjectRepository", () => {
     await database.open();
 
     expect(database.tables.map((table) => table.name).sort()).toEqual([
+      "alternatives",
       "packFiles",
       "packVersions",
       "projects",
@@ -99,6 +102,59 @@ describe("ProjectRepository", () => {
     expect(await database.snapshots.where("projectId").equals(created.id).count()).toBe(0);
   });
 
+  it("rejects a stale tab atomically even when both writes have the same timestamp", async () => {
+    const db = createDatabase();
+    const first = new ProjectRepository(db);
+    const second = new ProjectRepository(db);
+    const original = await first.createProject({ form: "qijue" });
+    const stale = (await second.getProject(original.id))!;
+    await first.saveProject({ ...original, title: "先写入" }, original);
+    await expect(second.saveProject({ ...stale, title: "稍后写入" }, stale))
+      .rejects.toMatchObject({ code: "SAVE_CONFLICT" });
+    expect((await first.getProject(original.id))?.title).toBe("先写入");
+    const latest = (await second.getProject(original.id))!;
+    await first.deleteProject(original.id);
+    await expect(second.saveProject(latest, latest)).rejects.toMatchObject({ code: "SAVE_CONFLICT" });
+    expect(await second.getProject(original.id)).toBeNull();
+  });
+
+  it("keeps independent alternatives across stale body saves, conflicting edits and trash", async () => {
+    const repository = new ProjectRepository(createDatabase());
+    const base = await repository.createProject({ form: "qijue" });
+    const choice = { id: "one", lineId: base.lines[0]!.id, lineIndex: 0, baseText: "", text: "霜",
+      origin: "user" as const, updatedAt: base.updatedAt, createdAt: base.createdAt };
+    const first = await repository.putAlternative(base.id, choice, null);
+    await repository.putAlternative(base.id, { ...choice, text: "晚霜" }, first);
+    const fork = await repository.putAlternative(base.id, { ...choice, text: "晨霜" }, first);
+    expect(fork.id).not.toBe(first.id);
+    await repository.saveProject({ ...base, title: "新题" }, base);
+    await repository.deleteProject(base.id);
+    await repository.restoreProject(base.id);
+    expect((await repository.listAlternatives(base.id)).map(item => item.text)).toEqual(expect.arrayContaining(["晚霜", "晨霜"]));
+    await expect(repository.deleteAlternative(base.id, first)).rejects.toMatchObject({code: "SAVE_CONFLICT"});
+  });
+
+  it("restores JSON and remaps alternative line IDs in a copy", async () => {
+    const db = createDatabase();
+    const repository = new ProjectRepository(db);
+    const base = await repository.createProject({ form: "qijue" });
+    const row = { id: "original-choice", lineId: base.lines[1]!.id, lineIndex: 1,
+      baseText: "", text: "晚风", origin: "user" as const, createdAt: base.createdAt, updatedAt: base.updatedAt };
+    await repository.putAlternative(base.id, row, null);
+    const loaded = (await repository.getProject(base.id))!;
+    const restored = importProjectJson(toProjectJson(loaded));
+    expect(restored.alternatives).toEqual([row]);
+    const copy = cloneProjectWithNewIds(restored, base.updatedAt);
+    await repository.saveProject(copy, null);
+    const [cloned] = await repository.listAlternatives(copy.id);
+    expect(cloned?.id).not.toBe(row.id);
+    expect(cloned?.lineId).toBe(copy.lines[1]!.id);
+    await repository.deleteProject(base.id);
+    await repository.purgeProject(base.id);
+    expect(await repository.listAlternatives(base.id)).toEqual([]);
+    expect(await repository.listAlternatives(copy.id)).toHaveLength(1);
+  });
+
   it("rejects an invalid project before writing it", async () => {
     const database = createDatabase();
     const repository = new ProjectRepository(database);
@@ -151,7 +207,7 @@ describe("database upgrades", () => {
 
     const versionTwo = new Dexie(name);
     configureDatabase(versionTwo, {
-      version: 4,
+      version: DATABASE_VERSION + 1,
       upgrade: () => {
         throw new Error("intentional migration failure");
       }

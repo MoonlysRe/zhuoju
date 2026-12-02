@@ -1,3 +1,7 @@
+.draft-library-page {
+  width: min(100%, 68rem);
+}
+
 .draft-library-list {
   display: grid;
   gap: var(--space-3);
@@ -14,7 +18,7 @@
   padding: var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: rgb(255 250 240 / 72%);
+  background: var(--color-paper-raised);
 }
 
 .draft-library-filters legend {
@@ -56,6 +60,20 @@
   background: var(--color-paper-raised);
 }
 
+.draft-library-card {
+  min-width: 0;
+  border-inline-start: 2px solid var(--color-line);
+  overflow-wrap: anywhere;
+}
+
+.draft-library-card:focus-within {
+  border-inline-start-color: var(--color-accent);
+}
+
+.draft-library-empty h2 {
+  margin-top: 0;
+}
+
 .draft-library-heading {
   display: flex;
   align-items: start;
@@ -81,6 +99,12 @@
 
 .draft-library-heading time {
   flex: none;
+}
+
+@media (max-width: 420px) {
+  .draft-library-heading {
+    flex-wrap: wrap;
+  }
 }
 
 .draft-library-excerpt {

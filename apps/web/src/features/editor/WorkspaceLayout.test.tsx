@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe("WorkspaceLayout", () => {
-  it("places the context slot before the editor slot", () => {
+  it("places optional context after the editor in reading order", () => {
     render(
       <WorkspaceLayout
         contextPanel={<aside aria-label="creation-context">context</aside>}
@@ -26,7 +26,7 @@ describe("WorkspaceLayout", () => {
     expect(editorSlot.contains(screen.getByLabelText("editor"))).toBe(true);
     expect(
       Boolean(
-        contextSlot.compareDocumentPosition(editorSlot) &
+        editorSlot.compareDocumentPosition(contextSlot) &
           Node.DOCUMENT_POSITION_FOLLOWING
       )
     ).toBe(true);

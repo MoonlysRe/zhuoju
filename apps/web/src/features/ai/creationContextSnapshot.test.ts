@@ -63,6 +63,17 @@ const context: CreationContext = {
       status: "suggested"
     }
   ],
+  interpretations: [
+    {
+      id: "interpretation-1",
+      text: "后来觉得等待的是时间本身。",
+      createdAt: "2026-11-22T00:00:00.000Z",
+      updateTargets: ["directions", "questions"],
+      requestId: "request-1",
+      status: "applied",
+      appliedTargets: ["directions", "questions"]
+    }
+  ],
   revision: 4,
   updatedAt: "2026-11-21T15:00:00.000Z"
 };
@@ -148,5 +159,9 @@ describe("buildAiCreationContextSnapshot", () => {
     expect(snapshot.pinnedReferences.map((reference) => reference.text)).toEqual([
       "幾人平地上"
     ]);
+    expect(snapshot.interpretations[0]).toMatchObject({
+      text: "后来觉得等待的是时间本身。",
+      status: "applied"
+    });
   });
 });

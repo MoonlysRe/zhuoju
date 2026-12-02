@@ -5,6 +5,8 @@ import {
   SOURCE_TIER_LABELS,
   type PoemProject
 } from "@zhuoju/poetry-core";
+import type { StudioArtwork } from "../../assets/artworks";
+import { ScrollFrame } from "../../app/ScrollFrame";
 
 import {
   buildSourceArchive,
@@ -14,10 +16,11 @@ import {
 interface PoemCardProps {
   project: PoemProject;
   signature: string;
+  artwork?: StudioArtwork | undefined;
 }
 
 export const PoemCard = forwardRef<HTMLDivElement, PoemCardProps>(
-  function PoemCard({ project, signature }, ref) {
+  function PoemCard({ project, signature, artwork }, ref) {
     const archive = buildSourceArchive(project);
     const usedAi =
       project.adoptedAiRecords.length > 0 ||
@@ -26,14 +29,18 @@ export const PoemCard = forwardRef<HTMLDivElement, PoemCardProps>(
       );
 
     return (
-      <div ref={ref} className="poem-card" data-testid="poem-card">
-        <h2>{project.title || "未命名诗稿"}</h2>
-        <div className="poem-card-lines">
-          {project.lines.map((line) => (
-            <p key={line.id}>{line.text}</p>
-          ))}
+      <div ref={ref} className={`poem-card${artwork ? " has-artwork" : ""}`} data-testid="poem-card">
+        {artwork && <img className="poem-card-photo" alt="" src={artwork.image} />}
+        <ScrollFrame className="poem-card-frame" />
+        <div className="poem-card-content">
+          <h2>{project.title || "未命名诗稿"}</h2>
+          <div className="poem-card-lines">
+            {project.lines.map((line) => (
+              <p key={line.id}>{line.text}</p>
+            ))}
+          </div>
+          <p className="poem-card-signature">{signature.trim() || "佚名"}</p>
         </div>
-        <p className="poem-card-signature">{signature.trim() || "佚名"}</p>
         <footer className="poem-card-sources">
           <strong>来源声明</strong>
           {archive.length > 0 ? (
@@ -67,6 +74,9 @@ export const PoemCard = forwardRef<HTMLDivElement, PoemCardProps>(
             <p>正文由用户输入或组织；未登记逐句来源。</p>
           )}
           {usedAi ? <p className="ai-disclosure">AI 参与声明：本诗包含已采用的 AI 草稿或 AI 后改写内容。</p> : null}
+          {artwork && <p className="poem-card-photo-credit">
+            {artwork.credit} · <a href={artwork.source}>《{artwork.title}》</a> · 大都会艺术博物馆
+          </p>}
         </footer>
       </div>
     );

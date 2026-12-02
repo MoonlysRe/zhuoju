@@ -38,11 +38,13 @@ MATERIALS = [
 ]
 
 
+def unavailable_engine():
+    raise RuntimeError("DATABASE_URL is not configured.")
+
+
 async def test_local_similarity_uses_simplified_queries_and_returns_sources() -> None:
     index = LocalPoetrySimilarityIndex(MATERIALS)
 
-    def unavailable_engine():
-        raise RuntimeError("DATABASE_URL is not configured.")
 
     service = SimilarityService(
         local_index=index,
@@ -58,7 +60,9 @@ async def test_local_similarity_uses_simplified_queries_and_returns_sources() ->
 
 
 async def test_local_similarity_finds_simplified_near_match() -> None:
-    service = SimilarityService(local_index=LocalPoetrySimilarityIndex(MATERIALS))
+    service = SimilarityService(
+        local_index=LocalPoetrySimilarityIndex(MATERIALS), engine_factory=unavailable_engine
+    )
     response = await service.check(SimilarityRequest(text="二月春风似剪裁", limit=8))
 
     assert response.matches[0].level == "one_char"

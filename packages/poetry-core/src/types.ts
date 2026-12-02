@@ -46,6 +46,25 @@ export interface CreationBrief {
   notes: string;
 }
 
+export type ContextUpdateTarget = "directions" | "questions" | "skeleton";
+export type ContextUpdateStatus =
+  | "saved"
+  | "pending"
+  | "applied"
+  | "failed"
+  | "cancelled";
+
+export interface CreationInterpretation {
+  id: string;
+  text: string;
+  createdAt: string;
+  updateTargets: ContextUpdateTarget[];
+  requestId?: string | undefined;
+  status: ContextUpdateStatus;
+  appliedTargets: ContextUpdateTarget[];
+  error?: string | undefined;
+}
+
 export interface CreationQuestion {
   id: string;
   prompt: string;
@@ -55,6 +74,7 @@ export interface CreationQuestion {
   answer?: string | undefined;
   origin: "local" | "ai" | "user";
   basisRevision: number;
+  round?: number | undefined;
 }
 
 export interface CreationDirection {
@@ -159,6 +179,7 @@ export interface CreationContext {
   directions: CreationDirection[];
   skeleton: CreationSkeletonSlot[];
   references: CreationReference[];
+  interpretations?: CreationInterpretation[] | undefined;
   revision: number;
   updatedAt: string;
   derivedStale?: boolean | undefined;
@@ -213,7 +234,22 @@ export interface ProjectSnapshot {
   project: PoemProject;
 }
 
+export interface LineAlternative {
+  id: string;
+  lineId: string;
+  lineIndex: number;
+  baseText: string;
+  text: string;
+  origin: "user" | "ai" | "ai_edited" | "original";
+  range?: TextRange | undefined;
+  ai?: { provider: string; model: string; promptSnapshot: AiPromptSnapshot; evidenceIds: string[] } | undefined;
+  spans?: LineSpan[] | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PoemProject {
+  alternatives?: LineAlternative[] | undefined;
   schemaVersion: 1;
   id: string;
   title: string;

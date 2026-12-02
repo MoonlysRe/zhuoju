@@ -22,7 +22,12 @@ class FakeLlm:
                     "prompt": "秋江晚归更要写归舟，还是写岸边等候？",
                     "options": ["归舟", "岸边等候"],
                     "whyItMatters": "它决定诗的主体位置和情绪距离。",
-                }
+                },
+                {
+                    "prompt": "结尾应该回到灯，还是完全离开岸边？",
+                    "options": ["回到灯", "离开岸边"],
+                    "whyItMatters": "它决定结尾的空间和余味。",
+                },
             ],
             "routes": [
                 {

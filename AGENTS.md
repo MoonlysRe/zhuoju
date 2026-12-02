@@ -8,7 +8,7 @@
 
 ## Product invariants
 
-- Desktop editing only; below 960px is read-only.
+- Editing is available on desktop, tablet and phone. Reading is available through the explicit read-only route.
 - Support wujue, qijue, wulv, qilv only.
 - Support pingshui, xinyun, tongyun; pingshui is the default.
 - No accounts, cloud drafts, community, favorites, or public work pages.

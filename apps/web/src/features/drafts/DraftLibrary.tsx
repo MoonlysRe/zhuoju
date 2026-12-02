@@ -121,11 +121,10 @@ export function DraftLibrary() {
         data-testid="draft-library-content"
         inert={deleteTarget || purgeTarget ? true : undefined}
       >
-        <p className="eyebrow">本地优先</p>
-        <h1 id="draft-library-title">草稿</h1>
-        <p className="lead">
-          所有草稿只保存在当前浏览器。打开、改名或删除前，可以先通过摘要辨认同名诗稿。
-        </p>
+        <header className="section-heading">
+          <h1 id="draft-library-title">草稿</h1>
+          <p className="lead">草稿保存在当前浏览器，可以按标题、诗句或原始题意查找。</p>
+        </header>
 
         {state === "ready" && drafts.length > 0 ? (
           <DraftLibraryFilters
@@ -190,6 +189,7 @@ export function DraftLibrary() {
           <DraftLibraryList
             busyId={busyId}
             drafts={filteredDrafts}
+            search={search}
             editingId={editingId}
             onBeginRename={beginRename}
             onCancelRename={cancelRename}

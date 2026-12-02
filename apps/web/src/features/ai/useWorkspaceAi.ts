@@ -156,7 +156,7 @@ export function useWorkspaceAi({
   const contentSignature = project.lines.map((line) => line.text).join("\u0000");
   const creationContextSnapshot = buildAiCreationContextSnapshot(project);
   const resultSignature = JSON.stringify([
-    contentSignature,
+    project.id, project.form, project.brief, contentSignature,
     creationContextSnapshot
       ? { ...creationContextSnapshot, revision: 0 }
       : null
@@ -183,6 +183,9 @@ export function useWorkspaceAi({
   const selectionSignature = selectionRange
     ? `${selectionRange.start}:${selectionRange.end}@${lockSignature}`
     : `whole-line@${lockSignature}`;
+  const targetSignature = JSON.stringify([resultSignature, targetLine?.id, targetLineIndex, selectionSignature]);
+  const latestTarget = useRef(targetSignature);
+  latestTarget.current = targetSignature;
   const requestedRange: TextRange | null =
     selectionRange ?? {
       start: 0,
@@ -316,6 +319,8 @@ export function useWorkspaceAi({
       setCancelNotice("已切换当前句，原 AI 请求已取消。");
     }
   }, [selectionSignature, targetLineIndex]);
+
+  useEffect(() => () => abortController.current?.abort(), []);
 
   useEffect(() => {
     const hadPendingRequest = abortController.current !== null;
@@ -495,8 +500,8 @@ export function useWorkspaceAi({
         neighboringLines: [
           `目标句（仅供上下文，不是候选返回文本）：${targetLine?.text ?? ""}${
             candidateRange
-              ? `；本次候选范围：第 ${candidateRange.start + 1}–${candidateRange.end} 字“${candidateText}”，候选 text 必须恰好 ${candidateText.length} 字，不得返回整句`
-              : `；本次候选范围：整句，候选 text 必须恰好 ${candidateText.length} 字`
+              ? `；本次候选范围：第 ${candidateRange.start + 1}–${candidateRange.end} 字“${candidateText}”，候选 text 必须恰好 ${expectedLength} 字，不得返回整句`
+              : `；本次候选范围：整句，候选 text 必须恰好 ${expectedLength} 字`
           }`,
           ...project.lines
             .filter((_, index) => index !== targetLineIndex)
@@ -514,6 +519,7 @@ export function useWorkspaceAi({
           ? { creationContext: creationContextSnapshot }
           : {})
       }, signal);
+      if (signal.aborted || latestTarget.current !== targetSignature) return;
       setCandidates(data.candidates);
       setActiveResult("candidates");
     });
@@ -614,11 +620,11 @@ export function useWorkspaceAi({
     return succeeded;
   }
 
-  function adoptCandidate(candidate: CandidateItem): Promise<boolean> {
+  function candidateRequest(candidate: CandidateItem): AiAdoptionRequest | null {
     if (!configuredModel) {
-      return Promise.resolve(false);
+      return null;
     }
-    return onAdopt({
+    return {
       lineIndex: targetLineIndex,
       text: candidate.text,
       ...(candidateRange
@@ -629,10 +635,16 @@ export function useWorkspaceAi({
       model: configuredModel,
       evidenceIds: [...candidate.evidenceIds],
       promptSnapshot
-    });
+    };
+  }
+
+  function adoptCandidate(candidate: CandidateItem): Promise<boolean> {
+    const request = candidateRequest(candidate);
+    return request ? onAdopt(request) : Promise.resolve(false);
   }
 
   return {
+    candidateRequest,
     candidates,
     drafts,
     critique,

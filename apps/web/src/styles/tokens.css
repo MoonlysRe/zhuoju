@@ -1,17 +1,19 @@
 :root {
   color-scheme: light;
-  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
-  --font-sans: "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
-  --color-paper: #f7f1e5;
-  --color-paper-raised: #fffaf0;
-  --color-ink: #201d19;
-  --color-ink-muted: #625b50;
-  --color-line: #d8ccba;
-  --color-accent: #8c3f2f;
-  --color-accent-strong: #6f2d20;
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  --font-sans: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-display: "Kaiti SC", KaiTi, STKaiti, var(--font-serif);
+  --color-paper: #f6f3eb;
+  --color-paper-raised: #fffdf7;
+  --color-ink: #17212b;
+  --color-ink-muted: #506171;
+  --color-line: #ded5c3;
+  --color-accent: #163a59;
+  --color-accent-strong: #102c45;
+  --color-accent-wash: #e7eff7;
   --color-warning: #8a5a00;
   --color-warning-bg: #fff1c7;
-  --color-focus: #1f5fa9;
+  --color-focus: #276899;
   --color-error: #8e231d;
   --source-primary-bg: #e7f0df;
   --source-secondary-bg: #e8edf4;
@@ -27,7 +29,7 @@
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --radius-sm: 0.35rem;
-  --radius-md: 0.75rem;
-  --shadow-panel: 0 16px 40px rgb(75 54 31 / 10%);
+  --radius-sm: 0.3rem;
+  --radius-md: 0.55rem;
+  --shadow-panel: 0 10px 32px rgb(19 47 71 / 8%);
 }

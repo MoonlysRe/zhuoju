@@ -63,7 +63,11 @@ class BriefResponse(BaseModel):
     brief: BriefData
     suggestedForm: FormId | None
     formReason: str
-    questions: list[BriefQuestionSuggestion] = Field(default_factory=list, max_length=2)
+    questions: list[BriefQuestionSuggestion] = Field(
+        default_factory=list,
+        min_length=2,
+        max_length=5,
+    )
     routes: list[RouteSuggestion]
     evidenceIds: list[str] = Field(default_factory=list)
 

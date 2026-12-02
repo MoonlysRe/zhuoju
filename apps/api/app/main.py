@@ -29,7 +29,7 @@ class HealthResponse(BaseModel):
 
 def create_app() -> FastAPI:
     settings = load_settings()
-    app = FastAPI(title="Zhuoju API", version="0.2.0")
+    app = FastAPI(title="Zhuoju API", version="0.5.0.dev0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),

@@ -16,6 +16,7 @@ export interface DraftLineAdoption {
 
 interface DraftComparePanelProps {
   variants: DraftVariant[];
+  currentLines?: string[];
   onAdoptLine: (adoption: DraftLineAdoption) => Promise<boolean>;
 }
 
@@ -25,7 +26,7 @@ const labels: Record<DraftKind, string> = {
   contrarian: "反向稿"
 };
 
-export function DraftComparePanel({ variants, onAdoptLine }: DraftComparePanelProps) {
+export function DraftComparePanel({ variants, currentLines, onAdoptLine }: DraftComparePanelProps) {
   const [activeKind, setActiveKind] = useState<DraftKind>("safe");
   const [adoptedLines, setAdoptedLines] = useState<
     Record<number, DraftKind>
@@ -102,7 +103,12 @@ export function DraftComparePanel({ variants, onAdoptLine }: DraftComparePanelPr
           {active.lines.map((line, lineIndex) => (
             <li key={`${active.kind}-${lineIndex}`}>
               <div>
-                <span>{line}</span>
+                {currentLines && <small>{currentLines[lineIndex] === line ? "原句保留" :
+                  currentLines[lineIndex] ? `原句 · ${currentLines[lineIndex]}` : "补写"}</small>}
+                <span>{currentLines?.[lineIndex] && currentLines[lineIndex] !== line
+                  ? Array.from(line).map((char, i) => Array.from(currentLines[lineIndex]!)[i] === char
+                    ? char : <mark key={i}>{char}</mark>)
+                  : line}</span>
                 {adoptedLines[lineIndex] ? (
                   <small>已采用 · {labels[adoptedLines[lineIndex]!]}</small>
                 ) : null}

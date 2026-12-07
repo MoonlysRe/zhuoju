@@ -32,6 +32,8 @@
 
 如确认生产环境具备独立管理员访问控制，可显式设置 `ZHUOJU_ALLOW_WEB_AI_SETTINGS=true` 开启 Web 写入。
 
+公开试用可在独立后端设置 `ZHUOJU_VISITOR_AI=true`，并保持 `ZHUOJU_ALLOW_WEB_AI_SETTINGS=false`。通过同一 HTTPS 域名转发前端和 API，并保留原始 Host。访客可在设置中填写自己的 Key，配置仅保存在当前后端进程内存中，有效期两小时。部署单个 API 进程，重启后访客需重新填写。
+
 搜索使用 `POST /v1/tools/search`，按成功请求计费；部署前需确认 DeepSeek 账户余额与 QPS。
 
 缺少这些资源时，线上部署和 smoke test 必须标记 `BLOCKED_EXTERNAL`。

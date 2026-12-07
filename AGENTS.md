@@ -20,8 +20,8 @@
 
 ## Security and privacy
 
-- The DeepSeek API key is backend-owned and remains in server memory only; local users configure it from the Web settings page.
-- Browser clients must never receive, store, or submit model/search keys.
+- DeepSeek keys remain in server memory. The settings form can submit a user-entered key over HTTPS in public visitor mode. Never return a key to the browser or persist it there.
+- Public visitor mode requires an isolated, expiring session for each key. It never uses the operator's key or another visitor's key.
 - Server persistence of drafts, keys, prompts, and unused AI output is forbidden.
 - Production deployments disable unauthenticated Web key writes by default; use platform secrets there.
 - Logs must not contain request bodies, prompts, poetry, search queries, or credentials.

@@ -14,10 +14,11 @@ class AiConfigResponse(BaseModel):
     configured: bool
     searchMode: Literal["web_search"] = "web_search"
     webConfigurable: bool
+    visitorManaged: Literal[True] | None = None
 
 
 class AiConfigUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    apiKey: SecretStr | None = None
+    apiKey: SecretStr | None = Field(default=None, max_length=512)
     model: str = Field(min_length=1, max_length=100)

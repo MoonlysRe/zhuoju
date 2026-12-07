@@ -12,6 +12,7 @@ class Settings:
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-flash"
     web_ai_settings_enabled: bool = True
+    visitor_ai_enabled: bool = False
 
     @property
     def production(self) -> bool:
@@ -44,4 +45,5 @@ def load_settings() -> Settings:
             web_settings_default,
         ).lower()
         == "true",
+        visitor_ai_enabled=os.getenv("ZHUOJU_VISITOR_AI", "false").lower() == "true",
     )

@@ -13,6 +13,29 @@ afterEach(() => {
 });
 
 describe("AiServiceSettings", () => {
+  it("lets visitors clear their own session configuration", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => new Response(
+      JSON.stringify({
+        data: {
+          provider: "deepseek",
+          baseUrl: "https://api.deepseek.com",
+          model: "deepseek-flash",
+          configured: init?.method !== "DELETE",
+          searchMode: "web_search",
+          webConfigurable: true,
+          visitorManaged: true
+        }
+      })
+    ));
+
+    render(<AiServiceSettings fetchImpl={fetchImpl} />);
+    expect(await screen.findByText(/调用使用你的额度/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "清除我的配置" }));
+    expect(await screen.findByText("本次会话的 DeepSeek 配置已清除。")).toBeTruthy();
+    expect(fetchImpl).toHaveBeenLastCalledWith("/v1/assistant/config", { method: "DELETE" });
+    expect(screen.queryByRole("button", { name: "清除我的配置" })).toBeNull();
+  });
+
   it("saves one backend-owned DeepSeek key from the web settings page", async () => {
     let savedBody: Record<string, unknown> | null = null;
     const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {

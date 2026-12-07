@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -19,6 +21,7 @@ from app.schemas.common import ApiError, ApiErrorDetail
 from app.services.evidence_service import DeepSeekSearchError
 from app.services.llm.backend_config import BackendConfigurationError
 from app.services.llm.base import LlmRequestError, ModelOutputInvalid
+from app.services.llm.visitor_config import VisitorAiConfigs
 
 logger = logging.getLogger("zhuoju.api")
 
@@ -29,12 +32,30 @@ class HealthResponse(BaseModel):
 
 def create_app() -> FastAPI:
     settings = load_settings()
-    app = FastAPI(title="Zhuoju API", version="0.5.0.dev0")
+    visitor_ai = VisitorAiConfigs() if settings.visitor_ai_enabled else None
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        async def purge_expired() -> None:
+            while visitor_ai is not None:
+                await asyncio.sleep(30)
+                visitor_ai.expire()
+
+        cleanup = asyncio.create_task(purge_expired())
+        try:
+            yield
+        finally:
+            cleanup.cancel()
+            with suppress(asyncio.CancelledError):
+                await cleanup
+
+    app = FastAPI(title="Zhuoju API", version="0.5.0.dev0", lifespan=lifespan)
+    app.state.visitor_ai = visitor_ai
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-Request-ID", "Authorization"],
     )
 
@@ -49,6 +70,8 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         response.headers["X-Request-ID"] = request_id
+        if visitor_ai is not None and request.url.path.startswith("/v1/"):
+            response.headers["Cache-Control"] = "no-store"
         logger.info(
             json.dumps(
                 {

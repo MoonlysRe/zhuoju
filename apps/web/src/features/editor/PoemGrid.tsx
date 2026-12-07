@@ -34,6 +34,7 @@ interface PoemGridProps {
   meterReport?: ConstraintReport | undefined;
   alternativesByLine?: Record<string, number>;
   onTrial?: (index: number) => void;
+  compact?: boolean;
   currentSelection?: { lineIndex: number; selection: TextRange } | null;
   onWorkshop?: (lineIndex: number) => void;
   onLinesChange: (changes: LineTextChange[]) => void;
@@ -71,7 +72,7 @@ function structureRolesForLines(
 
 export function PoemGrid({
   project,
-  meterReport, alternativesByLine, onTrial,
+  meterReport, alternativesByLine, onTrial, compact = false,
   currentSelection,
   onWorkshop,
   onLinesChange,
@@ -278,7 +279,7 @@ export function PoemGrid({
       <ScrollFrame className="manuscript-frame" />
       <div className="poem-grid-heading">
         <h2>诗稿</h2>
-        {project.form && <p>{formLabels[project.form.type]} · {project.lines.filter((line) => line.text).length} / {project.lines.length} 句</p>}
+        {!compact && project.form && <p>{formLabels[project.form.type]} · {project.lines.filter((line) => line.text).length} / {project.lines.length} 句</p>}
       </div>
 
       <div className="poem-grid">
@@ -312,14 +313,15 @@ export function PoemGrid({
                   lineIndex
                 )
               }
-              structureRole={structureRoles[index]}
+              structureRole={compact ? undefined : structureRoles[index]}
+              showCharacterTools={!compact}
               selection={index === activeLineIndex ? selection : undefined}
             />
-            {onTrial && (index === activeLineIndex || line.text || alternativesByLine?.[line.id]) ? <button className="trial-entry text-action" type="button" onClick={() => onTrial(index)}
+            {onTrial && ((!compact && index === activeLineIndex) || line.text || alternativesByLine?.[line.id]) ? <button className="trial-entry text-action" type="button" onClick={() => onTrial(index)}
               aria-label={`第 ${index + 1} 句：试个写法，备选 ${alternativesByLine?.[line.id] ?? 0}`}>
               试个写法{alternativesByLine?.[line.id] ? ` · 备选 ${alternativesByLine[line.id]}` : ""}
             </button> : null}
-            {index === activeLineIndex && line.text ? (
+            {!compact && index === activeLineIndex && line.text ? (
               <LockToolbar
                 line={line}
                 lineIndex={index}
@@ -333,7 +335,7 @@ export function PoemGrid({
                 }
               />
             ) : null}
-            {index === activeLineIndex && line.text && onLockChanges ? (
+            {!compact && index === activeLineIndex && line.text && onLockChanges ? (
               <details className="touch-range">
                 <summary>选字锁定</summary>
                 <form onSubmit={(event) => {

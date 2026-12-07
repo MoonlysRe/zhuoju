@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 
 import { AppShell } from "./AppShell";
 import { HomePage } from "../routes/HomePage";
+import { StartPage } from "../routes/StartPage";
 
 const HomeComposer = lazy(() =>
   import("../features/brief/HomeComposer").then((module) => ({
@@ -52,6 +53,7 @@ export function AppRoutes() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
+          <Route path="start" element={<StartPage />} />
           <Route path="compose" element={<HomeComposer />} />
           <Route path="drafts" element={<DraftLibraryPage />} />
           <Route path="workspace/:id" element={<WorkspacePage />} />

@@ -17,6 +17,8 @@ import { BriefEditor } from "../features/brief/BriefEditor";
 import { originalBriefInputs } from "../features/brief/creationContext";
 import { TrialDesk, type TrialHandle } from "../features/editor/TrialDesk.js";
 import { StartingPrompt } from "../features/editor/StartingPrompt";
+import { WritingGuide } from "../features/editor/WritingGuide";
+import { readGuide, saveGuide, type GuideProgress } from "../features/editor/writingGuideState";
 import { DraftPaste } from "../features/editor/DraftPaste";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { FormChangeDialog } from "../features/editor/FormChangeDialog";
@@ -113,6 +115,7 @@ function WorkspaceEditor({
   const [aiOpen, setAiOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const [meterOpen, setMeterOpen] = useState(false);
+  const [updatedGuide, setUpdatedGuide] = useState<{ id: string; value: GuideProgress } | null>(null);
   function openTrial(index: number): void {
     setContextOpen(false);
     setMeterOpen(false);
@@ -143,9 +146,15 @@ function WorkspaceEditor({
     () => (project ? checkPoem(project) : null),
     [project]
   );
-  const emptyDraft = Boolean(
-    project && project.lines.every((line) => line.text.trim().length === 0)
-  );
+  const writtenLines = project?.lines.filter((line) => line.text.trim()).length ?? 0;
+  const emptyDraft = Boolean(project && writtenLines === 0);
+  const originalInputs = project ? originalBriefInputs(project.brief, project.creationContext) : [];
+  const savedGuide = useMemo(() => readGuide(id), [id]);
+  const guide = updatedGuide?.id === id ? updatedGuide.value :
+    savedGuide ?? (location.state?.guide as GuideProgress | undefined);
+  const startingWorkspace = Boolean(guide && !guide.collapsed);
+  const showBriefButton = !startingWorkspace || contextOpen ||
+    originalInputs.some((input) => input.trim());
   const similarity = useSimilarityCheck(
     project,
     selectedCharacter?.lineIndex ?? null,
@@ -398,11 +407,14 @@ function WorkspaceEditor({
           <header className="workbench-header">
             <div className="workbench-identity">
               <h1 id="workspace-title">创作工作台</h1>
-              <ProjectTitleEditor onSave={updateTitle} title={project.title} />
+              {startingWorkspace && emptyDraft
+                ? <h2 className="workbench-start-title">新诗稿</h2>
+                : <ProjectTitleEditor onSave={updateTitle} title={project.title} />}
             </div>
             <WorkspaceStatusBar
               canRedo={canRedo}
               canUndo={canUndo}
+              compact={startingWorkspace}
               hasSnapshot={project.snapshots.length > 0}
               onRedo={performRedo}
               onRestoreSnapshot={restoreSnapshot}
@@ -462,7 +474,7 @@ function WorkspaceEditor({
                   project={project}
                 >
                   <BriefEditor compact brief={project.brief} form={project.form?.type ?? null} onChange={updateBrief}
-                    originalInputs={originalBriefInputs(project.brief, project.creationContext)} />
+                    originalInputs={originalInputs} />
                   <button className="workspace-context-save secondary-action button-reset" type="button" onClick={() => void saveBrief()}>
                     保存题意
                   </button>
@@ -470,17 +482,20 @@ function WorkspaceEditor({
             ) : null}
           >
             <div className="editor-column">
-              <div className="writing-actions">
+              {(!startingWorkspace || showBriefButton) && <div className="writing-actions">
+                {!startingWorkspace && <>
                 <button type="button" className="secondary-action button-reset" onClick={() => trial.current?.read()}>回读全诗</button>
                 <button type="button" className="secondary-action button-reset" onClick={() => trial.current?.all()}>全部备选</button>
-                <button type="button" className="secondary-action button-reset" ref={contextToggle}
+                </>}
+                {showBriefButton && <button type="button" className="secondary-action button-reset" ref={contextToggle}
                   data-testid="workspace-context-summary" aria-expanded={contextOpen}
                   aria-controls={contextOpen ? "workspace-side-panel" : undefined}
                   onClick={() => {
                     setMeterOpen(false);
                     setAiOpen(false);
                     setContextOpen(!contextOpen);
-                  }}>题意</button>
+                  }}>题意</button>}
+                {!startingWorkspace && <>
                 <button type="button" className="secondary-action button-reset" aria-expanded={meterOpen}
                   aria-controls={meterOpen ? "workspace-side-panel" : undefined}
                   onClick={() => {
@@ -495,8 +510,14 @@ function WorkspaceEditor({
                     <Link className="text-action" to="/compose">用简报另起一稿</Link>
                   </div>
                 </details>
-              </div>
-              {project.creationContext && <StartingPrompt
+                </>}
+              </div>}
+              {project.form && guide && <WritingGuide key={project.id} project={project} progress={guide}
+                loading={contextEvolutionLoading} error={contextEvolutionError}
+                onProgress={(value) => { saveGuide(project.id, value); setUpdatedGuide({ id: project.id, value }); }}
+                onAsk={askOpeningQuestions} onSaveThought={saveOpeningThought} onAnswer={answerContextQuestion}
+                onImport={updateLines} onTrial={openTrial} onRead={() => trial.current?.read()} onAi={() => openAi()} />}
+              {!guide && project.creationContext && <StartingPrompt
                 context={project.creationContext}
                 empty={emptyDraft}
                 hidden={contextOpen || meterOpen || aiOpen}
@@ -510,6 +531,7 @@ function WorkspaceEditor({
               />}
               {project.form && (
                 <PoemGrid
+                  compact={startingWorkspace}
                   meterReport={meterReport ?? undefined}
                   alternativesByLine={trialCounts}
                   onTrial={openTrial}
@@ -522,7 +544,7 @@ function WorkspaceEditor({
                   onLockChanges={updateLocks}
                 />
               )}
-              <section className="workbench-options" aria-labelledby="workbench-options-title">
+              {!startingWorkspace && <section className="workbench-options" aria-labelledby="workbench-options-title">
               <h2 id="workbench-options-title">诗体与资料</h2>
               {project.form && <DraftPaste project={project} onImport={updateLines} />}
               <div className="transform-toolbar">
@@ -612,7 +634,7 @@ function WorkspaceEditor({
               {similarity.state.message ? (
                 <p role="status">{similarity.state.message}</p>
               ) : null}
-              </section>
+              </section>}
 
               {!project.form && (
                 <div className="editor-placeholder" aria-label="诗句编辑区">
@@ -722,9 +744,9 @@ function WorkspaceEditor({
 
           </div>
 
-          <div className="workspace-export-actions">
+          {!startingWorkspace && <div className="workspace-export-actions">
             <ExportDialog project={project} loadAlternatives={() => repository.listAlternatives?.(project.id) ?? Promise.resolve(project.alternatives ?? [])} />
-          </div>
+          </div>}
         </>
       ) : (
         <div className="editor-placeholder" aria-label="诗句编辑区">

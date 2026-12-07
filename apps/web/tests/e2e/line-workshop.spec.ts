@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { chooseOpening } from "./testProject";
 
 async function startDraft(page: import("@playwright/test").Page) {
   await page.goto("/");
 
-  await page.getByRole("button", { name: "开始写", exact: true }).click();
+  await chooseOpening(page, "直接写");
+  await page.getByRole("button", { name: "收起引导" }).click();
   await expect(page.getByLabel("第 1 句，七言")).toBeVisible();
 }
 

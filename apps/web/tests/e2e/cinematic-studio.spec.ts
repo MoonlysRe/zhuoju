@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseOpening } from "./testProject";
 
 test("chooses a homepage color scheme in settings and restores it after reload", async ({ page }) => {
   await page.goto("/");
@@ -39,6 +40,40 @@ test("rotates the opening artwork on reload but keeps it through navigation", as
   expect(await hero.locator("img").evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(0);
 });
 
+test("chooses an opening, writes alongside guidance, and restores the chosen step", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "开始写", exact: true }).click();
+  const choices = page.getByRole("region", { name: "从哪里起笔？" });
+  await expect(choices.getByRole("button")).toHaveCount(5);
+  await choices.getByRole("button", { name: /^直接写/ }).click();
+  const first = page.getByLabel("第 1 句，七言");
+  const second = page.getByLabel("第 2 句，七言");
+  const meter = page.getByRole("button", { name: "格律详情", exact: true });
+  await expect(first).toBeInViewport();
+  await expect(second).toBeVisible();
+  await expect(meter).toBeHidden();
+  const guide = page.getByRole("region", { name: "创作引导" });
+  await expect(guide.getByRole("textbox")).toBeVisible();
+  await guide.getByRole("button", { name: "跳过这一步" }).click();
+  await expect(guide.getByText("落笔", { exact: true })).toHaveAttribute("aria-current", "step");
+  await first.fill("夜雨敲棚声未歇");
+  await expect(first).toBeFocused();
+  await expect(second).toBeVisible();
+  await expect(meter).toBeHidden();
+  await expect(page.getByRole("button", { name: /第 1 句第 1 字/ })).toBeHidden();
+  await second.fill("还匙之后立阶前");
+  await expect(meter).toBeHidden();
+  await guide.getByRole("button", { name: "收起引导" }).click();
+  await expect(meter).toBeVisible();
+  await page.reload();
+  await expect(second).toHaveValue("还匙之后立阶前");
+  await expect(meter).toBeVisible();
+  await guide.getByRole("button", { name: "继续引导" }).click();
+  await expect(guide.getByText("落笔", { exact: true })).toHaveAttribute("aria-current", "step");
+  await expect(second).toBeVisible();
+});
+
 test("starts and restores a phone draft with a guided question and an offline artwork export", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let requests = 0;
@@ -57,18 +92,19 @@ test("starts and restores a phone draft with a guided question and an offline ar
     } } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "开始写", exact: true }).click();
+  await chooseOpening(page, "有个念头");
   const firstLine = page.getByLabel("第 1 句，七言");
   await expect(firstLine).toBeEditable();
   await expect(firstLine).toBeInViewport();
-  const thought = page.getByRole("textbox", { name: "你刚才注意到了什么？" });
+  const thought = page.getByRole("textbox", { name: "那个画面里，什么最让你舍不得移开目光？" });
   await expect(thought).toBeVisible();
   expect(requests).toBe(0);
   await thought.fill("雨停之后，小路上只剩一盏灯");
-  await page.getByRole("button", { name: "帮我理理思路" }).click();
+  await page.getByRole("button", { name: "下一步" }).click();
   await expect(page.getByRole("heading", { name: "雨停下来后，哪样东西留住了你的目光？" })).toBeVisible();
   await page.getByRole("button", { name: "路上的光" }).click();
   await firstLine.fill("雨后空街灯一盏");
+  await page.getByRole("button", { name: "收起引导" }).click();
   await page.getByText("选字锁定", { exact: true }).click();
   await page.getByLabel("结束字").selectOption("1");
   await page.getByRole("button", { name: "锁定范围" }).click();

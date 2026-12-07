@@ -10,6 +10,7 @@ interface WorkspaceStatusBarProps {
   canUndo: boolean;
   canRedo: boolean;
   hasSnapshot: boolean;
+  compact?: boolean;
   saveState: SaveState;
   onUndo: () => void;
   onRedo: () => void;
@@ -28,6 +29,7 @@ export function WorkspaceStatusBar({
   canUndo,
   canRedo,
   hasSnapshot,
+  compact = false,
   saveState,
   onUndo,
   onRedo,
@@ -39,31 +41,31 @@ export function WorkspaceStatusBar({
         <strong>{stateLabels[saveState.kind]}</strong>
         <span>{saveState.text}</span>
       </div>
-      <div className="workspace-history-actions">
-        <button
+      {(!compact || canUndo || canRedo || hasSnapshot) && <div className="workspace-history-actions">
+        {(!compact || canUndo) && <button
           disabled={!canUndo}
           onClick={onUndo}
           title="撤销快捷键：Ctrl/Cmd+Z"
           type="button"
         >
           撤销
-        </button>
-        <button
+        </button>}
+        {(!compact || canRedo) && <button
           disabled={!canRedo}
           onClick={onRedo}
           title="重做快捷键：Ctrl/Cmd+Shift+Z"
           type="button"
         >
           重做
-        </button>
-        <button
+        </button>}
+        {(!compact || hasSnapshot) && <button
           disabled={!hasSnapshot}
           onClick={onRestoreSnapshot}
           type="button"
         >
           恢复最近快照
-        </button>
-      </div>
+        </button>}
+      </div>}
     </div>
   );
 }

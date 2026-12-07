@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { qijueFormActionLabel } from "./testProject";
+import { chooseOpening, qijueFormActionLabel } from "./testProject";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
@@ -28,7 +28,7 @@ test("reloads from a first-install shell without an extra online refresh", async
   await page.reload();
 
   await expect(page.getByRole("heading", { name: "琢句" })).toBeVisible();
-  await page.getByRole("button", { name: "开始写", exact: true }).click();
+  await chooseOpening(page, "直接写");
   await expect(page.getByLabel("第 1 句，七言")).toBeEditable();
 });
 

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createQijueProject } from "./testProject";
+import { chooseOpening, createQijueProject } from "./testProject";
 
 test.use({ viewport: { width: 1440, height: 1_000 } });
 
@@ -11,12 +11,11 @@ test("saves the original idea and offers a local start when AI is unavailable", 
     await route.fulfill({ status: 503, json: { detail: "AI 暂不可用" } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "开始写", exact: true }).click();
-  await page.getByRole("textbox", { name: "你刚才注意到了什么？" }).fill(thought);
-  await page.getByRole("button", { name: "帮我理理思路" }).click();
-  await expect(page.getByText("先写你看到或听到的一个细节。")).toBeVisible();
-  await page.getByRole("button", { name: "直接写第一句" }).click();
-  await expect(page.getByLabel("第 1 句，七言")).toBeFocused();
+  await chooseOpening(page, "有个念头");
+  await page.getByRole("textbox", { name: "那个画面里，什么最让你舍不得移开目光？" }).fill(thought);
+  await page.getByRole("button", { name: "下一步" }).click();
+  await expect(page.getByText("AI 暂时无法追问。可以按眼前的提示继续写。")).toBeVisible();
+  await expect(page.getByLabel("第 1 句，七言")).toBeEditable();
   await page.reload();
   await page.getByRole("button", { name: "题意", exact: true }).click();
   await page.getByText("原始输入", { exact: true }).click();

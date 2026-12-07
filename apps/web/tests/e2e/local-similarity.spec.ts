@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { chooseOpening } from "./testProject";
 
 test("checks similarity against the installed local poetry corpus", async ({
   page
 }) => {
   await page.goto("/");
 
-  await page.getByRole("button", { name: "开始写", exact: true }).click();
+  await chooseOpening(page, "直接写");
+  await page.getByRole("button", { name: "收起引导" }).click();
   await expect(page.getByRole("heading", { name: "创作工作台" })).toBeVisible();
 
   await page.getByLabel("第 1 句，七言").fill("二月春风似剪刀");

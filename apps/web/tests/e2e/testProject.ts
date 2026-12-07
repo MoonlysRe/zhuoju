@@ -2,6 +2,11 @@ import { expect, type Page } from "@playwright/test";
 
 import { formSuggestionPrimaryAction } from "../../src/features/brief/creationComposerModel";
 
+export async function chooseOpening(page: Page, mode: string): Promise<void> {
+  await page.getByRole("button", { name: "开始写", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${mode}`) }).click();
+}
+
 export const qijueFormActionLabel = formSuggestionPrimaryAction("qijue");
 
 export const qijueLines = [

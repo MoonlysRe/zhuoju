@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { chromium, expect, test } from "@playwright/test";
+import { chooseOpening } from "./testProject";
 
 test("restores only tried versions after closing the browser and exports the adopted poem", async ({ baseURL }, info) => {
   const profile = info.outputPath("reader-profile");
@@ -14,7 +15,8 @@ test("restores only tried versions after closing the browser and exports the ado
     let page = await context.newPage();
     await page.goto("/");
 
-    await page.getByRole("button", { name: "开始写", exact: true }).click();
+    await chooseOpening(page, "直接写");
+    await page.getByRole("button", { name: "收起引导" }).click();
     const line = page.getByLabel("第 2 句，七言");
     await line.fill(original);
     await page.getByRole("button", { name: /第 2 句：试个写法/ }).click();

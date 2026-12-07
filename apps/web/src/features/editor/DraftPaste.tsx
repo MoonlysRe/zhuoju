@@ -6,8 +6,8 @@ import { planDraftImport } from "../brief/draftParser";
 import type { LineTextChange } from "./PoemGrid";
 
 export function DraftPaste({
-  project, onImport
-}: { project: PoemProject; onImport: (changes: LineTextChange[]) => void }) {
+  project, onImport, initiallyOpen = false
+}: { project: PoemProject; onImport: (changes: LineTextChange[]) => void; initiallyOpen?: boolean }) {
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
   const layout = project.form ? FORM_LAYOUTS[project.form.type] : undefined;
@@ -17,7 +17,7 @@ export function DraftPaste({
     lines.every((line) => Array.from(line).length === layout.charactersPerLine));
 
   return (
-    <details className="draft-paste">
+    <details className="draft-paste" open={initiallyOpen}>
       <summary>贴入已有诗句</summary>
       <label>
         已有诗句

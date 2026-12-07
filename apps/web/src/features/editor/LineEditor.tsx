@@ -38,6 +38,7 @@ interface LineEditorProps {
   meterCharacters?: MeterCharacter[] | undefined;
   meterIssues?: MeterIssue[] | undefined;
   onWorkshop?: ((lineIndex: number) => void) | undefined;
+  showCharacterTools?: boolean;
   structureRole?: string | undefined;
   selection?: TextRange | undefined;
 }
@@ -56,6 +57,7 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
       onQuickLock,
       structureRole,
       onWorkshop,
+      showCharacterTools = true,
       meterCharacters,
       meterIssues = [],
       selection
@@ -302,7 +304,7 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
           <div
             aria-label={`第 ${index + 1} 句字位选择；方向键切换，Shift 加方向键扩展，回车或空格锁定`}
             className="character-slots"
-            hidden={characters.length === 0}
+            hidden={!showCharacterTools || characters.length === 0}
             role="group"
             style={{ "--slot-count": charactersPerLine } as CSSProperties}
           >
@@ -357,7 +359,7 @@ export const LineEditor = forwardRef<HTMLInputElement, LineEditorProps>(
               </button>
             ))}
           </div>
-          {selection && characters.length === charactersPerLine && (
+          {showCharacterTools && selection && characters.length === charactersPerLine && (
             <details className="line-meter-detail">
               <summary>{meterIssues.length ? `本句音律提示 · ${meterIssues.length}` : "本句暂无格律提示"}</summary>
               {meterIssues.length > 0 && <ul>{meterIssues.map((issue, i) => <li key={i}>{issue.message}</li>)}</ul>}

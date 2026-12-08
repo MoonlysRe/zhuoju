@@ -188,7 +188,7 @@ def test_material_corpus_repository_expands_a_columnar_catalog() -> None:
 
     materials = repository.load_materials()
 
-    assert len(materials) == 12
+    assert len(materials) == 14
     assert materials[0]["id"] == "poem-yongliu:0"
     assert materials[0]["lineText"] == "不知細葉誰裁出"
     assert materials[0]["searchText"] == "不知细叶谁裁出"

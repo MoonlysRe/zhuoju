@@ -17,6 +17,7 @@ from array import array
 from bisect import bisect_left
 from collections.abc import Sequence
 from difflib import SequenceMatcher
+from typing import TYPE_CHECKING
 
 from opencc import OpenCC
 
@@ -26,6 +27,9 @@ from app.schemas.similarity import (
     SimilaritySource,
 )
 from app.services.poetry_catalog import ColumnarCatalog
+
+if TYPE_CHECKING:  # pragma: no cover - import cycle at runtime
+    from app.services.catalog_source import CatalogSource
 
 SIMPLIFIED = OpenCC("t2s")
 
@@ -129,20 +133,35 @@ def build_postings(texts: Sequence[str]) -> tuple[array[int], array[int], array[
 class CatalogSimilarityIndex:
     """Bigram candidate retrieval plus the shared similarity classifier."""
 
-    def __init__(self, catalog: ColumnarCatalog) -> None:
+    def __init__(
+        self,
+        catalog: ColumnarCatalog,
+        texts: tuple[str, ...] | None = None,
+    ) -> None:
         if catalog.count == 0:
             raise SimilarityUnavailableError("本地诗词资料包中的诗词目录为空。")
         self.catalog = catalog
-        # The pack builder already runs OpenCC over ``searchText`` (see
-        # scripts/build_local_poetry_library.py), so converting all 562k lines
-        # again would add ~20 seconds of startup for no gain. Queries still go
-        # through normalize_text because users may type traditional characters.
-        self._texts = tuple(strip_separators(text) for text in catalog.search_texts)
+        if texts is None:
+            # The pack builder already runs OpenCC over ``searchText`` (see
+            # scripts/build_local_poetry_library.py), so converting all 562k
+            # lines again would add ~20 seconds of startup for no gain. Queries
+            # still go through normalize_text because users may type traditional
+            # characters.
+            texts = tuple(strip_separators(text) for text in catalog.search_texts)
+        elif len(texts) != catalog.count:
+            raise ValueError("catalog texts must have one entry per line")
+        self._texts = texts
         self._codes, self._offsets, self._postings = build_postings(self._texts)
 
     @classmethod
     def from_catalog(cls, catalog: ColumnarCatalog) -> CatalogSimilarityIndex:
         return cls(catalog)
+
+    @classmethod
+    def from_source(cls, source: CatalogSource) -> CatalogSimilarityIndex:
+        """Reuse an already decoded and normalized :class:`CatalogSource`."""
+
+        return cls(source.catalog, source.texts)
 
     def _candidate_counts(self, query: str) -> dict[int, int]:
         counts: dict[int, int] = {}

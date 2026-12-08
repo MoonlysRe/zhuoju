@@ -19,6 +19,7 @@ from app.api.v1.router import router as v1_router
 from app.config import load_settings
 from app.schemas.common import ApiError, ApiErrorDetail
 from app.services.evidence_service import DeepSeekSearchError
+from app.services.imagery_index import ImageryUnavailableError
 from app.services.llm.backend_config import BackendConfigurationError
 from app.services.llm.base import LlmRequestError, ModelOutputInvalid
 from app.services.llm.visitor_config import VisitorAiConfigs
@@ -200,6 +201,23 @@ def create_app() -> FastAPI:
             request,
             status_code=503,
             code="SIMILARITY_INDEX_UNAVAILABLE",
+            message=str(error),
+        )
+
+    @app.exception_handler(ImageryUnavailableError)
+    async def imagery_unavailable_error(
+        request: Request,
+        error: ImageryUnavailableError,
+    ) -> JSONResponse:
+        # Same privacy rule as the similarity handler: no query text in logs.
+        logger.warning(
+            "imagery_unavailable requestId=%s code=IMAGERY_INDEX_UNAVAILABLE",
+            request_id(request),
+        )
+        return error_response(
+            request,
+            status_code=503,
+            code="IMAGERY_INDEX_UNAVAILABLE",
             message=str(error),
         )
 

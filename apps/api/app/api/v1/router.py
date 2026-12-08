@@ -7,6 +7,7 @@ from app.api.v1.context import router as context_router
 from app.api.v1.critique import router as critique_router
 from app.api.v1.drafts import router as drafts_router
 from app.api.v1.evidence import router as evidence_router
+from app.api.v1.imagery import router as imagery_router
 from app.api.v1.search import router as search_router
 from app.api.v1.similarity import router as similarity_router
 from app.schemas.common import ApiSuccess
@@ -25,6 +26,7 @@ router.include_router(critique_router)
 router.include_router(search_router)
 router.include_router(evidence_router)
 router.include_router(similarity_router)
+router.include_router(imagery_router)
 
 
 @router.get("/data/manifest", response_model=ApiSuccess[dict[str, object]])

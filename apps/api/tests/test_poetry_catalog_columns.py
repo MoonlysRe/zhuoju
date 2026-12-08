@@ -91,7 +91,7 @@ def test_to_materials_matches_the_reference_decoder_on_the_fixture() -> None:
 
     catalog = decode_columnar_catalog(fixture)
 
-    assert catalog.count == 12
+    assert catalog.count == 14
     assert catalog.to_materials() == decode_poetry_catalog(fixture)
 
 

@@ -17,6 +17,10 @@ from app.schemas.similarity import (
     SimilarityResponse,
     SimilaritySource,
 )
+from app.services.catalog_source import (
+    CatalogSource,
+    load_default_catalog,
+)
 from app.services.local_similarity_index import (
     SIMPLIFIED,
     CatalogSimilarityIndex,
@@ -24,15 +28,7 @@ from app.services.local_similarity_index import (
     classify_similarity,
     strip_separators,
 )
-from app.services.material_corpus import (
-    MaterialCorpusError,
-    get_default_material_corpus_repository,
-)
-from app.services.poetry_catalog import (
-    CatalogFormatError,
-    decode_columnar_catalog,
-    is_columnar_catalog,
-)
+from app.services.material_corpus import MaterialCorpusError
 
 # pg_trgm needs a locale that treats CJK as alphabetic, which a plain
 # UTF-8/C-locale cluster does not have. Candidate selection therefore uses
@@ -215,17 +211,6 @@ class LocalPoetrySimilarityIndex:
         return SimilarityResponse(matches=matches[:limit])
 
 
-MISSING_PACK_MESSAGE = "未安装本地诗词资料包，无法进行相似度检查。"
-INVALID_CATALOG_MESSAGE = "本地诗词资料包目录格式不合法。"
-EMPTY_CATALOG_MESSAGE = "本地诗词资料包中的诗词目录为空。"
-
-
-def _unreadable_pack() -> SimilarityUnavailableError:
-    return SimilarityUnavailableError(
-        "本地诗词资料包无法读取，无法进行相似度检查。"
-    )
-
-
 @lru_cache(maxsize=1)
 def load_default_local_similarity_index() -> (
     LocalPoetrySimilarityIndex | CatalogSimilarityIndex
@@ -233,44 +218,12 @@ def load_default_local_similarity_index() -> (
     """Load the poetry index bundled with the material pack.
 
     The manifest and its catalog are the only contract: a columnar catalog is
-    decoded into a compact bigram index, while the legacy record-array shape is
-    still served by :class:`LocalPoetrySimilarityIndex`.
+    decoded into a compact bigram index through the shared
+    :class:`~app.services.catalog_source.CatalogSource`, while the legacy
+    record-array shape is still served by :class:`LocalPoetrySimilarityIndex`.
     """
 
-    try:
-        repository = get_default_material_corpus_repository()
-        path = repository.get_material_path()
-    except (OSError, ValueError, MaterialCorpusError) as error:
-        raise SimilarityUnavailableError(MISSING_PACK_MESSAGE) from error
-    if not path.is_file():
-        raise SimilarityUnavailableError(MISSING_PACK_MESSAGE)
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as error:
-        raise _unreadable_pack() from error
-    except ValueError as error:
-        raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE) from error
-
-    if is_columnar_catalog(payload):
-        try:
-            catalog = decode_columnar_catalog(payload)
-        except CatalogFormatError as error:
-            raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE) from error
-        return CatalogSimilarityIndex.from_catalog(catalog)
-
-    if isinstance(payload, list):
-        if not payload:
-            raise SimilarityUnavailableError(EMPTY_CATALOG_MESSAGE)
-        if not all(isinstance(item, dict) for item in payload):
-            raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE)
-        return LocalPoetrySimilarityIndex(payload)
-
-    if isinstance(payload, dict) and isinstance(payload.get("records"), list):
-        records = payload["records"]
-        if not records:
-            raise SimilarityUnavailableError(EMPTY_CATALOG_MESSAGE)
-        if not all(isinstance(item, dict) for item in records):
-            raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE)
-        return LocalPoetrySimilarityIndex(records)
-
-    raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE)
+    installed = load_default_catalog()
+    if isinstance(installed, CatalogSource):
+        return CatalogSimilarityIndex.from_source(installed)
+    return LocalPoetrySimilarityIndex(list(installed.records))

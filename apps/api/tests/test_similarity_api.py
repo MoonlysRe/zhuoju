@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.db.session import get_engine
 from app.main import create_app
+from app.services.catalog_source import clear_catalog_caches
 from app.services.material_corpus import get_default_material_corpus_repository
 from app.services.similarity_service import load_default_local_similarity_index
 
@@ -20,6 +21,7 @@ FIXTURE_MANIFEST = (
 def clear_caches() -> None:
     get_engine.cache_clear()
     get_default_material_corpus_repository.cache_clear()
+    clear_catalog_caches()
     load_default_local_similarity_index.cache_clear()
 
 

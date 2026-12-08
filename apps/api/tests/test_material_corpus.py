@@ -46,7 +46,9 @@ def write_corpus(root: Path) -> MaterialCorpusRepository:
 
 
 def write_sharded_corpus(root: Path) -> MaterialCorpusRepository:
-    catalogs_dir = root / "catalogs"
+    # Sharded payloads live under <manifest dir>/<version>/, like the files the
+    # web client fetches from /data-packs/<version>/...
+    catalogs_dir = root / "2026.11.22" / "catalogs"
     catalogs_dir.mkdir(parents=True)
     (catalogs_dir / "poetry.json").write_text(
         json.dumps(

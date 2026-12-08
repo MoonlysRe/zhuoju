@@ -182,14 +182,26 @@ class MaterialCorpusRepository:
             ),
         )
 
+    def _content_root(self, pack: MaterialPack) -> Path:
+        """Directory that holds a pack's payload files.
+
+        Sharded manifests publish their files under ``<manifest dir>/<version>/``
+        (the web client requests ``/data-packs/<version>/<catalog path>``),
+        while a legacy manifest already embeds the version in its poetry path.
+        """
+
+        base = self.manifest_path.parent
+        return base / pack.version if pack.format == SHARDED_FORMAT else base
+
     def get_material_path(self) -> Path:
-        return self.manifest_path.parent / self.get_pack().poetry_path
+        pack = self.get_pack()
+        return self._content_root(pack) / pack.poetry_path
 
     def get_allusion_path(self) -> Path | None:
         pack = self.get_pack()
         if pack.allusion_path is None:
             return None
-        return self.manifest_path.parent / pack.allusion_path
+        return self._content_root(pack) / pack.allusion_path
 
     def load_materials(self) -> list[dict[str, Any]]:
         path = self.get_material_path()

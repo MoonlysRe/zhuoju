@@ -19,6 +19,7 @@ FIXTURE_CATALOG = (
     Path(__file__).resolve().parent
     / "fixtures"
     / "poetry-pack"
+    / "test-2026.12.08"
     / "catalogs"
     / "poetry.json"
 )

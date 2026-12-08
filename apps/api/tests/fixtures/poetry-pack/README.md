@@ -8,7 +8,9 @@ production catalog.
 ## Contents
 
 - `latest.json` — sharded pack manifest, version `test-2026.12.08`.
-- `catalogs/poetry.json` — `materials-columns-v1` catalog with 12 lines.
+- `test-2026.12.08/catalogs/poetry.json` — `materials-columns-v1` catalog with
+  12 lines. Payload files live under `<manifest dir>/<version>/`, matching the
+  layout the web client requests (`/data-packs/<version>/<catalog path>`).
 - Two lines are from 《詠柳》: `不知細葉誰裁出` and `二月春風似剪刀`, with the
   simplified forms in the `search` column so the test query
   `二月春风似剪刀` matches exactly.

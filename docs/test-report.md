@@ -410,7 +410,12 @@ pg_trgm 在 C locale 的 UTF-8 集群上不处理 CJK，因此候选选择改为
   子进程。
 - `playwright.config.ts`：`webServer` 改为数组（4173 前端 + 8000 API，
   健康检查 `/health`，60 s 超时）；API 不复用已有进程，避免本地遗留的
-  `pnpm beta` 用另一份工作树回答请求。
+  `pnpm beta` 用另一份工作树回答请求。**跑 e2e 前必须先停掉内测版**，否则 8000
+  被占用会直接报错（这是有意的：宁愿失败也不要对着旧进程假通过）。
+- `apps/api/app/services/material_corpus.py`：修正分片包的内容根目录。分片包把文件
+  发布在 `<manifest 目录>/<version>/` 下（与浏览器请求 `/data-packs/<version>/…`
+  一致），此前 `get_material_path()` 少拼了版本段，装上真实数据包后仍会报
+  “未安装本地诗词资料包”。夹具目录也随之改为 `poetry-pack/test-2026.12.08/…`。
 - `apps/web/src/features/editor/useSimilarityCheck.ts`：`SIMILARITY_INDEX_UNAVAILABLE`
   时直接展示后端给出的具体原因（缺包 / 目录为空 / 格式非法），无该错误码的 503
   才用通用“暂时不可用”，不再把所有 503 都说成缺资料包。
@@ -475,6 +480,35 @@ POST /v1/similarity {"text":"二月春风似剪刀","limit":8}
 偏差方向：循环语料让 bigram 词表偏小、postings 偏密，所以 RSS 是真实包的**下界**、
 查询延迟是**上界**；真实 47.5 MiB 包的首调构建预计更慢、常驻更高。这些限制已写入
 `docs/known-limitations.md`。
+
+## 真实数据包安装验证（2026-12-08）
+
+本机按 `docs/data-provenance.md` 的恢复步骤重建了完整语料，并装到
+`apps/web/public/data-packs/2026.11.22/`（314 MiB，119 个文件）：
+
+| 步骤 | 结果 |
+| --- | ---: |
+| 30 个 palemoky 固定文件 | 13.2 MB，逐文件 SHA-256 全部匹配 |
+| 33 个 Werneror CSV | 227.3 MB，逐文件 SHA-256 全部匹配 |
+| `build_local_poetry_library` 产物 | **562,479 条**，278,604,540 字节 |
+| `build_sharded_pack` 产物 | 113 + 4 分片，**329,228,988 字节** |
+
+重建后的诗词目录与每个分片的 SHA-256、记录数、大小均与已提交的
+`apps/web/public/data-packs/latest.json` 完全一致，因此没有改动该 manifest。
+
+装包后的端到端验证（真实语料、真实浏览器）：
+
+| 项 | 结果 |
+| --- | --- |
+| `GET /data-packs/2026.11.22/catalogs/poetry.json` | 200，49,756,197 字节 |
+| `POST /v1/similarity`（冷启动，含建索引） | 200，**11.1 s**，命中《詠柳》exact |
+| 同一请求再跑 3 次 | 200，**50–68 ms** |
+| 资料库页面 | “已加载 **562,479** 条诗词材料”，数据版本 2026.11.22，典故 360 条 |
+| 相似结果卡片 | 唐 · 賀知章 · 詠柳 · palemoky/chinese-poetry@a905560ff065 |
+
+已知遗留（本次未改）：输入简体、命中繁体原句时，后端判为 `exact`，但前端按原文
+逐字比较会同时显示“原文不完全一致，只能标为化用”并禁用“标为明示集句”——
+即 `docs/audit/2026-11-22-data-settings-export-completeness.md` 记录的 SIM-03。
 
 ## 独立审查记录
 

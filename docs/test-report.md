@@ -378,3 +378,93 @@ pg_trgm 在 C locale 的 UTF-8 集群上不处理 CJK，因此候选选择改为
 
 - 相似结果的"同题材 60%"与"只改一到两个字 60%"分数重合，强弱不易判断。
 - 环境陷阱：一个遗留的 API 进程（占用 8000）带着旧的运行时配置，会把 `configured` 报成 true 并让 AI 请求 503，排查时极易误判；内测启动器遇到端口占用只会提示"只启动了一半"。
+
+## 2026-12-08 本地相似索引（P1-B）与 e2e 真实 API（Issue #1）
+
+`POST /v1/similarity` 的“无 PostgreSQL 即 503”路径改为真实本地索引：服务端从
+`materials-columns-v1` 列式目录构建紧凑 bigram 倒排索引，沿用与 PostgreSQL 路径
+同一套相似分级规则；Playwright 也不再只起前端，而是通过
+`scripts/start_e2e_api.mjs` 启动真实 API。这样 `local-similarity` 用例、以及
+`home-to-poem` / `library-allusions` / `material-to-poem` 里被 `collectPageErrors`
+捕获的 502 才有同一个正确前提。
+
+改动：
+
+- 新增 `scripts/start_e2e_api.mjs`：解析 `.venv` Python（缺失时中文提示并退出 1），
+  前台运行 uvicorn `127.0.0.1:8000`，注入
+  `ZHUOJU_DATA_PACK_MANIFEST=apps/api/tests/fixtures/poetry-pack/latest.json`、
+  `DATABASE_URL=`（空字符串）、`ZHUOJU_ENV=test`，透传退出码，SIGINT/SIGTERM 转发给
+  子进程。
+- `playwright.config.ts`：`webServer` 改为数组（4173 前端 + 8000 API，
+  健康检查 `/health`，60 s 超时）。
+- `apps/web/src/features/editor/useSimilarityCheck.ts`：503 文案改为“需要本机诗库
+  索引……不会用空结果冒充‘没有相似句’”，并按 `SIMILARITY_INDEX_UNAVAILABLE` 错误码
+  优先映射；其余 503 与 5xx 行为不变。
+- `apps/web/tests/e2e/local-similarity.spec.ts`：追加来源断言（唐 / 賀知章 / 詠柳 /
+  `palemoky/chinese-poetry@a905560`）与“不出现不可用文案”断言。
+- 设计文档：`docs/superpowers/specs/2026-12-08-local-similarity-index-design.md`。
+
+本轮实际执行的命令：
+
+| 命令 | 退出码 | 结果 |
+| --- | ---: | --- |
+| `pnpm --filter @zhuoju/web exec vitest run src/features/editor/useSimilarityCheck.test.tsx` | 0 | 1 文件 / **7 通过**（含错误码分支与新文案） |
+| `pnpm --filter @zhuoju/web test` | 0 | **64 文件 / 374 通过** |
+| `pnpm --filter @zhuoju/web exec tsc --noEmit` | 0 | 通过 |
+| `pnpm --filter @zhuoju/web exec eslint <3 个改动文件>` | 0 | 通过 |
+| `pnpm exec playwright test --config playwright.config.ts` | 0 | **39 用例全部通过（2.0 min）**，含此前失败的 4 条 |
+| `.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | 0 | **206 passed, 8 skipped**（8 条为需 PostgreSQL 的 integration） |
+| `.venv\Scripts\python -m ruff check apps/api scripts` | 0 | All checks passed |
+| `pnpm lint` / `pnpm typecheck` / `pnpm build` | 0 | 通过 |
+| `node scripts/start_e2e_api.mjs` | — | `/health` 就绪；`POST /v1/similarity` 返回 HTTP 200 |
+| 同一脚本指向不存在的项目根 / 改错 manifest 路径 | 1 | 分别打印“缺少 Python 虚拟环境”“缺少 e2e 诗词资料包 manifest”中文指引后退出 1 |
+| 同一脚本替换子进程为 `node -e "process.exit(7)"` | 7 | 子进程退出码被原样透传 |
+
+真实 e2e 证据（`pnpm exec playwright test --config playwright.config.ts`）：
+
+```
+ok  18 apps/web/tests/e2e/home-to-poem.spec.ts:5:1 › turns a theme brief into an editable seven-character poem (2.1s)
+ok  20 apps/web/tests/e2e/library-allusions.spec.ts:10:1 › searches an allusion, adds it to context, and restores it after reload (3.5s)
+ok  27 apps/web/tests/e2e/local-similarity.spec.ts:4:1 › checks similarity against the installed local poetry corpus (2.2s)
+ok  28 apps/web/tests/e2e/material-to-poem.spec.ts:7:1 › loads local poetry materials and keeps web evidence separate (3.4s)
+...
+39 passed (2.0m)
+```
+
+其中 18 / 20 / 28 此前红在 `/v1/similarity` 的代理 502（`collectPageErrors` 捕获），
+27 红在结果对话框不出现；现在四条在同一轮真实 API + 夹具包下同时通过。Playwright
+退出后 8000 / 4173 端口均已释放，没有残留 uvicorn。
+
+接口层直接验证（启动脚本单跑）：
+
+```
+POST /v1/similarity {"text":"二月春风似剪刀","limit":8}
+→ HTTP 200，1 条 exact 命中
+  lineText=二月春風似剪刀，title=詠柳，author=賀知章，dynasty=唐
+  sourceName=palemoky/chinese-poetry@a905560
+```
+
+## 562,479 行规模的实测（合成列式目录）
+
+仓库不包含 47.5 MiB 真实数据包，因此用 `scripts/poetry_catalog.encode_poetry_catalog`
+合成 562,479 行、7 言的列式目录（24,166,940 字节，1,000 行基料循环），在独立进程测量，
+3 轮取中位：
+
+| 指标 | 结果 |
+| --- | ---: |
+| `json.loads` + `decode_columnar_catalog` | 约 0.34 s |
+| `CatalogSimilarityIndex` 构建 | 约 5.8 s |
+| decode + build | **约 6.1 s**（对照：逐行 OpenCC 版本 23.0 s） |
+| 进程峰值 RSS | **约 205 MB** |
+| 单次查询（`二月春风似剪刀`，5 次中位） | **约 107 ms** |
+
+偏差方向：循环语料让 bigram 词表偏小、postings 偏密，所以 RSS 是真实包的**下界**、
+查询延迟是**上界**；真实 47.5 MiB 包的首调构建预计更慢、常驻更高。这些限制已写入
+`docs/known-limitations.md`。
+
+## 未运行
+
+- `pnpm verify`：本机 PowerShell 执行策略禁止运行 `.ps1`（`pnpm` 解析到 `pnpm.ps1`），
+  脚本内部的 `& pnpm ...` 会被拦下；它包含的 lint / typecheck / 单测 / build / pytest /
+  Playwright / 验收脚本已逐条单独执行并通过。CI（Ubuntu）不受此限制。
+- PostgreSQL integration 用例（8 条）：本机没有测试数据库，标记为 skipped。

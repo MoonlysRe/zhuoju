@@ -28,11 +28,20 @@ export interface SimilarityCheckState {
 }
 
 const UNAVAILABLE_MESSAGE =
-  "相似古句检查需要服务端相似索引：当前内置数据包尚未提供该索引，因此不会用空结果冒充“没有相似句”。";
+  "相似古句检查需要本机诗库索引：当前没有找到可用的资料包，因此不会用空结果冒充“没有相似句”。";
+
+// The API names this reason explicitly so the UI can explain what is missing
+// instead of implying the check itself failed.
+const SIMILARITY_INDEX_UNAVAILABLE = "SIMILARITY_INDEX_UNAVAILABLE";
 
 export function similarityErrorMessage(error: unknown): string {
   if (error instanceof ApiRequestError) {
+    if (error.code === SIMILARITY_INDEX_UNAVAILABLE) {
+      return UNAVAILABLE_MESSAGE;
+    }
     if (error.status === 503) {
+      // Any other 503 still means the index is not available (for example a
+      // gateway answering before the API does), never "no similar line".
       return UNAVAILABLE_MESSAGE;
     }
     if (error.status >= 500) {

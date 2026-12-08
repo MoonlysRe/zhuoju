@@ -25,11 +25,22 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure"
   },
-  webServer: {
-    command:
-      "pnpm --filter @zhuoju/web exec vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    url: "http://127.0.0.1:4173",
-    reuseExistingServer: !process.env.CI,
-    timeout: 45_000
-  }
+  webServer: [
+    {
+      command:
+        "pnpm --filter @zhuoju/web exec vite preview --host 127.0.0.1 --port 4173 --strictPort",
+      url: "http://127.0.0.1:4173",
+      reuseExistingServer: !process.env.CI,
+      timeout: 45_000
+    },
+    {
+      // The browser suite talks to a real API; without it the vite preview
+      // proxy answers `/v1/similarity` with 502 and every request that happens
+      // to touch the corpus fails for the wrong reason.
+      command: "node scripts/start_e2e_api.mjs",
+      url: "http://127.0.0.1:8000/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000
+    }
+  ]
 });

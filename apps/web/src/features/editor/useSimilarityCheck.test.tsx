@@ -3,10 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createBlankProject, type PoemProject } from "@zhuoju/poetry-core";
 
+import { ApiRequestError } from "../../lib/api/client.js";
 import {
   similarityErrorMessage,
   useSimilarityCheck
 } from "./useSimilarityCheck.js";
+
+// Pinned on purpose: this copy is a product statement about what the check can
+// and cannot claim, so a silent wording change should fail the suite.
+const INDEX_UNAVAILABLE_MESSAGE =
+  "相似古句检查需要本机诗库索引：当前没有找到可用的资料包，因此不会用空结果冒充“没有相似句”。";
 
 function createProjectWithLines(lines: string[]): PoemProject {
   const project = createBlankProject({
@@ -61,7 +67,7 @@ function createSimilarityFetch() {
 }
 
 describe("useSimilarityCheck", () => {
-  it("explains that server-side similarity is unavailable instead of showing a generic failure", async () => {
+  it("explains a missing local poetry index instead of showing a generic failure", async () => {
     const project = createProjectWithLines(["秋色满江天欲暮", "", "", ""]);
     const fetchMock = vi.fn<typeof fetch>(async () => {
       return new Response(
@@ -83,7 +89,39 @@ describe("useSimilarityCheck", () => {
     });
 
     expect(result.current.state.status).toBe("error");
-    expect(result.current.state.message).toContain("服务端相似索引");
+    expect(result.current.state.message).toBe(INDEX_UNAVAILABLE_MESSAGE);
+  });
+
+  it("maps the SIMILARITY_INDEX_UNAVAILABLE error code to the index explanation", () => {
+    expect(
+      similarityErrorMessage(
+        new ApiRequestError({
+          status: 503,
+          code: "SIMILARITY_INDEX_UNAVAILABLE",
+          message: "Local similarity index is unavailable."
+        })
+      )
+    ).toBe(INDEX_UNAVAILABLE_MESSAGE);
+    // A proxy answering first does not carry the code; the status still means
+    // the index is missing rather than "no similar line".
+    expect(
+      similarityErrorMessage(
+        new ApiRequestError({
+          status: 503,
+          code: "HTTP_503",
+          message: "请求未完成。"
+        })
+      )
+    ).toBe(INDEX_UNAVAILABLE_MESSAGE);
+    expect(
+      similarityErrorMessage(
+        new ApiRequestError({
+          status: 500,
+          code: "INTERNAL_ERROR",
+          message: "服务暂时不可用。"
+        })
+      )
+    ).toBe("相似古句检查暂时不可用，请稍后重试。");
   });
 
   it("keeps an actionable message for other request failures", () => {

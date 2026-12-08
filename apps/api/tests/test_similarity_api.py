@@ -58,8 +58,14 @@ def test_similarity_uses_the_bundled_columnar_catalog(
 
 def test_similarity_returns_503_when_no_pack_is_installed(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.delenv("ZHUOJU_DATA_PACK_MANIFEST", raising=False)
+    # Point at a path that cannot exist instead of relying on the repository
+    # default being absent: a developer may have installed the real pack there.
+    monkeypatch.setenv(
+        "ZHUOJU_DATA_PACK_MANIFEST",
+        str(tmp_path / "no-pack" / "latest.json"),
+    )
 
     status, body = post_similarity("二月春风似剪刀")
 
@@ -87,9 +93,13 @@ def test_similarity_returns_503_when_the_configured_manifest_is_missing(
 
 def test_unavailable_similarity_does_not_log_the_query(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.delenv("ZHUOJU_DATA_PACK_MANIFEST", raising=False)
+    monkeypatch.setenv(
+        "ZHUOJU_DATA_PACK_MANIFEST",
+        str(tmp_path / "no-pack" / "latest.json"),
+    )
     caplog.set_level(logging.INFO, logger="zhuoju.api")
 
     post_similarity("二月春风似剪刀")

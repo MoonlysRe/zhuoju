@@ -37,12 +37,15 @@ const SIMILARITY_INDEX_UNAVAILABLE = "SIMILARITY_INDEX_UNAVAILABLE";
 export function similarityErrorMessage(error: unknown): string {
   if (error instanceof ApiRequestError) {
     if (error.code === SIMILARITY_INDEX_UNAVAILABLE) {
-      return UNAVAILABLE_MESSAGE;
+      // The API names the exact reason (no pack, empty catalog, bad format),
+      // so keep that detail instead of flattening every 503 into one sentence.
+      const detail = error.message.trim();
+      return detail && !detail.startsWith("接口请求失败") ? detail : UNAVAILABLE_MESSAGE;
     }
     if (error.status === 503) {
-      // Any other 503 still means the index is not available (for example a
-      // gateway answering before the API does), never "no similar line".
-      return UNAVAILABLE_MESSAGE;
+      // A 503 without the code comes from something in front of the API (a
+      // gateway, for example); it says nothing about the local pack.
+      return "相似古句检查暂时不可用，请稍后重试。";
     }
     if (error.status >= 500) {
       return "相似古句检查暂时不可用，请稍后重试。";

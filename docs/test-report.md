@@ -390,16 +390,30 @@ pg_trgm 在 C locale 的 UTF-8 集群上不处理 CJK，因此候选选择改为
 
 改动：
 
+- 新增 `apps/api/app/services/poetry_catalog.py`：`materials-columns-v1` 的紧凑
+  解码（列数组 + `array` 下标列，不展开 562k 个 dict），与
+  `scripts/poetry_catalog.decode_poetry_catalog` 做交叉校验测试防漂移。
+- 新增 `apps/api/app/services/local_similarity_index.py`：CSR bigram 倒排
+  （`codes/offsets/postings`），候选检索与排序沿用同一套分级规则。
+- `apps/api/app/services/similarity_service.py`：列式 / 旧 `materials.json` /
+  `{"records":[...]}` 三种载荷统一入口，删除 `sharded-v1` 直接 503；索引构建与
+  检索走 `run_in_threadpool`，首次构建加锁串行化，避免 6 s 级构建卡住事件循环或
+  被并发首请求重复执行。
+- `apps/api/app/services/material_corpus.py`：`load_materials()` 支持列式；
+  新增 `ZHUOJU_DATA_PACK_MANIFEST` 覆盖。
+- `apps/api/app/main.py`：`SimilarityUnavailableError` → 503
+  `SIMILARITY_INDEX_UNAVAILABLE`，日志只记 requestId，不含诗句。
 - 新增 `scripts/start_e2e_api.mjs`：解析 `.venv` Python（缺失时中文提示并退出 1），
   前台运行 uvicorn `127.0.0.1:8000`，注入
   `ZHUOJU_DATA_PACK_MANIFEST=apps/api/tests/fixtures/poetry-pack/latest.json`、
   `DATABASE_URL=`（空字符串）、`ZHUOJU_ENV=test`，透传退出码，SIGINT/SIGTERM 转发给
   子进程。
 - `playwright.config.ts`：`webServer` 改为数组（4173 前端 + 8000 API，
-  健康检查 `/health`，60 s 超时）。
-- `apps/web/src/features/editor/useSimilarityCheck.ts`：503 文案改为“需要本机诗库
-  索引……不会用空结果冒充‘没有相似句’”，并按 `SIMILARITY_INDEX_UNAVAILABLE` 错误码
-  优先映射；其余 503 与 5xx 行为不变。
+  健康检查 `/health`，60 s 超时）；API 不复用已有进程，避免本地遗留的
+  `pnpm beta` 用另一份工作树回答请求。
+- `apps/web/src/features/editor/useSimilarityCheck.ts`：`SIMILARITY_INDEX_UNAVAILABLE`
+  时直接展示后端给出的具体原因（缺包 / 目录为空 / 格式非法），无该错误码的 503
+  才用通用“暂时不可用”，不再把所有 503 都说成缺资料包。
 - `apps/web/tests/e2e/local-similarity.spec.ts`：追加来源断言（唐 / 賀知章 / 詠柳 /
   `palemoky/chinese-poetry@a905560`）与“不出现不可用文案”断言。
 - 设计文档：`docs/superpowers/specs/2026-12-08-local-similarity-index-design.md`。
@@ -408,7 +422,7 @@ pg_trgm 在 C locale 的 UTF-8 集群上不处理 CJK，因此候选选择改为
 
 | 命令 | 退出码 | 结果 |
 | --- | ---: | --- |
-| `pnpm --filter @zhuoju/web exec vitest run src/features/editor/useSimilarityCheck.test.tsx` | 0 | 1 文件 / **7 通过**（含错误码分支与新文案） |
+| `pnpm --filter @zhuoju/web exec vitest run src/features/editor/useSimilarityCheck.test.tsx` | 0 | 1 文件 / **8 通过**（含错误码分支、后端原因透传与新文案） |
 | `pnpm --filter @zhuoju/web test` | 0 | **64 文件 / 374 通过** |
 | `pnpm --filter @zhuoju/web exec tsc --noEmit` | 0 | 通过 |
 | `pnpm --filter @zhuoju/web exec eslint <3 个改动文件>` | 0 | 通过 |
@@ -461,6 +475,22 @@ POST /v1/similarity {"text":"二月春风似剪刀","limit":8}
 偏差方向：循环语料让 bigram 词表偏小、postings 偏密，所以 RSS 是真实包的**下界**、
 查询延迟是**上界**；真实 47.5 MiB 包的首调构建预计更慢、常驻更高。这些限制已写入
 `docs/known-limitations.md`。
+
+## 独立审查记录
+
+本轮由未参与实现的审查方对照 Issue #1 的验收标准复核 `6788692..HEAD`，可复述的结论：
+
+- **无阻断级缺陷**。CSR 构建用 30 组随机语料与朴素 dict 对拍，`codes/offsets/postings`
+  完全一致；200 条随机查询的候选计数、排序、`level/score/id` 与旧
+  `LocalPoetrySimilarityIndex` 完全一致；列式解码与 `scripts/poetry_catalog` 的参考实现
+  在 200 个随机合法 payload 上全等，变异载荷按契约被拒。
+- **应修 2 条，均已修**：①首次构建在事件循环上执行（改为线程池 + 首次构建加锁）；
+  ②前端把所有 503 都说成“缺资料包”（改为 `SIMILARITY_INDEX_UNAVAILABLE` 时展示后端
+  具体原因，其余 503 用通用文案）。另按要求把 e2e 的 API server 改为不复用已有进程，
+  并让两个 503 用例不再依赖“仓库默认位置没有资料包”这一机器状态。
+- **审查方未复跑**全量 Playwright 与 `pnpm verify`，这两项由实现方在本机执行（见上表）；
+  审查方两次全量 web 单测分别得到 372/374 与 373/374，失败为 `WorkspacePage.test.tsx`
+  的相似句用例超时（单跑 452 ms 通过），判断为本机并发负载抖动，需在 CI 干净负载下复核。
 
 ## 未运行
 

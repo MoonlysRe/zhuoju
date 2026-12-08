@@ -37,9 +37,14 @@ export default defineConfig({
       // The browser suite talks to a real API; without it the vite preview
       // proxy answers `/v1/similarity` with 502 and every request that happens
       // to touch the corpus fails for the wrong reason.
+      //
+      // Unlike the preview server this one is never reused: a leftover
+      // `pnpm beta` process would answer from the developer's working tree and
+      // the suite could pass while the code under test is broken. Stop the beta
+      // launcher (or free port 8000) before running the suite locally.
       command: "node scripts/start_e2e_api.mjs",
       url: "http://127.0.0.1:8000/health",
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60_000
     }
   ]

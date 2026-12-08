@@ -163,7 +163,9 @@ class ColumnarCatalog:
     def material_id_at(self, index: int) -> str:
         key_position = self.key_positions[index]
         reference = self.refs[index]
-        if key_position < 0:
+        # An empty key means "this id has no poem prefix"; mirror the reference
+        # decoder in scripts/poetry_catalog.py, which tests truthiness.
+        if key_position < 0 or not self.keys[key_position]:
             return reference
         return f"{self.keys[key_position]}{_ID_SEPARATOR}{reference}"
 

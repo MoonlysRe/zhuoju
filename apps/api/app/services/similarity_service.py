@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy import text
+from starlette.concurrency import run_in_threadpool
 
 from app.db.session import get_engine
 from app.schemas.similarity import (
@@ -37,6 +39,9 @@ from app.services.poetry_catalog import (
 # character fragments (2-char shingles) and lets Python rank the candidates.
 CANDIDATE_POOL = 2000
 MAX_FRAGMENTS = 6
+
+# Serializes the one-off local index build; see SimilarityService._resolve_local_index.
+_LOCAL_INDEX_LOCK = threading.Lock()
 
 
 def select_fragments(text: str) -> list[str]:
@@ -69,19 +74,33 @@ class SimilarityService:
         self.local_index = local_index
         self.engine_factory = engine_factory
 
-    async def check(self, request: SimilarityRequest) -> SimilarityResponse:
-        try:
-            engine = self.engine_factory()
-        except RuntimeError:
+    def _resolve_local_index(
+        self,
+    ) -> LocalPoetrySimilarityIndex | CatalogSimilarityIndex:
+        if self.local_index is not None:
+            return self.local_index
+        # Building the index takes seconds for the full catalog. The lock keeps
+        # two concurrent first requests from building (and keeping) two copies;
+        # cached lookups still pay only for an uncontended lock.
+        with _LOCAL_INDEX_LOCK:
             try:
-                index = self.local_index or load_default_local_similarity_index()
+                return load_default_local_similarity_index()
             except SimilarityUnavailableError:
                 raise
             except (OSError, ValueError, MaterialCorpusError) as local_error:
                 raise SimilarityUnavailableError(
                     "本地诗词资料库不可用，无法进行相似度检查。"
                 ) from local_error
-            return index.check(request.text, request.limit)
+
+    async def check(self, request: SimilarityRequest) -> SimilarityResponse:
+        try:
+            engine = self.engine_factory()
+        except RuntimeError:
+            # Loading the index parses tens of megabytes and sweeps 562k lines,
+            # so both the load and the scan run in the threadpool: doing them on
+            # the event loop would stall every other request for seconds.
+            index = await run_in_threadpool(self._resolve_local_index)
+            return await run_in_threadpool(index.check, request.text, request.limit)
 
         fragments = [f"%{fragment}%" for fragment in select_fragments(request.text)]
         if not fragments:

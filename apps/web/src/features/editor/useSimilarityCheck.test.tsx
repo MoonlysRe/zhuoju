@@ -69,12 +69,13 @@ function createSimilarityFetch() {
 describe("useSimilarityCheck", () => {
   it("explains a missing local poetry index instead of showing a generic failure", async () => {
     const project = createProjectWithLines(["秋色满江天欲暮", "", "", ""]);
+    const detail = "未安装本地诗词资料包，无法进行相似度检查。";
     const fetchMock = vi.fn<typeof fetch>(async () => {
       return new Response(
         JSON.stringify({
           error: {
-            code: "SERVICE_UNAVAILABLE",
-            message: "Similarity database unavailable."
+            code: "SIMILARITY_INDEX_UNAVAILABLE",
+            message: detail
           }
         }),
         { status: 503, headers: { "Content-Type": "application/json" } }
@@ -89,21 +90,22 @@ describe("useSimilarityCheck", () => {
     });
 
     expect(result.current.state.status).toBe("error");
-    expect(result.current.state.message).toBe(INDEX_UNAVAILABLE_MESSAGE);
+    expect(result.current.state.message).toBe(detail);
   });
 
-  it("maps the SIMILARITY_INDEX_UNAVAILABLE error code to the index explanation", () => {
+  it("keeps the server reason for the index code and stays generic without it", () => {
+    const detail = "未安装本地诗词资料包，无法进行相似度检查。";
     expect(
       similarityErrorMessage(
         new ApiRequestError({
           status: 503,
           code: "SIMILARITY_INDEX_UNAVAILABLE",
-          message: "Local similarity index is unavailable."
+          message: detail
         })
       )
-    ).toBe(INDEX_UNAVAILABLE_MESSAGE);
-    // A proxy answering first does not carry the code; the status still means
-    // the index is missing rather than "no similar line".
+    ).toBe(detail);
+    // A gateway answering before the API carries no application code; that is
+    // "temporarily unavailable", not "the local pack is missing".
     expect(
       similarityErrorMessage(
         new ApiRequestError({
@@ -112,7 +114,7 @@ describe("useSimilarityCheck", () => {
           message: "请求未完成。"
         })
       )
-    ).toBe(INDEX_UNAVAILABLE_MESSAGE);
+    ).toBe("相似古句检查暂时不可用，请稍后重试。");
     expect(
       similarityErrorMessage(
         new ApiRequestError({
@@ -122,6 +124,20 @@ describe("useSimilarityCheck", () => {
         })
       )
     ).toBe("相似古句检查暂时不可用，请稍后重试。");
+  });
+
+  it("falls back to the pinned explanation when the API omits its reason", () => {
+    for (const message of ["", "接口请求失败（503）。"]) {
+      expect(
+        similarityErrorMessage(
+          new ApiRequestError({
+            status: 503,
+            code: "SIMILARITY_INDEX_UNAVAILABLE",
+            message
+          })
+        )
+      ).toBe(INDEX_UNAVAILABLE_MESSAGE);
+    }
   });
 
   it("keeps an actionable message for other request failures", () => {

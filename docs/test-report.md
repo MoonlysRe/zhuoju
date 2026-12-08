@@ -526,6 +526,45 @@ POST /v1/similarity {"text":"二月春风似剪刀","limit":8}
   审查方两次全量 web 单测分别得到 372/374 与 373/374，失败为 `WorkspacePage.test.tsx`
   的相似句用例超时（单跑 452 ms 通过），判断为本机并发负载抖动，需在 CI 干净负载下复核。
 
+## 意象相近（P1-C，2026-12-09）
+
+在字面查重之外新增 `POST /v1/imagery` 与工作台「意象相近」入口：按人工意象词表召回
+写同类意象的前人句子，并给出共同意象；AI 复核为可选层，需用户自己的 Key。
+
+实现要点：
+
+- 词表 217 条（天象 30、山水 23、草木 25、禽鸟 16、器用 26、建筑 17、人事 26、
+  时令 24、色彩 6、声音 24），19 个单字词限定在白名单内，16 个别名。
+- 索引与字面查重共用同一份 `CatalogSource`（解码目录 + 归一化文本只做一次）。
+- 打分 `w(t)=ln((N+1)/(df(t)+1))+1`，按查询词权重归一，叠加多类别与同基调加成；
+  单共享词需 `df ≤ N/5000`（夹具等小语料低于 5000 行时下限为 1）才放行。
+- 同一首诗最多 2 句；结果面板只读，不含集句/化用按钮；AI 结论标注「AI 判断」。
+
+实测（真实包 562,479 行 / 49.7 MB）：
+
+| 指标 | 结果 |
+| --- | ---: |
+| 解码 + 归一化（与字面查重共享，只做一次） | 2.3–6.8 s（受负载与 OS 缓存影响） |
+| 意象索引构建 | **1.13 s（热）/ 2.63 s（干净进程）** |
+| postings | **160,684 条 = 0.61 MiB** |
+| 索引增量内存 | 0.7 MB（tracemalloc）/ 1.0 MB（RSS 差） |
+| 查询「江天暮雪压孤篷」 | **4–8 ms**，6 条命中 |
+| 查询高频单字「雪/月」 | 5–14 ms，0 命中（宁缺毋滥） |
+
+测试：
+
+| 命令 | 结果 |
+| --- | --- |
+| `.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | **242 passed / 8 skipped** |
+| `.venv\Scripts\python -m ruff check apps/api scripts` | All checks passed |
+| `pnpm test -- --run`（web） | 66 文件 / **392 通过** |
+| `pnpm typecheck` / `pnpm lint` / `pnpm build` | 均通过 |
+| `pnpm exec playwright test --config playwright.config.ts` | **40 passed（2.3 min）**，含新增 `imagery-similarity.spec.ts` |
+
+已知取舍（已写入 `docs/known-limitations.md`）：全量语料上「江天暮雪压孤篷」返回共享
+「江天+雪」的句子（含宋迪《江天暮雪》组诗），柳宗元《江雪》只共享「雪」一个词表意象，
+按阈值排在前 6 之外；夹具包（14 行）上则稳定命中《江雪》，作为回归基线。
+
 ## 未运行
 
 - `pnpm verify`：本机 PowerShell 执行策略禁止运行 `.ps1`（`pnpm` 解析到 `pnpm.ps1`），

@@ -8,15 +8,11 @@ import type {
 
 import {
   ApiRequestError,
-  getApiData,
   postApiData
 } from "../../lib/api/client.js";
 import { getGlobalAnalysisState } from "../editor/contextSync.js";
-import type {
-  AiAction,
-  AiAdoptionRequest,
-  AiConfigurationState
-} from "./aiAssistantTypes.js";
+import type { AiAction, AiAdoptionRequest } from "./aiAssistantTypes.js";
+import { useAiConfiguration } from "./useAiConfiguration.js";
 import { humanizeAiErrorMessage } from "./aiErrorMessages.js";
 import { buildAiCreationContextSnapshot } from "./creationContextSnapshot.js";
 import type {
@@ -145,9 +141,10 @@ export function useWorkspaceAi({
     useState(false);
   const [avoidRoutesCompatibilityNotice, setAvoidRoutesCompatibilityNotice] =
     useState(false);
-  const [configurationState, setConfigurationState] =
-    useState<AiConfigurationState>("checking");
-  const [configuredModel, setConfiguredModel] = useState<string | null>(null);
+  const { configurationState, configuredModel } = useAiConfiguration({
+    fetchImpl,
+    enabled: open
+  });
   const abortController = useRef<AbortController | null>(null);
   const previousResultSignature = useRef("");
   const latestResultSignature = useRef("");
@@ -356,46 +353,6 @@ export function useWorkspaceAi({
     );
     return () => window.clearInterval(timer);
   }, [loading]);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const controller = new AbortController();
-    setConfigurationState("checking");
-    setConfiguredModel(null);
-    getApiData<{ configured?: boolean; model?: string }>(
-      "/v1/assistant/config",
-      {
-        fetchImpl,
-        signal: controller.signal
-      }
-    )
-      .then((payload) => {
-        const configured = payload.configured === true;
-        const model =
-          typeof payload.model === "string" ? payload.model.trim() : "";
-        if (configured && !model) {
-          throw new Error("配置状态缺少模型");
-        }
-        setConfiguredModel(configured ? model : null);
-        setConfigurationState(configured ? "configured" : "unconfigured");
-      })
-      .catch((configError: unknown) => {
-        if (
-          controller.signal.aborted ||
-          (typeof configError === "object" &&
-            configError !== null &&
-            "name" in configError &&
-            configError.name === "AbortError")
-        ) {
-          return;
-        }
-        setConfigurationState("error");
-        setConfiguredModel(null);
-      });
-    return () => controller.abort();
-  }, [fetchImpl, open]);
 
   async function request<T>(
     path: string,

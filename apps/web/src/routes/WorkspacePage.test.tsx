@@ -154,6 +154,54 @@ function stubSimilarityFetch() {
   return fetchMock;
 }
 
+function stubImageryFetch(configured = true) {
+  const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+    if (String(input).endsWith("/assistant/config")) {
+      return Response.json({
+        data: {
+          configured,
+          model: configured ? "deepseek-v4-pro" : ""
+        }
+      });
+    }
+
+    const body = JSON.parse(String(init?.body)) as {
+      text: string;
+      useAi?: boolean;
+    };
+    return Response.json({
+      data: {
+        queryTerms: [
+          { term: "雪", category: "天象" },
+          { term: "孤舟", category: "人事" }
+        ],
+        queryMoods: ["孤寂"],
+        matches: [
+          {
+            score: 0.72,
+            sharedTerms: ["雪", "孤舟"],
+            sharedCategories: ["天象", "人事"],
+            moods: ["孤寂"],
+            source: {
+              id: "jiangxue-1",
+              lineText: "孤舟蓑笠翁",
+              title: "江雪",
+              author: "柳宗元",
+              dynasty: "唐",
+              sourceName: "全唐诗"
+            },
+            ...(body.useAi
+              ? { ai: { level: "same_imagery", reason: "同写江雪寒寂。" } }
+              : {})
+          }
+        ],
+        ai: { status: body.useAi ? "applied" : "disabled" }
+      }
+    });
+  });
+  return fetchMock;
+}
+
 function stubWholePoemSimilarityFetch() {
   const sources = {
     秋色满江天欲暮: {
@@ -1222,6 +1270,66 @@ describe("WorkspacePage character locking", () => {
     );
     expect(screen.getByText("清霜九月天")).toBeTruthy();
     expect(screen.getByText(/正在处理第 1 句/)).toBeTruthy();
+  });
+
+  it("opens the imagery panel for the focused line and asks AI to review", async () => {
+    const project = createProjectWithText();
+    const repository = createRepository(project);
+    const fetchMock = stubImageryFetch();
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route
+              path="/workspace/:id"
+              element={<WorkspacePage imageryFetchImpl={fetchMock} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "意象相近" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "意象相近" })
+    ).toBeTruthy();
+    expect(screen.getByText(/正在处理第 1 句：“秋色满江天欲暮”/)).toBeTruthy();
+    expect(screen.getByText("雪·天象")).toBeTruthy();
+    expect(screen.getByText("孤舟·人事")).toBeTruthy();
+    expect(screen.getByText("意境基调：孤寂")).toBeTruthy();
+    expect(
+      screen.getByText("孤舟蓑笠翁", { selector: "blockquote" })
+    ).toBeTruthy();
+    // Imagery recall is not a bibliographic hit, so no quotation action exists.
+    expect(screen.queryByRole("button", { name: "标为明示集句" })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/v1/imagery",
+      expect.objectContaining({
+        body: JSON.stringify({
+          text: "秋色满江天欲暮",
+          limit: 6,
+          useAi: false
+        })
+      })
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "让 AI 复核意境" })
+    );
+
+    expect(await screen.findByText("AI 判断")).toBeTruthy();
+    expect(screen.getByText("同写江雪寒寂。")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/v1/imagery",
+      expect.objectContaining({
+        body: JSON.stringify({
+          text: "秋色满江天欲暮",
+          limit: 6,
+          useAi: true
+        })
+      })
+    );
   });
 
   it("checks every non-empty line from the whole-poem similarity button", async () => {

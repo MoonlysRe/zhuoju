@@ -13,6 +13,7 @@ import {
 } from "@zhuoju/poetry-core";
 
 import { WorkspaceAiPanel } from "../features/ai/WorkspaceAiPanel";
+import { useAiConfiguration } from "../features/ai/useAiConfiguration";
 import { BriefEditor } from "../features/brief/BriefEditor";
 import { originalBriefInputs } from "../features/brief/creationContext";
 import { TrialDesk, type TrialHandle } from "../features/editor/TrialDesk.js";
@@ -22,6 +23,7 @@ import { readGuide, saveGuide, type GuideProgress } from "../features/editor/wri
 import { DraftPaste } from "../features/editor/DraftPaste";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { FormChangeDialog } from "../features/editor/FormChangeDialog";
+import { ImageryDialog } from "../features/editor/ImageryDialog";
 import { SaveConflictPanel } from "../features/editor/SaveConflictPanel";
 import { PoemGrid } from "../features/editor/PoemGrid";
 import { PoemSimilarityReport } from "../features/editor/PoemSimilarityReport";
@@ -33,6 +35,7 @@ import {
 } from "../features/editor/SimilarityDialog";
 import { WorkspaceLayout } from "../features/editor/WorkspaceLayout";
 import { WorkspaceStatusBar } from "../features/editor/WorkspaceStatusBar";
+import { useImageryCheck } from "../features/editor/useImageryCheck";
 import { useSimilarityCheck } from "../features/editor/useSimilarityCheck";
 import { MeterPanel } from "../features/meter/MeterPanel";
 import { recommendAllusions } from "../features/brief/allusionRecommendations";
@@ -60,6 +63,7 @@ const workspaceFormTargetLabels: Record<Form, string> = {
 
 interface WorkspacePageProps {
   similarityFetchImpl?: typeof fetch;
+  imageryFetchImpl?: typeof fetch;
   allusionLoader?: () => Promise<LoadedAllusionPack>;
 }
 
@@ -69,7 +73,7 @@ export function WorkspacePage(props: WorkspacePageProps = {}) {
 }
 
 function WorkspaceEditor({
-  id, similarityFetchImpl, allusionLoader
+  id, similarityFetchImpl, imageryFetchImpl, allusionLoader
 }: WorkspacePageProps & { id: string }) {
   const navigate = useNavigate();
   const repository = useProjectRepository();
@@ -160,6 +164,17 @@ function WorkspaceEditor({
     selectedCharacter?.lineIndex ?? null,
     similarityFetchImpl
   );
+  const imagery = useImageryCheck(
+    project,
+    selectedCharacter?.lineIndex ?? null,
+    imageryFetchImpl
+  );
+  // The AI review button is only offered once `/v1/assistant/config` says the
+  // backend has a key; an unknown answer must not turn into a disabled button.
+  const imageryAi = useAiConfiguration({
+    ...(imageryFetchImpl ? { fetchImpl: imageryFetchImpl } : {}),
+    enabled: imagery.state.target !== null
+  });
   const currentLine = useMemo(() => {
     const lineIndex =
       lineSelection?.lineIndex ??
@@ -627,12 +642,24 @@ function WorkspaceEditor({
                     ? "正在检查全篇…"
                     : "全篇相似检查"}
                 </button>
+                <button
+                  aria-busy={imagery.state.status === "loading"}
+                  className="secondary-action button-reset"
+                  disabled={imagery.state.status === "loading"}
+                  onClick={() => void imagery.check()}
+                  type="button"
+                >
+                  意象相近
+                </button>
                 <p>
-                  当前句检查只处理聚焦句，全篇检查逐句处理所有非空句；均只在点击后执行，正文不会自动替换。
+                  当前句检查只处理聚焦句，全篇检查逐句处理所有非空句；意象相近按意象词表匹配，不是文献命中。均只在点击后执行，正文不会自动替换。
                 </p>
               </div>
               {similarity.state.message ? (
                 <p role="status">{similarity.state.message}</p>
+              ) : null}
+              {imagery.state.message ? (
+                <p role="status">{imagery.state.message}</p>
               ) : null}
               </section>}
 
@@ -711,6 +738,18 @@ function WorkspaceEditor({
                     )
                   }
                   onClose={() => similarity.invalidate()}
+                />
+              ) : null}
+              {imagery.state.status === "ready" && imagery.state.target ? (
+                <ImageryDialog
+                  ai={imagery.state.ai}
+                  aiConfigured={imageryAi.configurationState === "configured"}
+                  matches={imagery.state.matches}
+                  onClose={() => imagery.invalidate()}
+                  onRequestAiReview={() => void imagery.check({ useAi: true })}
+                  queryMoods={imagery.state.queryMoods}
+                  queryTerms={imagery.state.queryTerms}
+                  target={imagery.state.target}
                 />
               ) : null}
             </div>

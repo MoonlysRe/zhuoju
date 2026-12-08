@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+from app.services.poetry_catalog import (
+    CatalogFormatError,
+    decode_columnar_catalog,
+    is_columnar_catalog,
+)
 
 LEGACY_FORMAT = "legacy-single-file"
 SHARDED_FORMAT = "sharded-v1"
@@ -13,6 +20,8 @@ SUPPORTED_FORMATS = (LEGACY_FORMAT, SHARDED_FORMAT)
 
 POETRY_KIND = "poetry"
 ALLUSION_KIND = "allusions"
+
+MANIFEST_ENV = "ZHUOJU_DATA_PACK_MANIFEST"
 
 _VERSION_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _LEGACY_MATERIAL_FILE = "materials.json"
@@ -185,6 +194,11 @@ class MaterialCorpusRepository:
     def load_materials(self) -> list[dict[str, Any]]:
         path = self.get_material_path()
         payload = _read_json(path, "material content")
+        if is_columnar_catalog(payload):
+            try:
+                return decode_columnar_catalog(payload).to_materials()
+            except CatalogFormatError as error:
+                raise MaterialCorpusError("material catalog is invalid") from error
         if isinstance(payload, dict):
             payload = payload.get("records")
         if not isinstance(payload, list) or not all(
@@ -221,7 +235,20 @@ class MaterialCorpusRepository:
 
 @lru_cache(maxsize=1)
 def get_default_material_corpus_repository() -> MaterialCorpusRepository:
+    """Resolve the pack manifest from the environment or the bundled location.
+
+    ``ZHUOJU_DATA_PACK_MANIFEST`` may be absolute or relative to the project
+    root, which lets the tests and the e2e launcher point at a small fixture
+    pack instead of the production manifest.
+    """
+
     project_root = Path(__file__).resolve().parents[4]
+    configured = os.getenv(MANIFEST_ENV, "").strip()
+    if configured:
+        manifest_path = Path(configured).expanduser()
+        if not manifest_path.is_absolute():
+            manifest_path = project_root / manifest_path
+        return MaterialCorpusRepository(manifest_path)
     return MaterialCorpusRepository(
         project_root / "apps/web/public/data-packs/latest.json"
     )

@@ -3,11 +3,9 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 from collections.abc import Callable
-from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 
-from opencc import OpenCC
 from sqlalchemy import text
 
 from app.db.session import get_engine
@@ -17,16 +15,22 @@ from app.schemas.similarity import (
     SimilarityResponse,
     SimilaritySource,
 )
+from app.services.local_similarity_index import (
+    SIMPLIFIED,
+    CatalogSimilarityIndex,
+    SimilarityUnavailableError,
+    classify_similarity,
+    strip_separators,
+)
 from app.services.material_corpus import (
-    SHARDED_FORMAT,
     MaterialCorpusError,
     get_default_material_corpus_repository,
 )
-
-
-class SimilarityUnavailableError(RuntimeError):
-    pass
-
+from app.services.poetry_catalog import (
+    CatalogFormatError,
+    decode_columnar_catalog,
+    is_columnar_catalog,
+)
 
 # pg_trgm needs a locale that treats CJK as alphabetic, which a plain
 # UTF-8/C-locale cluster does not have. Candidate selection therefore uses
@@ -35,13 +39,10 @@ CANDIDATE_POOL = 2000
 MAX_FRAGMENTS = 6
 
 
-SIMPLIFIED = OpenCC("t2s")
-
-
 def select_fragments(text: str) -> list[str]:
     """Pick a few 2-char shingles from the query for a LIKE candidate filter."""
 
-    normalized = _normalize(SIMPLIFIED.convert(text))
+    normalized = strip_separators(SIMPLIFIED.convert(text))
     if len(normalized) < 2:
         return [text] if text.strip() else []
     fragments: list[str] = []
@@ -56,44 +57,13 @@ def select_fragments(text: str) -> list[str]:
     return fragments
 
 
-def _normalize(value: str) -> str:
-    return "".join(
-        character
-        for character in value
-        if not character.isspace()
-        and character not in "，。！？；：、,.!?;:"
-    )
-
-
-def classify_similarity(
-    query: str,
-    candidate: str,
-) -> tuple[str, float] | None:
-    left = _normalize(query)
-    right = _normalize(candidate)
-    if len(left) < 2 or len(right) < 2:
-        return None
-    if left == right:
-        return "exact", 1.0
-
-    if len(left) == len(right):
-        differences = sum(a != b for a, b in zip(left, right, strict=True))
-        if 1 <= differences <= 2:
-            return "one_char", 1 - differences / len(left)
-
-    ratio = SequenceMatcher(a=left, b=right).ratio()
-    if ratio >= 0.7:
-        return "high", ratio
-    if ratio >= 0.5:
-        return "thematic", ratio
-    return None
-
-
 class SimilarityService:
     def __init__(
         self,
         *,
-        local_index: LocalPoetrySimilarityIndex | None = None,
+        local_index: (
+            LocalPoetrySimilarityIndex | CatalogSimilarityIndex | None
+        ) = None,
         engine_factory: Callable[[], object] = get_engine,
     ) -> None:
         self.local_index = local_index
@@ -105,9 +75,11 @@ class SimilarityService:
         except RuntimeError:
             try:
                 index = self.local_index or load_default_local_similarity_index()
+            except SimilarityUnavailableError:
+                raise
             except (OSError, ValueError, MaterialCorpusError) as local_error:
                 raise SimilarityUnavailableError(
-                    "Similarity database and local corpus are not configured."
+                    "本地诗词资料库不可用，无法进行相似度检查。"
                 ) from local_error
             return index.check(request.text, request.limit)
 
@@ -161,7 +133,7 @@ class LocalPoetrySimilarityIndex:
         self.materials = materials
         self.bigrams: dict[str, list[int]] = defaultdict(list)
         for index, material in enumerate(materials):
-            search_text = _normalize(
+            search_text = strip_separators(
                 str(material.get("searchText") or material.get("lineText") or "")
             )
             for bigram in {
@@ -178,7 +150,7 @@ class LocalPoetrySimilarityIndex:
         return cls(payload)
 
     def check(self, query: str, limit: int) -> SimilarityResponse:
-        normalized = _normalize(SIMPLIFIED.convert(query))
+        normalized = strip_separators(SIMPLIFIED.convert(query))
         candidates: Counter[int] = Counter()
         for bigram in {
             normalized[offset : offset + 2]
@@ -196,7 +168,7 @@ class LocalPoetrySimilarityIndex:
         matches: list[SimilarityMatch] = []
         for index in candidate_indices:
             material = self.materials[index]
-            candidate_text = _normalize(
+            candidate_text = strip_separators(
                 str(material.get("searchText") or material.get("lineText") or "")
             )
             classified = classify_similarity(normalized, candidate_text)
@@ -224,16 +196,62 @@ class LocalPoetrySimilarityIndex:
         return SimilarityResponse(matches=matches[:limit])
 
 
+MISSING_PACK_MESSAGE = "未安装本地诗词资料包，无法进行相似度检查。"
+INVALID_CATALOG_MESSAGE = "本地诗词资料包目录格式不合法。"
+EMPTY_CATALOG_MESSAGE = "本地诗词资料包中的诗词目录为空。"
+
+
+def _unreadable_pack() -> SimilarityUnavailableError:
+    return SimilarityUnavailableError(
+        "本地诗词资料包无法读取，无法进行相似度检查。"
+    )
+
+
 @lru_cache(maxsize=1)
-def load_default_local_similarity_index() -> LocalPoetrySimilarityIndex:
-    repository = get_default_material_corpus_repository()
-    pack = repository.get_pack()
-    if pack.format == SHARDED_FORMAT:
-        raise SimilarityUnavailableError(
-            "The sharded pack does not yet ship a lightweight poetry index, "
-            "so server-side local similarity is unavailable."
-        )
-    path = repository.get_material_path()
+def load_default_local_similarity_index() -> (
+    LocalPoetrySimilarityIndex | CatalogSimilarityIndex
+):
+    """Load the poetry index bundled with the material pack.
+
+    The manifest and its catalog are the only contract: a columnar catalog is
+    decoded into a compact bigram index, while the legacy record-array shape is
+    still served by :class:`LocalPoetrySimilarityIndex`.
+    """
+
+    try:
+        repository = get_default_material_corpus_repository()
+        path = repository.get_material_path()
+    except (OSError, ValueError, MaterialCorpusError) as error:
+        raise SimilarityUnavailableError(MISSING_PACK_MESSAGE) from error
     if not path.is_file():
-        raise OSError("local poetry materials are not available")
-    return LocalPoetrySimilarityIndex.from_path(path)
+        raise SimilarityUnavailableError(MISSING_PACK_MESSAGE)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        raise _unreadable_pack() from error
+    except ValueError as error:
+        raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE) from error
+
+    if is_columnar_catalog(payload):
+        try:
+            catalog = decode_columnar_catalog(payload)
+        except CatalogFormatError as error:
+            raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE) from error
+        return CatalogSimilarityIndex.from_catalog(catalog)
+
+    if isinstance(payload, list):
+        if not payload:
+            raise SimilarityUnavailableError(EMPTY_CATALOG_MESSAGE)
+        if not all(isinstance(item, dict) for item in payload):
+            raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE)
+        return LocalPoetrySimilarityIndex(payload)
+
+    if isinstance(payload, dict) and isinstance(payload.get("records"), list):
+        records = payload["records"]
+        if not records:
+            raise SimilarityUnavailableError(EMPTY_CATALOG_MESSAGE)
+        if not all(isinstance(item, dict) for item in records):
+            raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE)
+        return LocalPoetrySimilarityIndex(records)
+
+    raise SimilarityUnavailableError(INVALID_CATALOG_MESSAGE)

@@ -1,10 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from app.schemas.common import ApiSuccess
 from app.schemas.similarity import SimilarityRequest, SimilarityResponse
-from app.services.similarity_service import SimilarityService, SimilarityUnavailableError
+from app.services.similarity_service import SimilarityService
 
 router = APIRouter()
 
@@ -18,8 +18,5 @@ async def similarity(
     request: SimilarityRequest,
     service: Annotated[SimilarityService, Depends(get_similarity_service)],
 ) -> ApiSuccess[SimilarityResponse]:
-    try:
-        response = await service.check(request)
-    except SimilarityUnavailableError as error:
-        raise HTTPException(status_code=503, detail="Similarity database unavailable.") from error
+    response = await service.check(request)
     return ApiSuccess(data=response)

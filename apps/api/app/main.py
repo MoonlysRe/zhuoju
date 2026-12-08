@@ -22,6 +22,7 @@ from app.services.evidence_service import DeepSeekSearchError
 from app.services.llm.backend_config import BackendConfigurationError
 from app.services.llm.base import LlmRequestError, ModelOutputInvalid
 from app.services.llm.visitor_config import VisitorAiConfigs
+from app.services.similarity_service import SimilarityUnavailableError
 
 logger = logging.getLogger("zhuoju.api")
 
@@ -181,6 +182,24 @@ def create_app() -> FastAPI:
             request,
             status_code=502,
             code="SEARCH_PROVIDER_ERROR",
+            message=str(error),
+        )
+
+    @app.exception_handler(SimilarityUnavailableError)
+    async def similarity_unavailable_error(
+        request: Request,
+        error: SimilarityUnavailableError,
+    ) -> JSONResponse:
+        # Never log the request body, query text or exception details: they can
+        # contain the user's poetry, which the privacy policy forbids logging.
+        logger.warning(
+            "similarity_unavailable requestId=%s code=SIMILARITY_INDEX_UNAVAILABLE",
+            request_id(request),
+        )
+        return error_response(
+            request,
+            status_code=503,
+            code="SIMILARITY_INDEX_UNAVAILABLE",
             message=str(error),
         )
 

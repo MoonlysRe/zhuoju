@@ -2,11 +2,15 @@ import json
 from pathlib import Path
 
 import pytest
+from scripts.poetry_catalog import encode_poetry_catalog
 
 from app.services.material_corpus import (
     MaterialCorpusError,
     MaterialCorpusRepository,
+    get_default_material_corpus_repository,
 )
+
+FIXTURE_PACK = Path(__file__).resolve().parent / "fixtures" / "poetry-pack"
 
 
 def write_corpus(root: Path) -> MaterialCorpusRepository:
@@ -175,3 +179,97 @@ def test_material_corpus_repository_rejects_paths_outside_the_pack(
 
     with pytest.raises(MaterialCorpusError):
         repository.get_pack()
+
+
+def test_material_corpus_repository_expands_a_columnar_catalog() -> None:
+    repository = MaterialCorpusRepository(FIXTURE_PACK / "latest.json")
+
+    materials = repository.load_materials()
+
+    assert len(materials) == 12
+    assert materials[0]["id"] == "poem-yongliu:0"
+    assert materials[0]["lineText"] == "不知細葉誰裁出"
+    assert materials[0]["searchText"] == "不知细叶谁裁出"
+    assert materials[0]["title"] == "詠柳"
+    assert materials[0]["author"] == "賀知章"
+    assert materials[0]["sourceName"] == "palemoky/chinese-poetry@a905560"
+    assert materials[0]["lineLength"] == 7
+
+
+def test_material_corpus_repository_rejects_a_broken_columnar_catalog(
+    tmp_path: Path,
+) -> None:
+    catalogs_dir = tmp_path / "catalogs"
+    catalogs_dir.mkdir(parents=True)
+    payload = encode_poetry_catalog(
+        [
+            {
+                "id": "poem-a:0",
+                "lineText": "空山新雨後",
+                "title": "山居秋暝",
+                "author": "王維",
+                "dynasty": "唐",
+                "lineLength": 5,
+            }
+        ],
+        "test-2026.12.08",
+    )
+    payload["columns"]["text"] = []
+    (catalogs_dir / "poetry.json").write_text(
+        json.dumps(payload, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    (tmp_path / "latest.json").write_text(
+        json.dumps(
+            {
+                "version": "test-2026.12.08",
+                "format": "sharded-v1",
+                "totalSize": 1,
+                "catalogs": [
+                    {
+                        "kind": "poetry",
+                        "path": "catalogs/poetry.json",
+                        "recordCount": 1,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    repository = MaterialCorpusRepository(tmp_path / "latest.json")
+
+    with pytest.raises(MaterialCorpusError):
+        repository.load_materials()
+
+
+def test_default_repository_uses_the_configured_manifest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ZHUOJU_DATA_PACK_MANIFEST", str(FIXTURE_PACK / "latest.json"))
+    get_default_material_corpus_repository.cache_clear()
+    try:
+        repository = get_default_material_corpus_repository()
+
+        assert repository.manifest_path == FIXTURE_PACK / "latest.json"
+        assert repository.get_pack().version == "test-2026.12.08"
+    finally:
+        get_default_material_corpus_repository.cache_clear()
+
+
+def test_default_repository_resolves_a_relative_manifest_from_the_project_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(
+        "ZHUOJU_DATA_PACK_MANIFEST",
+        "apps/api/tests/fixtures/poetry-pack/latest.json",
+    )
+    get_default_material_corpus_repository.cache_clear()
+    project_root = Path(__file__).resolve().parents[3]
+    try:
+        repository = get_default_material_corpus_repository()
+
+        assert repository.manifest_path == project_root / (
+            "apps/api/tests/fixtures/poetry-pack/latest.json"
+        )
+    finally:
+        get_default_material_corpus_repository.cache_clear()

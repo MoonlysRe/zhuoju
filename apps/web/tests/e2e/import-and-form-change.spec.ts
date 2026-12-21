@@ -11,8 +11,8 @@ test("imports a complete draft and applies a confirmed form change", async ({
     await expect(page.getByLabel(`第 ${index + 1} 句，七言`)).toHaveValue(line);
   }
 
-  await page.getByLabel("目标诗体").selectOption("qilv");
-  await page.getByRole("button", { name: "预览改体" }).click();
+  await page.getByLabel(/目标诗体/).selectOption("qilv");
+  await page.getByRole("button", { name: /预览改体/ }).click();
   const dialog = page.getByRole("dialog", { name: "确认改体" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("七言律诗");

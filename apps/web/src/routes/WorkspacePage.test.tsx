@@ -1617,7 +1617,7 @@ describe("WorkspacePage character locking", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "按七绝开始" })
+      await screen.findByRole("button", { name: /按七绝开始/ })
     );
 
     expect(await screen.findByLabelText("第 1 句，七言")).toBeTruthy();

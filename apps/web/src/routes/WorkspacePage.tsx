@@ -596,8 +596,11 @@ function WorkspaceEditor({
               </div>
               {project.form && <DraftPaste project={project} onImport={updateLines} />}
               <div className="transform-toolbar">
-                <label>
-                  目标诗体
+                <label className="transform-option">
+                  <span className="transform-option-label">目标诗体</span>
+                  <small className="transform-option-note">
+                    五绝 / 七绝 / 五律 / 七律
+                  </small>
                   <select
                     value={formTarget}
                     onChange={(event) =>
@@ -611,19 +614,29 @@ function WorkspaceEditor({
                   </select>
                 </label>
                 <button
-                  className="secondary-action button-reset"
+                  className="transform-option transform-option-action"
                   disabled={Boolean(
                     project.form && formTarget === project.form.type
                   )}
                   onClick={handleFormAction}
                   type="button"
                 >
-                  {project.form
-                    ? "预览改体"
-                    : `按${workspaceFormTargetLabels[formTarget]}开始`}
+                  <span className="transform-option-label">
+                    {project.form
+                      ? "预览改体"
+                      : `按${workspaceFormTargetLabels[formTarget]}开始`}
+                  </span>
+                  <small className="transform-option-note">
+                    {project.form
+                      ? "先看句数与字数变化"
+                      : "进入所选诗体的逐句网格"}
+                  </small>
                 </button>
-                <label>
-                  目标韵书
+                <label className="transform-option">
+                  <span className="transform-option-label">目标韵书</span>
+                  <small className="transform-option-note">
+                    平水韵 / 中华新韵 / 中华通韵
+                  </small>
                   <select
                     value={rhymeTarget}
                     onChange={(event) =>
@@ -636,14 +649,17 @@ function WorkspaceEditor({
                   </select>
                 </label>
                 <button
-                  className="secondary-action button-reset"
+                  className="transform-option transform-option-action"
                   disabled={
                     !project.form || rhymeTarget === project.form.rhymeBook
                   }
                   onClick={() => void previewRhymeBookChange()}
                   type="button"
                 >
-                  预览改韵
+                  <span className="transform-option-label">预览改韵</span>
+                  <small className="transform-option-note">
+                    先看逐句韵脚影响
+                  </small>
                 </button>
               </div>
               </section>}

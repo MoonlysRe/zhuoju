@@ -9,7 +9,7 @@ test("recalls predecessors that share the same imagery", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "创作工作台" })).toBeVisible();
 
   await page.getByLabel("第 1 句，七言").fill("江天暮雪压孤篷");
-  await page.getByRole("button", { name: "意象相近" }).click();
+  await page.getByRole("button", { name: /意象相近/ }).click();
 
   const dialog = page.locator(".imagery-dialog");
   await expect(dialog).toBeVisible({ timeout: 30_000 });

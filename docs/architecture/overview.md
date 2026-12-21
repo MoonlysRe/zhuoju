@@ -40,6 +40,7 @@
 - `useAiConfiguration` 是 `/v1/assistant/config` 探测的单一来源，AI 面板与意象复核共用。
 - `useSimilarityCheck` 管按需逐句/全篇相似检查和逐句过期。
 - `useImageryCheck` 管按需意象相近检查，`ImageryDialog` 是只读面板（无集句/化用动作）。
+- `CheckModule` 把当前句查重、全篇查重和意象相近合并在一个「查重与意象」区：方式按钮选择并触发对应 hook，结果区只显示当前方式的状态和面板。
 
 ## API 分层
 

@@ -66,7 +66,7 @@ test("checks similarity only on request and records an exact quotation", async (
   await expect(page.getByRole("heading", { name: "创作工作台" })).toBeVisible();
 
   expect(similarityRequests).toBe(0);
-  await page.getByRole("button", { name: "相似古句检查" }).click();
+  await page.getByRole("button", { name: /当前句查重/ }).click();
   await expect(page.getByRole("heading", { name: "相似古句检查" })).toBeVisible();
   expect(similarityRequests).toBe(1);
 
@@ -118,7 +118,7 @@ test("retargets similarity only after a fresh request", async ({ page }) => {
   });
 
   await createQijueProject(page);
-  await page.getByRole("button", { name: "相似古句检查" }).click();
+  await page.getByRole("button", { name: /当前句查重/ }).click();
   await expect(page.getByText(/正在处理第 1 句/)).toBeVisible();
 
   await page.getByLabel("第 2 句，七言").focus();
@@ -126,7 +126,7 @@ test("retargets similarity only after a fresh request", async ({ page }) => {
     page.getByRole("heading", { name: "相似古句检查" })
   ).toBeHidden();
 
-  await page.getByRole("button", { name: "相似古句检查" }).click();
+  await page.getByRole("button", { name: /当前句查重/ }).click();
   await expect(page.getByText(/正在处理第 2 句/)).toBeVisible();
   expect(checkedTexts).toEqual([lines[0], lines[1]]);
 });

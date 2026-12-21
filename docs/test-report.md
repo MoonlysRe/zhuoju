@@ -612,3 +612,21 @@ slot 临时 `z-index:90`，仅弹窗打开时生效。
 回归测试：`brief-context-evolution.spec.ts` 在 1440×1000 打开「补充理解并更新」后，用
 `elementFromPoint` 扫描对话框可见区域的网格，任一采样点不能命中对话框外的元素。修复前该
 断言失败（命中底层「格律详情」按钮），修复后通过。
+
+## 2026-12-21 「查重与意象」统一模块
+
+工作台原来并排的「相似古句检查」「全篇相似检查」「意象相近」三个按钮合并为
+「查重与意象」section（`CheckModule`）：
+
+- 标题 + 说明 + 同一组三个方式按钮（当前句查重 / 全篇查重 / 意象相近），`aria-pressed`
+  标记当前方式，loading 时整组禁用并 `aria-busy`。
+- 下面只显示当前方式的说明、状态和结果：字面相似仍可标为集句/化用，意象相近仍为只读
+  且写明「不是文献命中」。
+- 点选方式即开始相应检查；三个原 API、hooks 与结果面板不变。
+- 新组件 `CheckModule.tsx` 只负责展示；状态仍在 `WorkspacePage` 与两个 hook。
+- 测试：新增 `CheckModule.test.tsx`（3 例）和 WorkspacePage 的模式切换集成测试；
+  相关单测与 e2e 的按钮标签改为「当前句查重」「全篇查重」「意象相近」。
+
+验证（2026-12-21）：`pnpm verify` exit 0；web 67 文件 / 399 通过，Python 252 passed /
+8 skipped，Playwright 40 passed。样式沿用现有设计 token、字体、纸色和细边框，不引入
+新配色或新视觉体系。

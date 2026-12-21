@@ -1215,7 +1215,7 @@ describe("WorkspacePage character locking", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "相似古句检查" })
+      await screen.findByRole("button", { name: /当前句查重/ })
     );
     expect(
       await screen.findByText("清霜九月天", {}, { timeout: 10_000 })
@@ -1226,7 +1226,7 @@ describe("WorkspacePage character locking", () => {
     await waitFor(() =>
       expect(screen.queryByText("清霜九月天")).toBeNull()
     );
-    fireEvent.click(screen.getByRole("button", { name: "相似古句检查" }));
+    fireEvent.click(screen.getByRole("button", { name: /当前句查重/ }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenLastCalledWith(
         "/v1/similarity",
@@ -1259,7 +1259,7 @@ describe("WorkspacePage character locking", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "相似古句检查" })
+      await screen.findByRole("button", { name: /当前句查重/ })
     );
     expect(
       await screen.findByText("清霜九月天", {}, { timeout: 10_000 })
@@ -1270,6 +1270,46 @@ describe("WorkspacePage character locking", () => {
     );
     expect(screen.getByText("清霜九月天")).toBeTruthy();
     expect(screen.getByText(/正在处理第 1 句/)).toBeTruthy();
+  });
+
+  it("switches the single check module between literal similarity and imagery", async () => {
+    const project = createProjectWithText();
+    const repository = createRepository(project);
+    const similarityFetch = stubSimilarityFetch();
+    const imageryFetch = stubImageryFetch(false);
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route
+              path="/workspace/:id"
+              element={<WorkspacePage imageryFetchImpl={imageryFetch} similarityFetchImpl={similarityFetch} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "查重与意象" })
+    ).toBeTruthy();
+    const currentLine = await screen.findByRole("button", { name: /当前句查重/ });
+    expect(currentLine.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(currentLine);
+    expect(
+      await screen.findByText("清霜九月天", {}, { timeout: 10_000 })
+    ).toBeTruthy();
+
+    const imagery = screen.getByRole("button", { name: /意象相近/ });
+    fireEvent.click(imagery);
+    expect(await screen.findByRole("heading", { name: /意象相近/ }, { timeout: 5000 })).toBeTruthy();
+    expect(imagery.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("清霜九月天")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /当前句查重/ }));
+    expect(
+      await screen.findByText("清霜九月天", {}, { timeout: 10_000 })
+    ).toBeTruthy();
   });
 
   it("opens the imagery panel for the focused line and asks AI to review", async () => {
@@ -1289,10 +1329,10 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "意象相近" }));
+    fireEvent.click(await screen.findByRole("button", { name: /意象相近/ }));
 
     expect(
-      await screen.findByRole("heading", { name: "意象相近" })
+      await screen.findByRole("heading", { name: /意象相近/ }, { timeout: 5000 })
     ).toBeTruthy();
     expect(screen.getByText(/正在处理第 1 句：“秋色满江天欲暮”/)).toBeTruthy();
     expect(screen.getByText("雪·天象")).toBeTruthy();
@@ -1351,12 +1391,10 @@ describe("WorkspacePage character locking", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "全篇相似检查" })
+      await screen.findByRole("button", { name: /全篇查重/ })
     );
 
-    expect(
-      screen.getByRole("button", { name: "正在检查全篇…" })
-    ).toBeTruthy();
+    expect(screen.getByText("正在检查全篇…")).toBeTruthy();
     await waitFor(() => expect(pending).toHaveLength(3));
     expect(pending.map(({ text }) => text)).toEqual([
       "秋色满江天欲暮",
@@ -1399,10 +1437,10 @@ describe("WorkspacePage character locking", () => {
       </ProjectRepositoryProvider>
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "意象相近" }));
+    fireEvent.click(await screen.findByRole("button", { name: /意象相近/ }));
 
     expect(
-      await screen.findByRole("heading", { name: "意象相近" })
+      await screen.findByRole("heading", { name: /意象相近/ }, { timeout: 5000 })
     ).toBeTruthy();
     await waitFor(() =>
       expect(
@@ -1433,7 +1471,7 @@ describe("WorkspacePage character locking", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "全篇相似检查" })
+      await screen.findByRole("button", { name: /全篇查重/ })
     );
     await waitFor(() => expect(pending).toHaveLength(3));
     await act(async () => {
@@ -1498,7 +1536,7 @@ describe("WorkspacePage character locking", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "全篇相似检查" })
+      await screen.findByRole("button", { name: /全篇查重/ })
     );
     await waitFor(() => expect(pending).toHaveLength(3));
     await act(async () => {

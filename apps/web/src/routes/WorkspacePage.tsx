@@ -23,6 +23,7 @@ import { readGuide, saveGuide, type GuideProgress } from "../features/editor/wri
 import { DraftPaste } from "../features/editor/DraftPaste";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { FormChangeDialog } from "../features/editor/FormChangeDialog";
+import { CheckModule, type CheckMode } from "../features/editor/CheckModule";
 import { ImageryDialog } from "../features/editor/ImageryDialog";
 import { SaveConflictPanel } from "../features/editor/SaveConflictPanel";
 import { PoemGrid } from "../features/editor/PoemGrid";
@@ -139,7 +140,7 @@ function WorkspaceEditor({
   const [, setAllusionDetails] = useState<
     ((id: string) => Promise<AllusionDetail>) | null
   >(null);
-  const similarityButtonRef = useRef<HTMLButtonElement>(null);
+  const [checkMode, setCheckMode] = useState<CheckMode>("line");
   const selectedCharacter = lineSelection
     ? {
         lineIndex: lineSelection.lineIndex,
@@ -175,6 +176,27 @@ function WorkspaceEditor({
     ...(imageryFetchImpl ? { fetchImpl: imageryFetchImpl } : {}),
     enabled: imagery.state.target !== null
   });
+  const checkBusy =
+    similarity.state.status === "loading" || imagery.state.status === "loading";
+  const activeCheckMessage =
+    checkMode === "imagery"
+      ? imagery.state.message
+      : similarity.state.status === "loading"
+        ? checkMode === "poem"
+          ? "正在检查全篇…"
+          : "正在检查当前句…"
+        : similarity.state.message;
+
+  function chooseCheckMode(mode: CheckMode): void {
+    setCheckMode(mode);
+    if (mode === "imagery") {
+      void imagery.check();
+    } else if (mode === "poem") {
+      void similarity.checkPoem();
+    } else {
+      void similarity.check();
+    }
+  }
   const currentLine = useMemo(() => {
     const lineIndex =
       lineSelection?.lineIndex ??
@@ -284,9 +306,17 @@ function WorkspaceEditor({
       similarity.state.status === "ready" &&
       similarity.state.matches.length === 0
     ) {
-      similarityButtonRef.current?.focus();
+      document
+        .getElementById(
+          `check-module-option-${similarity.state.scope === "poem" ? "poem" : "line"}`
+        )
+        ?.focus();
     }
-  }, [similarity.state.matches.length, similarity.state.status]);
+  }, [
+    similarity.state.matches.length,
+    similarity.state.scope,
+    similarity.state.status
+  ]);
 
   useEffect(() => {
     function handleHistoryShortcut(event: KeyboardEvent): void {
@@ -613,54 +643,6 @@ function WorkspaceEditor({
                   预览改韵
                 </button>
               </div>
-              <div className="similarity-check">
-                <button
-                  aria-busy={
-                    similarity.state.status === "loading" &&
-                    similarity.state.scope === "line"
-                  }
-                  className="secondary-action button-reset"
-                  disabled={similarity.state.status === "loading"}
-                  onClick={() => void similarity.check()}
-                  ref={similarityButtonRef}
-                  type="button"
-                >
-                  相似古句检查
-                </button>
-                <button
-                  aria-busy={
-                    similarity.state.status === "loading" &&
-                    similarity.state.scope === "poem"
-                  }
-                  className="secondary-action button-reset"
-                  disabled={similarity.state.status === "loading"}
-                  onClick={() => void similarity.checkPoem()}
-                  type="button"
-                >
-                  {similarity.state.status === "loading" &&
-                  similarity.state.scope === "poem"
-                    ? "正在检查全篇…"
-                    : "全篇相似检查"}
-                </button>
-                <button
-                  aria-busy={imagery.state.status === "loading"}
-                  className="secondary-action button-reset"
-                  disabled={imagery.state.status === "loading"}
-                  onClick={() => void imagery.check()}
-                  type="button"
-                >
-                  意象相近
-                </button>
-                <p>
-                  当前句检查只处理聚焦句，全篇检查逐句处理所有非空句；意象相近按意象词表匹配，不是文献命中。均只在点击后执行，正文不会自动替换。
-                </p>
-              </div>
-              {similarity.state.message ? (
-                <p role="status">{similarity.state.message}</p>
-              ) : null}
-              {imagery.state.message ? (
-                <p role="status">{imagery.state.message}</p>
-              ) : null}
               </section>}
 
               {!project.form && (
@@ -673,8 +655,16 @@ function WorkspaceEditor({
                   </p>
                 </div>
               )}
-              {similarity.state.status === "ready" &&
-              similarity.state.scope === "line" &&
+              {!startingWorkspace ? (
+                <CheckModule
+                  busy={checkBusy}
+                  message={activeCheckMessage}
+                  mode={checkMode}
+                  onChoose={chooseCheckMode}
+                >
+                  {checkMode === "line" &&
+                  similarity.state.status === "ready" &&
+                  similarity.state.scope === "line" &&
               similarity.state.target ? (
                 <SimilarityDialog
                   matches={similarity.state.matches}
@@ -712,8 +702,9 @@ function WorkspaceEditor({
                   onClose={() => similarity.invalidate()}
                 />
               ) : null}
-              {similarity.state.status === "ready" &&
-              similarity.state.scope === "poem" ? (
+                  {checkMode === "poem" &&
+                  similarity.state.status === "ready" &&
+                  similarity.state.scope === "poem" ? (
                 <PoemSimilarityReport
                   expiredLineIds={similarity.state.expiredLineIds}
                   lineResults={similarity.state.lineResults}
@@ -740,7 +731,8 @@ function WorkspaceEditor({
                   onClose={() => similarity.invalidate()}
                 />
               ) : null}
-              {(imagery.state.status === "ready" ||
+                  {checkMode === "imagery" &&
+                  (imagery.state.status === "ready" ||
                 (imagery.state.status === "loading" &&
                   imagery.state.matches.length > 0)) &&
               imagery.state.target ? (
@@ -754,6 +746,8 @@ function WorkspaceEditor({
                   queryTerms={imagery.state.queryTerms}
                   target={imagery.state.target}
                 />
+              ) : null}
+                </CheckModule>
               ) : null}
             </div>
           </WorkspaceLayout>

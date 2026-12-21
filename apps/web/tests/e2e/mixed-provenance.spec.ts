@@ -56,14 +56,14 @@ test("keeps original, exact quotation, adaptation, and AI provenance distinct", 
   await createQijueProject(page);
 
   await page.getByLabel("第 2 句，七言").click();
-  await page.getByRole("button", { name: "相似古句检查" }).click();
+  await page.getByRole("button", { name: /当前句查重/ }).click();
   await page.getByRole("button", { name: "标为明示集句" }).click();
   await expect(
     page.locator(".poem-line-group").nth(1).locator(".source-badge-row")
   ).toContainText("明示集句");
 
   await page.getByLabel("第 3 句，七言").click();
-  await page.getByRole("button", { name: "相似古句检查" }).click();
+  await page.getByRole("button", { name: /当前句查重/ }).click();
   await expect(page.getByRole("button", { name: "标为明示集句" })).toBeDisabled();
   await page.getByRole("button", { name: "标为化用" }).click();
   await expect(

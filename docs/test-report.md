@@ -601,3 +601,14 @@ vendor vitest 的 esbuild 向上查找 package.json 时会读到它并失败。�
 ## 仍未运行
 
 - PostgreSQL integration 用例（8 条）：本机没有测试数据库，标记为 skipped。
+
+## 2026-12-21 宽屏上下文弹窗被遮挡修复
+
+截图复现：宽屏（≥1180px）下 `.workspace-context-slot` 是 `position: sticky`，会形成独立的
+层叠上下文；其中的 `.context-dialog-backdrop` 即使 `z-index:80`，仍被编辑列里 `z-index:2`
+的诗稿框与操作按钮盖住。修复：在该媒体查询内给 `:has(.context-dialog-backdrop)` 的 sticky
+slot 临时 `z-index:90`，仅弹窗打开时生效。
+
+回归测试：`brief-context-evolution.spec.ts` 在 1440×1000 打开「补充理解并更新」后，用
+`elementFromPoint` 扫描对话框可见区域的网格，任一采样点不能命中对话框外的元素。修复前该
+断言失败（命中底层「格律详情」按钮），修复后通过。

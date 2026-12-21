@@ -381,6 +381,13 @@
     top: var(--space-5);
   }
 
+  /* Sticky is its own stacking context: a fixed modal inside it otherwise
+     paints below the editor's z-indexed poem frame. Raise the slot while the
+     context dialog is open so its backdrop covers the whole workspace. */
+  .workspace-context-slot:has(.context-dialog-backdrop) {
+    z-index: 90;
+  }
+
   .workspace-context-slot .creation-context-heading {
     flex-direction: column;
   }

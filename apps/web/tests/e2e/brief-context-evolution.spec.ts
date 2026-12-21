@@ -1,8 +1,36 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { chooseOpening, createQijueProject } from "./testProject";
 
 test.use({ viewport: { width: 1440, height: 1_000 } });
+
+async function expectDialogAboveUnderlyingUi(page: Page): Promise<void> {
+  const obstruction = await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLElement>(".context-dialog");
+    if (!dialog) {
+      return { x: 0, y: 0, html: "missing dialog" };
+    }
+    const rect = dialog.getBoundingClientRect();
+    // The context dialog sits inside a sticky sidebar, which is its own
+    // stacking context. Sample the visible dialog area: if the z-indexed
+    // poem frame paints above it, elementFromPoint returns something outside
+    // the dialog.
+    for (let y = rect.top + 4; y < rect.bottom - 4; y += 24) {
+      for (let x = rect.left + 4; x < rect.right - 4; x += 24) {
+        const top = document.elementFromPoint(x, y);
+        if (top && top !== dialog && !dialog.contains(top)) {
+          return { x, y, html: top.outerHTML.slice(0, 160) };
+        }
+      }
+    }
+    return null;
+  });
+
+  expect(
+    obstruction,
+    "the context dialog must paint above the sticky workspace column"
+  ).toBeNull();
+}
 
 test("saves the original idea and offers a local start when AI is unavailable", async ({ page }) => {
   const thought = "钥匙已经交还，但我还站在楼下听铁棚上的雨。";
@@ -86,6 +114,8 @@ test("updates selected context targets and restores the result after reload", as
   await page.getByText("选择创作方向", { exact: true }).click();
   await page.getByRole("button", { name: "稳妥起笔" }).click();
   await page.getByRole("button", { name: "补充理解并更新" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectDialogAboveUnderlyingUi(page);
 
   const note = "等待不是挽留，而是目送归帆之后仍不肯离开。";
   await page.getByLabel("这次想补充或修正什么？").fill(note);

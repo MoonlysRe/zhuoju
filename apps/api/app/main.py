@@ -51,7 +51,7 @@ def create_app() -> FastAPI:
             with suppress(asyncio.CancelledError):
                 await cleanup
 
-    app = FastAPI(title="Zhuoju API", version="0.5.0.dev0", lifespan=lifespan)
+    app = FastAPI(title="Zhuoju API", version="0.5.0", lifespan=lifespan)
     app.state.visitor_ai = visitor_ai
     app.add_middleware(
         CORSMiddleware,

@@ -590,7 +590,10 @@ function WorkspaceEditor({
                 />
               )}
               {!startingWorkspace && <section className="workbench-options" aria-labelledby="workbench-options-title">
-              <h2 id="workbench-options-title">诗体与资料</h2>
+              <div className="workbench-options-heading">
+                <h2 id="workbench-options-title">诗体与资料</h2>
+                <p>贴入已有诗句，或调整诗体与韵书；预览确认前不会改动正文。</p>
+              </div>
               {project.form && <DraftPaste project={project} onImport={updateLines} />}
               <div className="transform-toolbar">
                 <label>

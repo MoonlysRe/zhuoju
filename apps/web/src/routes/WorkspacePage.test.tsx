@@ -1382,6 +1382,38 @@ describe("WorkspacePage character locking", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("does not offer the imagery AI review when the backend has no key", async () => {
+    const project = createProjectWithText();
+    const repository = createRepository(project);
+    const fetchMock = stubImageryFetch(false);
+    render(
+      <ProjectRepositoryProvider repository={repository}>
+        <MemoryRouter initialEntries={[`/workspace/${project.id}`]}>
+          <Routes>
+            <Route
+              path="/workspace/:id"
+              element={<WorkspacePage imageryFetchImpl={fetchMock} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </ProjectRepositoryProvider>
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "意象相近" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "意象相近" })
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          String(input).endsWith("/v1/assistant/config")
+        )
+      ).toBe(true)
+    );
+    expect(screen.queryByRole("button", { name: "让 AI 复核意境" })).toBeNull();
+  });
+
   it("writes an exact quote only to the selected poem result group", async () => {
     const project = createProjectWithText();
     project.lines[3] = { ...project.lines[3]!, text: "" };

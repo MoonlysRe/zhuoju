@@ -245,13 +245,23 @@ class ImageryIndex:
         hits: list[ImageryHit] = []
         per_poem: dict[int, int] = {}
         for score, line_index, shared_indices, shared_categories, shared_moods in ranked:
-            poem_position = self._catalog.poem_positions[line_index]
-            used = per_poem.get(poem_position, 0)
+            # poem_positions is interned on (title, author, dynasty, source):
+            # unrelated works with the same metadata collapse into one
+            # position (e.g. hundreds of 鹧鸪天 entries). The id prefix is the
+            # actual work identity; ids without a prefix fall back to the
+            # metadata group because there is nothing better to group by.
+            key_position = self._catalog.key_positions[line_index]
+            poem_identity = (
+                key_position
+                if key_position >= 0
+                else ~self._catalog.poem_positions[line_index]
+            )
+            used = per_poem.get(poem_identity, 0)
             # Two lines from one poem is enough to show how it handles the
             # image; more would let a long poem crowd out every other voice.
             if used >= 2:
                 continue
-            per_poem[poem_position] = used + 1
+            per_poem[poem_identity] = used + 1
             hits.append(
                 ImageryHit(
                     score=score,

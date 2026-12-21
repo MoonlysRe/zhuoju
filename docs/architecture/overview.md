@@ -36,8 +36,10 @@
 - `useWorkspaceProject` 管仓库加载、自动保存队列、撤销/重做和最后项目指针。
 - `useWorkspaceOperations` 管正文、锁定、简报、上下文问题、方向、改体改韵、AI 采用和正文版本同步。
 - `WorkspaceContextSidebar` 只展示正式上下文或旧项目兼容简报。
-- `WorkspaceAiPanel` 只展示 AI 状态；`useWorkspaceAi` 管配置、请求、取消、旧响应丢弃和兼容降级。
+- `WorkspaceAiPanel` 只展示 AI 状态；`useWorkspaceAi` 管请求、取消、旧响应丢弃和兼容降级。
+- `useAiConfiguration` 是 `/v1/assistant/config` 探测的单一来源，AI 面板与意象复核共用。
 - `useSimilarityCheck` 管按需逐句/全篇相似检查和逐句过期。
+- `useImageryCheck` 管按需意象相近检查，`ImageryDialog` 是只读面板（无集句/化用动作）。
 
 ## API 分层
 

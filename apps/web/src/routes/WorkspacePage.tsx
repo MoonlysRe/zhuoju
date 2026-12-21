@@ -740,7 +740,10 @@ function WorkspaceEditor({
                   onClose={() => similarity.invalidate()}
                 />
               ) : null}
-              {imagery.state.status === "ready" && imagery.state.target ? (
+              {(imagery.state.status === "ready" ||
+                (imagery.state.status === "loading" &&
+                  imagery.state.matches.length > 0)) &&
+              imagery.state.target ? (
                 <ImageryDialog
                   ai={imagery.state.ai}
                   aiConfigured={imageryAi.configurationState === "configured"}

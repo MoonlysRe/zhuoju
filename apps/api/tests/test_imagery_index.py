@@ -176,18 +176,23 @@ def test_one_poem_contributes_at_most_two_lines() -> None:
         material("poem-a:0", "江雪寒江雪"),
         material("poem-a:1", "江雪满江天"),
         material("poem-a:2", "江雪照孤舟"),
-        material("poem-b:0", "江雪满江天", title="山居秋暝", author="王维"),
+        # Same title, author, dynasty and source: the catalog interns their
+        # metadata into one poem position, but the material ids are different
+        # poems and must each keep their own two-line allowance.
+        material("poem-b:0", "江雪满江天"),
     ]
     index = synthetic_index(materials)
+    assert len(set(index.source.catalog.poem_positions)) == 1
 
     result = index.check("江雪", 6)
 
     assert len(result.hits) == 3
-    poems: dict[int, int] = {}
-    for hit in result.hits:
-        poem_position = index.source.catalog.poem_positions[hit.line_index]
-        poems[poem_position] = poems.get(poem_position, 0) + 1
-    assert max(poems.values()) == 2
+    prefixes = [
+        index.source.catalog.material_id_at(hit.line_index).rpartition(":")[0]
+        for hit in result.hits
+    ]
+    assert prefixes.count("poem-a") == 2
+    assert prefixes.count("poem-b") == 1
 
 
 def test_limit_truncates_the_hits() -> None:

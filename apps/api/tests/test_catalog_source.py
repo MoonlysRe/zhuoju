@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -177,3 +178,41 @@ def test_legacy_records_still_serve_the_similarity_fallback(
     response = index.check("空山新雨后", 2)
     assert response.matches[0].level == "exact"
     assert response.matches[0].source.id == "line-1"
+
+
+def test_concurrent_loaders_decode_the_catalog_only_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import catalog_source
+
+    monkeypatch.setenv("ZHUOJU_DATA_PACK_MANIFEST", str(FIXTURE_MANIFEST))
+    original = catalog_source.decode_columnar_catalog
+    barrier = threading.Barrier(2)
+    calls = 0
+
+    def gate(payload: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        # Without a single-flight lock both callers reach this barrier; with
+        # one, only the first arrives and times out after a moment.
+        try:
+            barrier.wait(timeout=1.0)
+        except threading.BrokenBarrierError:
+            pass
+        return original(payload)
+
+    monkeypatch.setattr(catalog_source, "decode_columnar_catalog", gate)
+    results: list[CatalogSource | LegacyCatalogRecords] = []
+    threads = [
+        threading.Thread(target=lambda: results.append(load_default_catalog()))
+        for _ in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10.0)
+        assert not thread.is_alive()
+
+    assert calls == 1
+    assert len(results) == 2
+    assert results[0] is results[1]

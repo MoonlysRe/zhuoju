@@ -300,4 +300,46 @@ describe("useImageryCheck", () => {
 
     expect(result.current.state.status).toBe("idle");
   });
+
+  it("keeps the vocabulary result while AI reviews and after that request fails", async () => {
+    const project = createProjectWithLines(["江天暮雪压孤篷", "", "", ""]);
+    let rejectReview: ((reason?: unknown) => void) | undefined;
+    let calls = 0;
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return imageryResponse();
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        rejectReview = reject;
+      });
+    });
+    const { result } = renderHook(() =>
+      useImageryCheck(project, 0, fetchMock)
+    );
+
+    await act(async () => {
+      await result.current.check();
+    });
+    expect(result.current.state.matches).toHaveLength(1);
+
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = result.current.check({ useAi: true });
+    });
+
+    expect(result.current.state.status).toBe("loading");
+    expect(result.current.state.matches).toHaveLength(1);
+    expect(result.current.state.message).toBe("正在让 AI 复核意境…");
+
+    await act(async () => {
+      rejectReview?.(new Error("网络中断"));
+      await pending;
+    });
+
+    expect(result.current.state.status).toBe("ready");
+    expect(result.current.state.matches).toHaveLength(1);
+    expect(result.current.state.ai).toEqual({ status: "failed" });
+    expect(result.current.state.message).toBe("网络中断");
+  });
 });

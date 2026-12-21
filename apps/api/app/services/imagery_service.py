@@ -67,14 +67,23 @@ class ImageryService:
     ) -> ImageryResponse:
         # Both the pack decode and the scan over 562k lines are blocking work.
         index = await run_in_threadpool(self._resolve_index)
-        result = await run_in_threadpool(index.check, request.text, request.limit)
+        # The optional review looks at a wider slice than the panel shows so it
+        # can promote a candidate the local ranking put just outside the six.
+        candidate_limit = (
+            max(request.limit, AI_CANDIDATE_LIMIT) if request.useAi else request.limit
+        )
+        result = await run_in_threadpool(index.check, request.text, candidate_limit)
         catalog = index.source.catalog
 
         matches = [self._match(catalog, hit) for hit in result.hits]
         ai = ImageryAiSummary(status="disabled")
 
         if request.useAi:
-            if config is None:
+            if not matches:
+                # No candidate means there is nothing to review: never pay for
+                # a model call that can only answer with an empty list.
+                ai = ImageryAiSummary(status="disabled")
+            elif config is None:
                 ai = ImageryAiSummary(status="unconfigured")
             elif self.llm is None:
                 ai = ImageryAiSummary(status="failed")
@@ -86,11 +95,20 @@ class ImageryService:
                     # failed re-rank degrades instead of failing the request.
                     ai = ImageryAiSummary(status="failed")
                 else:
-                    self._merge(matches, verdicts)
-                    matches.sort(
-                        key=lambda item: (_AI_RANK[item.ai.level if item.ai else None], -item.score)
-                    )
-                    ai = ImageryAiSummary(status="applied")
+                    if not verdicts:
+                        # The model answered, but none of its verdicts named a
+                        # candidate we sent. Reporting "applied" would make the
+                        # UI claim a re-rank that never happened.
+                        ai = ImageryAiSummary(status="failed")
+                    else:
+                        self._merge(matches, verdicts)
+                        matches.sort(
+                            key=lambda item: (
+                                _AI_RANK[item.ai.level if item.ai else None],
+                                -item.score,
+                            )
+                        )
+                        ai = ImageryAiSummary(status="applied")
 
         return ImageryResponse(
             queryTerms=[

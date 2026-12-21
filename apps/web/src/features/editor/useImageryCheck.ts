@@ -81,6 +81,9 @@ export function useImageryCheck(
   const [state, setState] = useState<ImageryCheckState>(EMPTY_STATE);
   const abortRef = useRef<AbortController | null>(null);
   const requestTokenRef = useRef(0);
+  // The last completed result for the current line. An optional AI review may
+  // not erase it: while the review is in flight and if its request fails.
+  const lastReadyRef = useRef<ImageryCheckState | null>(null);
   const fallbackLineIndex =
     project?.lines.findIndex((line) => line.text.trim().length > 0) ?? -1;
   const lineIndex = activeLineIndex ?? fallbackLineIndex;
@@ -92,6 +95,7 @@ export function useImageryCheck(
     abortRef.current?.abort();
     abortRef.current = null;
     requestTokenRef.current += 1;
+    lastReadyRef.current = null;
     setState(EMPTY_STATE);
   }, []);
 
@@ -101,6 +105,7 @@ export function useImageryCheck(
     abortRef.current?.abort();
     abortRef.current = null;
     requestTokenRef.current += 1;
+    lastReadyRef.current = null;
     setState((current) => (current.status === "idle" ? current : EMPTY_STATE));
   }, [lineId, lineText]);
 
@@ -119,6 +124,7 @@ export function useImageryCheck(
       const useAi = options?.useAi === true;
 
       if (!lineId || !lineText?.trim()) {
+        lastReadyRef.current = null;
         setState({
           status: "error",
           target: null,
@@ -139,15 +145,30 @@ export function useImageryCheck(
         text: lineText
       };
 
-      setState({
-        status: "loading",
-        target,
-        queryTerms: [],
-        queryMoods: [],
-        matches: [],
-        ai: DISABLED_AI,
-        message: useAi ? "正在让 AI 复核意境…" : "正在按意象检查这句…"
-      });
+      const previous = lastReadyRef.current;
+      const keepPrevious =
+        useAi &&
+        previous !== null &&
+        previous.target?.lineId === lineId &&
+        previous.target.text === lineText;
+
+      if (keepPrevious && previous) {
+        setState({
+          ...previous,
+          status: "loading",
+          message: "正在让 AI 复核意境…"
+        });
+      } else {
+        setState({
+          status: "loading",
+          target,
+          queryTerms: [],
+          queryMoods: [],
+          matches: [],
+          ai: DISABLED_AI,
+          message: useAi ? "正在让 AI 复核意境…" : "正在按意象检查这句…"
+        });
+      }
 
       try {
         const payload = await postApiData<ImageryPayload>(
@@ -174,7 +195,7 @@ export function useImageryCheck(
           throw new Error("意象相近结果格式不正确。");
         }
 
-        setState({
+        const readyState: ImageryCheckState = {
           status: "ready",
           target,
           queryTerms: payload.queryTerms,
@@ -185,7 +206,9 @@ export function useImageryCheck(
             payload.matches.length > 0
               ? "意象相近检查已完成。结果只作参考，正文不会自动变化。"
               : "意象相近检查已完成，没有找到写同类意象的前人句子。"
-        });
+        };
+        lastReadyRef.current = readyState;
+        setState(readyState);
       } catch (error) {
         if (
           requestToken !== requestTokenRef.current ||
@@ -194,6 +217,17 @@ export function useImageryCheck(
           return;
         }
         abortRef.current = null;
+        if (keepPrevious && previous) {
+          // A transport failure during the optional AI pass must not throw
+          // away the vocabulary result the reader already has.
+          setState({
+            ...previous,
+            ai: { status: "failed" },
+            message: imageryErrorMessage(error)
+          });
+          return;
+        }
+        lastReadyRef.current = null;
         setState({
           status: "error",
           target,

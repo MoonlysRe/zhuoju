@@ -15,6 +15,7 @@ format that no longer has a source.
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -89,16 +90,11 @@ def _legacy_records(payload: Any) -> tuple[dict[str, Any], ...]:
     return tuple(records)
 
 
-@lru_cache(maxsize=1)
-def load_default_catalog() -> CatalogSource | LegacyCatalogRecords:
-    """Read the installed poetry catalog once, in whichever shape it has.
+_CATALOG_LOCK = threading.Lock()
+_DEFAULT_CATALOG: CatalogSource | LegacyCatalogRecords | None = None
 
-    Callers that need the columnar contract should use
-    :func:`load_default_catalog_source`; this union exists so the literal
-    similarity fallback can keep serving legacy packs without reading (and
-    parsing) the same file a second time.
-    """
 
+def _read_default_catalog() -> CatalogSource | LegacyCatalogRecords:
     payload = _read_default_catalog_payload()
     if not is_columnar_catalog(payload):
         return LegacyCatalogRecords(_legacy_records(payload))
@@ -115,6 +111,30 @@ def load_default_catalog() -> CatalogSource | LegacyCatalogRecords:
         catalog=catalog,
         texts=tuple(strip_separators(text) for text in catalog.search_texts),
     )
+
+
+def load_default_catalog() -> CatalogSource | LegacyCatalogRecords:
+    """Read the installed poetry catalog once, in whichever shape it has.
+
+    Callers that need the columnar contract should use
+    :func:`load_default_catalog_source`; this union exists so the literal
+    similarity fallback can keep serving legacy packs without reading (and
+    parsing) the same file a second time.
+
+    Both indexes share this cache. ``lru_cache`` does not deduplicate
+    concurrent misses, so a cold similarity request racing a cold imagery
+    request used to decode (and keep) the 562k-line catalog twice. The
+    double-checked lock below makes the first load single-flight.
+    """
+
+    global _DEFAULT_CATALOG
+    installed = _DEFAULT_CATALOG
+    if installed is not None:
+        return installed
+    with _CATALOG_LOCK:
+        if _DEFAULT_CATALOG is None:
+            _DEFAULT_CATALOG = _read_default_catalog()
+        return _DEFAULT_CATALOG
 
 
 @lru_cache(maxsize=1)
@@ -134,5 +154,7 @@ def load_default_catalog_source() -> CatalogSource:
 def clear_catalog_caches() -> None:
     """Drop the cached catalog; used by tests after changing the pack manifest."""
 
-    load_default_catalog.cache_clear()
-    load_default_catalog_source.cache_clear()
+    global _DEFAULT_CATALOG
+    with _CATALOG_LOCK:
+        _DEFAULT_CATALOG = None
+        load_default_catalog_source.cache_clear()

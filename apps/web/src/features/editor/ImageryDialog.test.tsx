@@ -148,6 +148,20 @@ describe("ImageryDialog", () => {
     expect(screen.getByText("孤舟蓑笠翁", { selector: "blockquote" })).toBeTruthy();
   });
 
+  it("does not offer an AI review when there are no candidate lines", () => {
+    renderDialog({
+      queryTerms: [{ term: "雪", category: "天象" }],
+      queryMoods: [],
+      matches: [],
+      aiConfigured: true
+    });
+
+    expect(screen.queryByRole("button", { name: "让 AI 复核意境" })).toBeNull();
+    expect(
+      screen.getByText("词表没有找到写同类意象的前人句子。")
+    ).toBeTruthy();
+  });
+
   it("lets the reader close the imagery panel", () => {
     const onClose = vi.fn();
     renderDialog({ onClose });

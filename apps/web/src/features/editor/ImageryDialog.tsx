@@ -129,7 +129,7 @@ export function ImageryDialog({
         )}
       </div>
 
-      {aiConfigured ? (
+      {aiConfigured && matches.length > 0 ? (
         <div className="imagery-ai-review">
           <button
             className="secondary-action button-reset"

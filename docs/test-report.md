@@ -562,12 +562,42 @@ POST /v1/similarity {"text":"二月春风似剪刀","limit":8}
 | `pnpm exec playwright test --config playwright.config.ts` | **40 passed（2.3 min）**，含新增 `imagery-similarity.spec.ts` |
 
 已知取舍（已写入 `docs/known-limitations.md`）：全量语料上「江天暮雪压孤篷」返回共享
-「江天+雪」的句子（含宋迪《江天暮雪》组诗），柳宗元《江雪》只共享「雪」一个词表意象，
+「江天+雪」的句子（含释德洪《宋迪作八境绝妙…江天暮雪》），柳宗元《江雪》只共享「雪」一个词表意象，
 按阈值排在前 6 之外；夹具包（14 行）上则稳定命中《江雪》，作为回归基线。
 
-## 未运行
+## 2026-12-21 P1-C 独立复核与收口
 
-- `pnpm verify`：本机 PowerShell 执行策略禁止运行 `.ps1`（`pnpm` 解析到 `pnpm.ps1`），
-  脚本内部的 `& pnpm ...` 会被拦下；它包含的 lint / typecheck / 单测 / build / pytest /
-  Playwright / 验收脚本已逐条单独执行并通过。CI（Ubuntu）不受此限制。
+独立审查方（未参与实现）复核 `6842bc4..3ead09e`：无阻断级缺陷；3 项应修
+与 4 项小问题已修并由新测试固定：
+
+- “同一首诗最多 2 句”原按 `poem_positions` 分组，而它按 (title, author, dynasty,
+  source) 归并；实测 562k 语料有 27,704 个位置合并了多首同题作品、涉及 271,436 行。
+  现按 material id 前缀（`key_positions`）区分诗篇；无前缀 id 退回元数据组。
+- 模型给出空 `judgements` 或全部未知 id 时，原先仍报 `ai.status="applied"`；
+  现报 `failed`，不再谎称重排。`useAi=true` 时先取前 12 条候选交模型
+  （此前 `limit=6` 让 `AI_CANDIDATE_LIMIT` 形同虚设）；词表无候选时不调用模型。
+- 并发冷启动 `/v1/similarity` 与 `/v1/imagery` 会两次解码目录：`load_default_catalog`
+  原先的 `lru_cache` 不合并并发 miss。现加双检锁单飞，补双线程屏障测试。
+
+其余：无候选时不显示「让 AI 复核意境」；AI 复核等待中保留旧词表结果、传输失败后
+恢复该结果并标 `ai.status="failed"`；`imagery.md` 写明 `line`/`candidates` 是数据不是指令；
+订正真实命中出处为释德洪《宋迪作八境绝妙…江天暮雪》；架构总览补充 `useAiConfiguration`
+与 `useImageryCheck`。
+
+验证（2026-12-21）：
+
+| 命令 | 结果 |
+| --- | --- |
+| `.venv\Scripts\python -m pytest apps/api/tests scripts/tests -q` | **252 passed / 8 skipped** |
+| `.venv\Scripts\python -m ruff check apps/api scripts` | All checks passed |
+| `pnpm test -- --run` | web 66 文件 / **395 通过**，core 58，vendor 58 |
+| `pnpm typecheck` / `pnpm lint` / `pnpm build` | 通过 |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1` | **exit 0，Full verification passed**；Playwright 40 passed，验收结论 BLOCKED_EXTERNAL |
+
+环境注记：`E:\package.json` 有一份 2026-12-08 留下的 DSH 插件包碎片（非法 JSON，2225 字节），
+vendor vitest 的 esbuild 向上查找 package.json 时会读到它并失败。已把它改名为
+`E:\package.json.dsh-commands-stray.bak` 隔离（未删除），`pnpm verify` 才能全量通过。
+
+## 仍未运行
+
 - PostgreSQL integration 用例（8 条）：本机没有测试数据库，标记为 skipped。

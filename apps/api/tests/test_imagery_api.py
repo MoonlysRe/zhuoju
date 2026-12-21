@@ -7,15 +7,19 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from scripts.poetry_catalog import encode_poetry_catalog
 
 import app.api.v1.imagery as imagery_module
 from app.main import create_app
-from app.services.catalog_source import clear_catalog_caches
-from app.services.imagery_index import clear_imagery_index_cache
+from app.schemas.imagery import ImageryRequest
+from app.services.catalog_source import CatalogSource, clear_catalog_caches
+from app.services.imagery_index import ImageryIndex, clear_imagery_index_cache
 from app.services.imagery_service import ImageryService
 from app.services.llm.backend_config import BackendConfigurationError
 from app.services.llm.base import LlmConfig, LlmRequestError
+from app.services.local_similarity_index import strip_separators
 from app.services.material_corpus import get_default_material_corpus_repository
+from app.services.poetry_catalog import decode_columnar_catalog
 from app.services.similarity_service import load_default_local_similarity_index
 
 FIXTURE_MANIFEST = (
@@ -207,3 +211,156 @@ def test_imagery_keeps_local_results_when_the_model_fails(
     assert data["ai"]["status"] == "failed"
     assert data["matches"], "a model failure must not drop the local matches"
     assert all("ai" not in match or match["ai"] is None for match in data["matches"])
+
+
+def _llm_config() -> LlmConfig:
+    return LlmConfig(
+        providerName="deepseek",
+        baseUrl="https://api.deepseek.com",
+        model="deepseek-flash",
+        apiKey="sk-test",
+    )
+
+
+def _synthetic_imagery_index(lines: list[str]) -> ImageryIndex:
+    materials = [
+        {
+            "id": f"poem-{position}:0",
+            "lineText": text,
+            "searchText": text,
+            "title": "江雪",
+            "author": "柳宗元",
+            "dynasty": "唐",
+            "lineLength": 5,
+            "sourceName": "测试语料",
+            "sourceUrl": "",
+            "sourceTier": "secondary",
+            "dataVersion": "test",
+        }
+        for position, text in enumerate(lines)
+    ]
+    catalog = decode_columnar_catalog(encode_poetry_catalog(materials, "test"))
+    source = CatalogSource(
+        catalog, tuple(strip_separators(text) for text in catalog.search_texts)
+    )
+    return ImageryIndex(source)
+
+
+class RecordingLlm:
+    def __init__(self, reply: Any = None) -> None:
+        self.calls = 0
+        self.candidates: list[dict[str, Any]] = []
+        self.reply = reply
+
+    async def complete_json(
+        self,
+        config: LlmConfig | None,
+        *,
+        messages: list[dict[str, str]],
+        schema: type,
+        timeout: float = 90.0,
+    ) -> dict[str, object]:
+        self.calls += 1
+        payload = json.loads(messages[-1]["content"])
+        self.candidates = payload["candidates"]
+        if self.reply is not None:
+            return {"judgements": self.reply(payload)}
+        return {
+            "judgements": [
+                {
+                    "id": self.candidates[0]["id"],
+                    "level": "same_imagery",
+                    "reason": "同写雪夜孤舟",
+                }
+            ]
+        }
+
+
+async def test_ai_review_gets_twelve_candidates_before_the_display_limit() -> None:
+    llm = RecordingLlm(
+        reply=lambda payload: [
+            {
+                "id": payload["candidates"][-1]["id"],
+                "level": "same_imagery",
+                "reason": "同写江雪",
+            }
+        ]
+    )
+    service = ImageryService(
+        index=_synthetic_imagery_index(["江雪满江天"] * 14), llm=llm
+    )
+
+    result = await service.check(
+        ImageryRequest(text="江雪", limit=6, useAi=True), _llm_config()
+    )
+
+    assert len(llm.candidates) == 12
+    assert result.ai.status == "applied"
+    assert len(result.matches) == 6
+    assert result.matches[0].source.id == llm.candidates[-1]["id"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        lambda payload: [],
+        lambda payload: [
+            {"id": "not-a-candidate", "level": "same_imagery", "reason": "编造"}
+        ],
+    ],
+    ids=["empty", "unknown-id"],
+)
+async def test_ai_review_with_no_applied_verdict_is_not_reported_as_applied(
+    reply: Any,
+) -> None:
+    llm = RecordingLlm(reply=reply)
+    service = ImageryService(llm=llm)
+
+    result = await service.check(
+        ImageryRequest(text=QUERY, limit=6, useAi=True), _llm_config()
+    )
+
+    assert llm.calls == 1
+    assert result.ai.status == "failed"
+    assert result.matches
+    assert all(match.ai is None for match in result.matches)
+
+
+async def test_ai_review_is_not_sent_when_the_lexicon_found_no_candidate() -> None:
+    llm = RecordingLlm()
+    service = ImageryService(llm=llm)
+
+    result = await service.check(
+        ImageryRequest(text="zzzz", limit=6, useAi=True), _llm_config()
+    )
+
+    assert llm.calls == 0
+    assert result.ai.status == "disabled"
+    assert result.matches == []
+
+
+async def test_the_model_is_not_called_when_useai_is_false() -> None:
+    llm = RecordingLlm()
+    service = ImageryService(llm=llm)
+
+    result = await service.check(
+        ImageryRequest(text=QUERY, limit=6), _llm_config()
+    )
+
+    assert llm.calls == 0
+    assert result.ai.status == "disabled"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"text": ""},
+        {"text": QUERY, "limit": 0},
+        {"text": QUERY, "limit": 13},
+        {"text": QUERY, "extra": True},
+    ],
+)
+def test_imagery_rejects_invalid_payloads(payload: dict[str, Any]) -> None:
+    status, _body = post_imagery(payload)
+
+    assert status == 422
